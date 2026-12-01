@@ -525,6 +525,11 @@ class Augmentation(_Model):
     contrast: float = Field(0.2, ge=0)
     noise: float = Field(2.0, ge=0)
     flip: float = Field(0.0, ge=0, le=1)
+    shear: float = Field(0.0, ge=0, lt=60)
+    aspect: float = Field(0.0, ge=0, le=1)
+    perspective: float = Field(0.0, ge=0, le=0.3)
+    resample: float = Field(0.0, ge=0, lt=1)
+    illumination: float = Field(0.0, ge=0, le=1)
 
 
 class TrainParams(_Model):
