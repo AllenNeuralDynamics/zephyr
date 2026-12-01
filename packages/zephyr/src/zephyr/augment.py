@@ -32,8 +32,10 @@ class AugmentConfig:
         Standard deviation of additive Gaussian noise, in uint8 code units,
         applied before standardisation.
     flip:
-        Horizontal mirror probability.  Off by default when a camera only ever
-        views one side of the animal.
+        Horizontal mirror probability, drawn once per window.  Off here (no-op
+        default); training's default (``config.Augmentation``) mirrors half the
+        windows, so a network also reads the side of the animal its camera never
+        sees, as another rig's camera may.  Set 0 to train one view only.
     shear:
         Maximum shear in degrees, drawn uniformly and independently along x and y.
     aspect:
