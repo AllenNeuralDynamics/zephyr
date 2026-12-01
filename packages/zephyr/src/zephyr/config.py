@@ -524,7 +524,9 @@ class Augmentation(_Model):
     brightness: float = Field(0.15, ge=0)
     contrast: float = Field(0.2, ge=0)
     noise: float = Field(2.0, ge=0)
-    flip: float = Field(0.0, ge=0, le=1)
+    # Mirror half the windows: a network trained on one camera then also reads the
+    # other side of the animal (another rig's camera may see it mirrored).
+    flip: float = Field(0.5, ge=0, le=1)
     shear: float = Field(0.0, ge=0, lt=60)
     aspect: float = Field(0.0, ge=0, le=1)
     perspective: float = Field(0.0, ge=0, le=0.3)

@@ -108,7 +108,12 @@ On by default.
 | `brightness` | 0.15 | random brightness change |
 | `contrast` | 0.2 | random contrast change |
 | `noise` | 2.0 | pixel noise, gray levels |
-| `flip` | 0 | probability of a horizontal flip |
+| `flip` | 0.5 | probability of a horizontal mirror (once per window) |
+| `shear` | 0 | maximum shear, degrees (x and y drawn independently) |
+| `aspect` | 0 | maximum stretch of the width/height ratio (log-uniform) |
+| `perspective` | 0 | maximum corner shift of a tilt, fraction of the crop |
+| `resample` | 0 | maximum loss of resolution (down then up again), fraction |
+| `illumination` | 0 | maximum amplitude of a brightness ramp across the crop |
 
 ## Checking an experiment
 
