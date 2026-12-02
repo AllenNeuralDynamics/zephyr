@@ -92,6 +92,10 @@ def _zephyr_kwargs(params: TrainParams) -> dict:
         kwargs["temporal_kernel"] = params.temporal_kernel
     if params.w_phase > 0:
         kwargs["phase_head"] = True
+    if params.spatial_pool != "grid":
+        kwargs["spatial_pool"] = params.spatial_pool
+    if params.center_input:
+        kwargs["center_input"] = True
     return kwargs
 
 

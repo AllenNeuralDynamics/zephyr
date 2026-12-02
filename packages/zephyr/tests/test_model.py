@@ -185,5 +185,75 @@ class TemporalKernelTests(unittest.TestCase):
         self.assertIsNotNone(loaded.encoder.stem)
 
 
+class ViewInvarianceKnobTests(unittest.TestCase):
+    def test_defaults_keep_the_paper_network_and_are_not_recorded(self):
+        model = BreathingNet()
+        self.assertEqual(model.encoder.spatial_pool, "grid")
+        self.assertFalse(model.center_input)
+        self.assertEqual(model.state_dict()["encoder.head.2.weight"].shape, (128, 512))
+        self.assertEqual(ZEPHYR.kwargs(TrainParams()), {})
+
+    def test_global_pools_read_one_vector_per_channel(self):
+        for pool, width in (("avg", 128), ("avgmax", 256)):
+            model = BreathingNet(spatial_pool=pool).eval()
+            self.assertEqual(
+                model.state_dict()["encoder.head.2.weight"].shape, (128, width)
+            )
+            with torch.no_grad():
+                self.assertEqual(model.encode(_frames()).shape, (2, 9, 128))
+
+    def test_global_pools_ignore_where_the_pattern_is(self):
+        # A pattern moved within the crop (circularly, so no content leaves it) gives
+        # the same trunk map shifted, so a pool over the whole map gives the same
+        # embedding; the 2 x 2 grid does not.
+        x = torch.zeros(1, 1, 1, 32, 32)
+        x[..., 4:12, 4:12] = 1.0
+        moved = torch.roll(x, shifts=(16, 16), dims=(-2, -1))
+        for pool, same in (("avg", True), ("avgmax", True), ("grid", False)):
+            torch.manual_seed(0)
+            encoder = BreathingNet(spatial_pool=pool).encoder.eval()
+            for m in encoder.modules():
+                if isinstance(m, nn.Conv2d):
+                    m.padding_mode = "circular"
+            with torch.no_grad():
+                a, b = encoder.encode_sequence(x), encoder.encode_sequence(moved)
+            self.assertEqual(torch.allclose(a, b, atol=1e-5), same, pool)
+
+    def test_unknown_pools_are_refused(self):
+        with self.assertRaises(ValueError):
+            BreathingNet(spatial_pool="max")
+        with self.assertRaises(ValueError):
+            TrainParams(spatial_pool="max")
+
+    def test_centering_ignores_each_pixels_static_level(self):
+        model = BreathingNet(center_input=True).eval()
+        x = _frames()
+        offset = torch.randn(1, 1, 1, 32, 32)  # a static image added to every frame
+        with torch.no_grad():
+            torch.testing.assert_close(model.encode(x + offset), model.encode(x))
+        plain = BreathingNet().eval()
+        with torch.no_grad():
+            self.assertFalse(torch.allclose(plain.encode(x + offset), plain.encode(x)))
+
+    def test_checkpoint_rebuilds_both_knobs(self):
+        params = TrainParams(spatial_pool="avgmax", center_input=True)
+        kwargs = ZEPHYR.kwargs(params)
+        self.assertEqual(kwargs, {"spatial_pool": "avgmax", "center_input": True})
+        model = ZEPHYR.build(params, 0.0, 1.0, **kwargs)
+        state = {
+            "model": model.state_dict(),
+            "mean": 0.0,
+            "std": 1.0,
+            "arch": "zephyr",
+            "arch_kwargs": kwargs,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "best.pt"
+            torch.save(state, path)
+            loaded, *_ = load_checkpoint(path, torch.device("cpu"))
+        self.assertEqual(loaded.encoder.spatial_pool, "avgmax")
+        self.assertTrue(loaded.center_input)
+
+
 if __name__ == "__main__":
     unittest.main()
