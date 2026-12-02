@@ -10,6 +10,7 @@ inference is offline on complete clips, so padding is symmetric.
 import torch
 import torch.nn.functional as F
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 
 SPATIAL_POOLS = ("grid", "avg", "avgmax")
 """The frame encoder's final pooling (:class:`FrameEncoder`'s *spatial_pool*)."""
@@ -405,9 +406,17 @@ class BreathingNet(nn.Module):
             features = torch.diff(features, dim=1, prepend=features[:, :1])
         if not self.orbit_pool:
             return self.encoder.encode_sequence(features, chunk)
-        b = features.shape[0]
-        out = self.encoder.encode_sequence(orbit(features), chunk)
-        return out.view(8, b, *out.shape[1:]).mean(0)
+        # One copy at a time; in training each copy's activations are recomputed in
+        # the backward pass, so memory stays that of one copy rather than eight.
+        total = 0
+        for copy in orbit(features).chunk(8):
+            if torch.is_grad_enabled():
+                total = total + checkpoint(
+                    self.encoder.encode_sequence, copy, chunk, use_reentrant=False
+                )
+            else:
+                total = total + self.encoder.encode_sequence(copy, chunk)
+        return total / 8
 
     def forward(
         self,

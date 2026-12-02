@@ -318,6 +318,11 @@ class MotionOrbitNormTests(unittest.TestCase):
         with torch.no_grad():
             self.assertFalse(torch.allclose(plain.encode(x.flip(-1)), plain.encode(x)))
 
+    def test_orbit_pool_trains_with_gradients(self):
+        model = BreathingNet(orbit_pool=True, widths=(8, 8, 8, 8)).train()
+        model.encode(_frames()).sum().backward()
+        self.assertIsNotNone(model.encoder.trunk[0].weight.grad)
+
     def test_orbit_pool_refuses_a_non_square_crop(self):
         with self.assertRaises(ValueError):
             BreathingNet(orbit_pool=True).encode(torch.zeros(1, 3, 1, 32, 48))
