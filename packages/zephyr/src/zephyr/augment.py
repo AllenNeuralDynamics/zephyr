@@ -53,10 +53,7 @@ class AugmentConfig:
         gradient across the crop in a random direction.  Covers uneven IR lighting.
 
     Every geometric draw (zoom, rotation, shear, aspect, perspective, shift, flip) is
-    made once per window and applied to all of its frames: the animal is head-fixed,
-    so the camera's view of it does not change within a window.  So are the
-    photometric ones; only the additive noise differs from frame to frame, as it does
-    in a video.
+    made once per window and applied to all of its frames.
     """
 
     select_jitter: float = 0.0
