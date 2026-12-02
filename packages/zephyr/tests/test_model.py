@@ -291,5 +291,80 @@ class EmbeddingBottleneckTests(unittest.TestCase):
         self.assertEqual(loaded.encoder.embed, 16)
 
 
+class MotionOrbitNormTests(unittest.TestCase):
+    def test_defaults_are_off_and_not_recorded(self):
+        model = BreathingNet()
+        self.assertFalse(model.input_diff or model.orbit_pool or model.embed_norm)
+        self.assertEqual(ZEPHYR.kwargs(TrainParams()), {})
+
+    def test_input_diff_ignores_a_static_image_and_zeroes_the_first_frame(self):
+        model = BreathingNet(input_diff=True).eval()
+        x = _frames()
+        offset = torch.randn(1, 1, 1, 32, 32)
+        with torch.no_grad():
+            torch.testing.assert_close(model.encode(x + offset), model.encode(x))
+            first = model.encoder.encode_sequence(torch.zeros_like(x[:, :1]))
+            torch.testing.assert_close(model.encode(x)[:, :1], first)
+
+    def test_orbit_pool_ignores_turning_and_mirroring_the_crop(self):
+        torch.manual_seed(0)
+        model = BreathingNet(orbit_pool=True, widths=(8, 8, 8, 8)).eval()
+        x = _frames()
+        with torch.no_grad():
+            base = model.encode(x)
+            for moved in (torch.rot90(x, 1, (-2, -1)), x.flip(-1), x.flip(-2)):
+                torch.testing.assert_close(model.encode(moved), base, atol=1e-5, rtol=0)
+        plain = BreathingNet(widths=(8, 8, 8, 8)).eval()
+        with torch.no_grad():
+            self.assertFalse(torch.allclose(plain.encode(x.flip(-1)), plain.encode(x)))
+
+    def test_orbit_pool_refuses_a_non_square_crop(self):
+        with self.assertRaises(ValueError):
+            BreathingNet(orbit_pool=True).encode(torch.zeros(1, 3, 1, 32, 48))
+
+    def test_embed_norm_standardizes_what_the_tcn_reads(self):
+        model = BreathingNet(embed_norm=True).eval()
+        seen = []
+        model.temporal.register_forward_pre_hook(lambda m, args: seen.append(args[0]))
+        t = torch.arange(9.0).expand(2, -1)
+        with torch.no_grad():
+            model(_frames(), t, t)
+        e = seen[0]
+        torch.testing.assert_close(e.mean(1), torch.zeros(2, 128), atol=1e-5, rtol=0)
+        constant = e.std(1) < 1e-3  # a channel that never changes stays at 0
+        torch.testing.assert_close(
+            e.std(1)[~constant], torch.ones(2, 128)[~constant], atol=0.05, rtol=0
+        )
+
+    def test_checkpoint_rebuilds_every_option(self):
+        params = TrainParams(
+            input_diff=True, orbit_pool=True, embed_norm=True, widths=(16, 32, 48, 64)
+        )
+        kwargs = ZEPHYR.kwargs(params)
+        self.assertEqual(
+            kwargs,
+            {
+                "input_diff": True,
+                "orbit_pool": True,
+                "embed_norm": True,
+                "widths": [16, 32, 48, 64],
+            },
+        )
+        model = ZEPHYR.build(params, 0.0, 1.0, **kwargs)
+        state = {
+            "model": model.state_dict(),
+            "mean": 0.0,
+            "std": 1.0,
+            "arch": "zephyr",
+            "arch_kwargs": kwargs,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "best.pt"
+            torch.save(state, path)
+            loaded, *_ = load_checkpoint(path, torch.device("cpu"))
+        self.assertTrue(loaded.input_diff and loaded.orbit_pool and loaded.embed_norm)
+        self.assertEqual(loaded.state_dict()["encoder.trunk.0.weight"].shape[0], 16)
+
+
 if __name__ == "__main__":
     unittest.main()

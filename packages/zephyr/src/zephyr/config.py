@@ -572,6 +572,18 @@ class TrainParams(_Model):
     center_input: bool = False
     """Subtract each pixel's mean over the window before the encoder (it sees the
     window's change, not the crop's static appearance)."""
+    input_diff: bool = False
+    """Encode each frame's change from the previous one instead of the frame (the
+    encoder sees only motion)."""
+    orbit_pool: bool = False
+    """Average the embeddings of the crop's 8 rotations by 90 degrees and mirrorings
+    (square crops only): the embedding no longer depends on the crop's orientation.
+    The encoder runs 8 times, so pair it with narrower ``widths``."""
+    embed_norm: bool = False
+    """Standardize each embedding channel over the window before the TCN (it sees how
+    the features change, not their level)."""
+    widths: tuple[PositiveInt, ...] = (32, 64, 96, 128)
+    """Channel widths of the frame encoder's stages."""
     embed: PositiveInt = 128
     """Width of the per-frame embedding the encoder hands the TCN (its final Linear,
     a 1x1 convolution in time). Below 128 it is a bottleneck: only that many

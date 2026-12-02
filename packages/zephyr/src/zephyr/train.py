@@ -98,6 +98,11 @@ def _zephyr_kwargs(params: TrainParams) -> dict:
         kwargs["center_input"] = True
     if params.embed != 128:
         kwargs["embed"] = params.embed
+    for flag in ("input_diff", "orbit_pool", "embed_norm"):
+        if getattr(params, flag):
+            kwargs[flag] = True
+    if tuple(params.widths) != (32, 64, 96, 128):
+        kwargs["widths"] = list(params.widths)
     return kwargs
 
 

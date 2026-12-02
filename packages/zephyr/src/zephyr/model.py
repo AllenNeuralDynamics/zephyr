@@ -320,10 +320,24 @@ class TemporalNet(nn.Module):
         return (*out, self.phase_head(o).transpose(1, 2))
 
 
+def orbit(features: torch.Tensor) -> torch.Tensor:
+    """(B, T, C, H, W) -> (8B, T, C, H, W): the frames under each of the 8 rotations by
+    90 degrees and mirrorings of a square crop, stacked along the batch."""
+    if features.shape[-1] != features.shape[-2]:
+        raise ValueError(
+            f"orbit_pool needs square crops, got {tuple(features.shape[-2:])}"
+        )
+    turns = [torch.rot90(features, k, dims=(-2, -1)) for k in range(4)]
+    return torch.cat([*turns, *[t.flip(-1) for t in turns]])
+
+
 class BreathingNet(nn.Module):
     """The full model: per-frame CNN on gray frames (optionally a 3D first layer), then
     TCN. *spatial_pool* is the encoder's final pooling (:class:`FrameEncoder`);
-    *center_input* subtracts each pixel's mean over the window before encoding."""
+    *center_input* subtracts each pixel's mean over the window before encoding;
+    *input_diff* encodes the change from the previous frame instead of the frame;
+    *orbit_pool* averages the embeddings of the 8 rotations and mirrorings of the crop;
+    *embed_norm* standardizes each embedding channel over the window before the TCN."""
 
     def __init__(
         self,
@@ -339,6 +353,9 @@ class BreathingNet(nn.Module):
         phase_head: bool = False,
         spatial_pool: str = "grid",
         center_input: bool = False,
+        input_diff: bool = False,
+        orbit_pool: bool = False,
+        embed_norm: bool = False,
     ) -> None:
         super().__init__()
         self.encoder = FrameEncoder(
@@ -349,6 +366,9 @@ class BreathingNet(nn.Module):
             spatial_pool=spatial_pool,
         )
         self.center_input = center_input
+        self.input_diff = input_diff
+        self.orbit_pool = orbit_pool
+        self.embed_norm = embed_norm
         self.temporal = TemporalNet(
             embed,
             channels=tcn_channels,
@@ -374,11 +394,20 @@ class BreathingNet(nn.Module):
 
         With *center_input* every pixel's mean over the window is subtracted first,
         so the encoder sees only what changes within the window (the motion), not
-        the crop's static appearance.
+        the crop's static appearance. With *input_diff* each frame is replaced by its
+        change from the previous one (the window's first frame by zeros). With
+        *orbit_pool* the embedding is the mean over the crop's 8 rotations by 90 degrees
+        and mirrorings, so it does not change when the crop is turned or mirrored.
         """
         if self.center_input:
             features = features - features.mean(dim=1, keepdim=True)
-        return self.encoder.encode_sequence(features, chunk)
+        if self.input_diff:
+            features = torch.diff(features, dim=1, prepend=features[:, :1])
+        if not self.orbit_pool:
+            return self.encoder.encode_sequence(features, chunk)
+        b = features.shape[0]
+        out = self.encoder.encode_sequence(orbit(features), chunk)
+        return out.view(8, b, *out.shape[1:]).mean(0)
 
     def forward(
         self,
@@ -392,8 +421,16 @@ class BreathingNet(nn.Module):
 
         *t_in*/*t_out* per :func:`resample_embeddings`.
         """
-        embeddings = self.encode(features, chunk=chunk)
-        return self.temporal(resample_embeddings(embeddings, t_in, t_out))
+        embeddings = resample_embeddings(
+            self.encode(features, chunk=chunk), t_in, t_out
+        )
+        if self.embed_norm:
+            # Over the window the network is given (training and inference windows
+            # differ in length), as center_input's mean is.
+            mean = embeddings.mean(dim=1, keepdim=True)
+            std = embeddings.std(dim=1, keepdim=True)
+            embeddings = (embeddings - mean) / (std + 1e-5)
+        return self.temporal(embeddings)
 
 
 def pearson_loss(pred: torch.Tensor, target: torch.Tensor, eps: float = 1e-6):
