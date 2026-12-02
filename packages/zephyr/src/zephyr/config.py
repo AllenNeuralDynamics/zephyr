@@ -565,6 +565,13 @@ class TrainParams(_Model):
     temporal_kernel: PositiveInt = 1
     """Frames the encoder's first layer spans (odd): 1 is the per-frame network; 3 or 5
     make it a 3D convolution that sees change between neighbouring frames itself."""
+    spatial_pool: Literal["grid", "avg", "avgmax"] = "grid"
+    """The frame encoder's final pooling: ``grid`` (2 x 2 average grid, read by
+    position; the paper's network), ``avg`` (average over the whole map) or
+    ``avgmax`` (average and max over the whole map)."""
+    center_input: bool = False
+    """Subtract each pixel's mean over the window before the encoder (it sees the
+    window's change, not the crop's static appearance)."""
     onset_input: Literal["full", "pooled", "both"] = "full"
     """What the onset head reads: the TCN's full-rate output, the pooled branch's,
     or both concatenated. ``pooled`` and ``both`` need ``signal_pool > 1``."""

@@ -11,6 +11,18 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+SPATIAL_POOLS = ("grid", "avg", "avgmax")
+"""The frame encoder's final pooling (:class:`FrameEncoder`'s *spatial_pool*)."""
+
+
+class GlobalAvgMaxPool(nn.Module):
+    """(N, C, H, W) -> (N, 2C, 1, 1): the average and the max over the whole map."""
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.cat(
+            [x.mean((2, 3), keepdim=True), x.amax((2, 3), keepdim=True)], 1
+        )
+
 
 class FrameEncoder(nn.Module):
     """Encode one gray crop to an *embed*-dimensional vector.
@@ -24,6 +36,12 @@ class FrameEncoder(nn.Module):
     many neighbouring frames (``stem``), so the encoder sees pixel-level change
     between frames itself; the later stages stay per frame.  Sequences go through
     :meth:`encode_sequence`.
+
+    *spatial_pool* picks that final pooling: ``grid`` (the default, a *pool* x *pool*
+    average grid whose cells are read by position) or one that ignores position:
+    ``avg`` (average over the whole map) or ``avgmax`` (average and max over the whole
+    map, concatenated), so a camera that moves the anatomy within the crop does not
+    change which weights read it.
     """
 
     def __init__(
@@ -33,8 +51,11 @@ class FrameEncoder(nn.Module):
         pool: int = 2,
         dropout: float = 0.0,
         temporal_kernel: int = 1,
+        spatial_pool: str = "grid",
     ) -> None:
         super().__init__()
+        if spatial_pool not in SPATIAL_POOLS:
+            raise ValueError(f"unknown spatial_pool {spatial_pool!r}")
         if temporal_kernel < 1 or temporal_kernel % 2 == 0:
             raise ValueError(
                 f"temporal_kernel must be odd and >= 1, got {temporal_kernel}"
@@ -71,11 +92,19 @@ class FrameEncoder(nn.Module):
             ]
             prev = width
         self.trunk = nn.Sequential(*layers)
-        self.pool = nn.AdaptiveAvgPool2d(pool)
+        self.spatial_pool = spatial_pool
+        self.pool = {
+            "grid": lambda: nn.AdaptiveAvgPool2d(pool),
+            "avg": lambda: nn.AdaptiveAvgPool2d(1),
+            "avgmax": GlobalAvgMaxPool,
+        }[spatial_pool]()
+        pooled = {"grid": prev * pool * pool, "avg": prev, "avgmax": 2 * prev}[
+            spatial_pool
+        ]
         self.head = nn.Sequential(
             nn.Flatten(),
             nn.Dropout(dropout),
-            nn.Linear(prev * pool * pool, embed),
+            nn.Linear(pooled, embed),
             nn.GELU(),
         )
         self.embed = embed
@@ -293,7 +322,8 @@ class TemporalNet(nn.Module):
 
 class BreathingNet(nn.Module):
     """The full model: per-frame CNN on gray frames (optionally a 3D first layer), then
-    TCN."""
+    TCN. *spatial_pool* is the encoder's final pooling (:class:`FrameEncoder`);
+    *center_input* subtracts each pixel's mean over the window before encoding."""
 
     def __init__(
         self,
@@ -307,6 +337,8 @@ class BreathingNet(nn.Module):
         onset_input: str = "full",
         temporal_kernel: int = 1,
         phase_head: bool = False,
+        spatial_pool: str = "grid",
+        center_input: bool = False,
     ) -> None:
         super().__init__()
         self.encoder = FrameEncoder(
@@ -314,7 +346,9 @@ class BreathingNet(nn.Module):
             embed=embed,
             dropout=encoder_dropout,
             temporal_kernel=temporal_kernel,
+            spatial_pool=spatial_pool,
         )
+        self.center_input = center_input
         self.temporal = TemporalNet(
             embed,
             channels=tcn_channels,
@@ -337,7 +371,13 @@ class BreathingNet(nn.Module):
         ``no_grad`` this caps activation memory without changing the result,
         which is what makes whole-clip inference fit in 8 GB.  It is not useful
         during training, where activations must be retained anyway.
+
+        With *center_input* every pixel's mean over the window is subtracted first,
+        so the encoder sees only what changes within the window (the motion), not
+        the crop's static appearance.
         """
+        if self.center_input:
+            features = features - features.mean(dim=1, keepdim=True)
         return self.encoder.encode_sequence(features, chunk)
 
     def forward(
