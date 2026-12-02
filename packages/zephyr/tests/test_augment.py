@@ -2,7 +2,15 @@ import unittest
 
 import numpy as np
 
-from zephyr.augment import AugmentConfig, apply_spatial, blur, zoom
+from zephyr.augment import (
+    AugmentConfig,
+    apply_spatial,
+    blur,
+    homography,
+    resample,
+    warp,
+    zoom,
+)
 
 
 def _dot(size=21, at=(10, 14)) -> np.ndarray:
@@ -88,6 +96,103 @@ class ApplySpatialTests(unittest.TestCase):
         )
         self.assertEqual(out.shape, (4, 1, 21, 21))
         self.assertFalse(np.allclose(out, self._block()))
+
+
+class HomographyTests(unittest.TestCase):
+    def test_identity_without_knobs(self):
+        np.testing.assert_allclose(homography(21, 21), np.eye(3), atol=1e-12)
+
+    def test_zoom_and_rotation_match_zoom(self):
+        block = (
+            np.random.default_rng(6).uniform(0, 255, (2, 1, 21, 21)).astype(np.float32)
+        )
+        np.testing.assert_allclose(
+            warp(block, homography(21, 21, 1.2, 30.0)),
+            zoom(block, 1.2, 30.0),
+            atol=1e-2,
+        )
+
+    def test_shear_moves_a_dot_sideways_with_its_row(self):
+        # 4 px below the centre (10, 10): an x shear of 45 degrees moves it 4 px in x
+        y, x = _centre(warp(_dot(at=(14, 10)), homography(21, 21, shear=(45.0, 0.0))))
+        self.assertAlmostEqual(y, 14.0, places=1)
+        self.assertAlmostEqual(x, 14.0, places=1)
+
+    def test_aspect_keeps_the_area(self):
+        matrix = homography(21, 21, aspect=1.5)
+        self.assertAlmostEqual(float(np.linalg.det(matrix[:2, :2])), 1.0, places=6)
+        self.assertAlmostEqual(matrix[0, 0] / matrix[1, 1], 1.5, places=6)
+
+    def test_corners_go_where_they_are_moved(self):
+        corners = np.array([[2, 1], [-1, 2], [0, -2], [1, 0]], np.float64)
+        matrix = homography(21, 21, corners=corners)
+        square = np.array([[0, 0, 1], [20, 0, 1], [20, 20, 1], [0, 20, 1]], np.float64)
+        moved = (matrix @ square.T).T
+        np.testing.assert_allclose(
+            moved[:, :2] / moved[:, 2:], square[:, :2] + corners, atol=1e-4
+        )
+
+
+class NewKnobTests(unittest.TestCase):
+    def _block(self) -> np.ndarray:
+        return (
+            np.random.default_rng(7).uniform(0, 255, (4, 1, 21, 21)).astype(np.float32)
+        )
+
+    def test_old_configs_draw_what_they_always_drew(self):
+        # The new knobs off draw nothing, so the old augmentation is unchanged.
+        old = AugmentConfig(
+            shift_px=4, scale=0.1, rotation=5.0, brightness=0.15, noise=2.0
+        )
+        a = apply_spatial(self._block(), np.random.default_rng(8), old)
+        rng = np.random.default_rng(8)
+        factor, angle = rng.uniform(0.9, 1.1), rng.uniform(-5.0, 5.0)
+        b = apply_spatial(
+            zoom(self._block(), float(factor), float(angle)),
+            rng,
+            AugmentConfig(shift_px=4, brightness=0.15, noise=2.0),
+        )
+        np.testing.assert_allclose(a, b, atol=1e-4)
+
+    def test_each_knob_enables_and_changes_the_block(self):
+        for knob, value in {
+            "shear": 15.0,
+            "aspect": 0.3,
+            "perspective": 0.1,
+            "resample": 0.6,
+            "illumination": 0.3,
+        }.items():
+            with self.subTest(knob=knob):
+                config = AugmentConfig(**{knob: value})
+                self.assertTrue(config.enabled)
+                out = apply_spatial(self._block(), np.random.default_rng(9), config)
+                self.assertEqual(out.shape, (4, 1, 21, 21))
+                self.assertFalse(np.allclose(out, self._block()))
+
+    def test_geometry_is_the_same_in_every_frame(self):
+        # One frame repeated stays one frame repeated: one draw per window.
+        block = np.repeat(self._block()[:1], 5, axis=0)
+        config = AugmentConfig(
+            scale=0.3,
+            rotation=20.0,
+            shear=10.0,
+            aspect=0.2,
+            perspective=0.1,
+            shift_px=3,
+            resample=0.5,
+            illumination=0.2,
+            brightness=0.1,
+            contrast=0.1,
+            blur=1.0,
+        )
+        out = apply_spatial(block, np.random.default_rng(10), config)
+        for t in range(1, 5):
+            np.testing.assert_allclose(out[t], out[0], atol=1e-4)
+
+    def test_resample_helper(self):
+        frames = self._block()[:, 0]
+        np.testing.assert_array_equal(resample(frames, 1.0), frames)
+        self.assertLess(float(resample(frames, 0.3).std()), float(frames.std()))
 
 
 if __name__ == "__main__":
