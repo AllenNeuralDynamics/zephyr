@@ -255,5 +255,41 @@ class ViewInvarianceKnobTests(unittest.TestCase):
         self.assertTrue(loaded.center_input)
 
 
+class EmbeddingBottleneckTests(unittest.TestCase):
+    def test_default_width_is_not_recorded(self):
+        self.assertEqual(TrainParams().embed, 128)
+        self.assertEqual(ZEPHYR.kwargs(TrainParams()), {})
+
+    def test_narrow_embedding_reaches_the_tcn(self):
+        params = TrainParams(embed=16)
+        kwargs = ZEPHYR.kwargs(params)
+        self.assertEqual(kwargs, {"embed": 16})
+        model = ZEPHYR.build(params, 0.0, 1.0, **kwargs).eval()
+        with torch.no_grad():
+            self.assertEqual(model.encode(_frames()).shape, (2, 9, 16))
+        self.assertEqual(model.state_dict()["encoder.head.2.weight"].shape, (16, 512))
+
+    def test_a_non_positive_width_is_an_error(self):
+        with self.assertRaises(ValueError):
+            TrainParams(embed=0)
+
+    def test_checkpoint_rebuilds_the_width(self):
+        params = TrainParams(embed=16)
+        kwargs = ZEPHYR.kwargs(params)
+        model = ZEPHYR.build(params, 0.0, 1.0, **kwargs)
+        state = {
+            "model": model.state_dict(),
+            "mean": 0.0,
+            "std": 1.0,
+            "arch": "zephyr",
+            "arch_kwargs": kwargs,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "best.pt"
+            torch.save(state, path)
+            loaded, *_ = load_checkpoint(path, torch.device("cpu"))
+        self.assertEqual(loaded.encoder.embed, 16)
+
+
 if __name__ == "__main__":
     unittest.main()

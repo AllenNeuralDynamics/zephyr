@@ -96,6 +96,8 @@ def _zephyr_kwargs(params: TrainParams) -> dict:
         kwargs["spatial_pool"] = params.spatial_pool
     if params.center_input:
         kwargs["center_input"] = True
+    if params.embed != 128:
+        kwargs["embed"] = params.embed
     return kwargs
 
 
