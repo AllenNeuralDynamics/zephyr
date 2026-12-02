@@ -572,6 +572,10 @@ class TrainParams(_Model):
     center_input: bool = False
     """Subtract each pixel's mean over the window before the encoder (it sees the
     window's change, not the crop's static appearance)."""
+    embed: PositiveInt = 128
+    """Width of the per-frame embedding the encoder hands the TCN (its final Linear,
+    a 1x1 convolution in time). Below 128 it is a bottleneck: only that many
+    directions of the trunk's features reach the TCN."""
     onset_input: Literal["full", "pooled", "both"] = "full"
     """What the onset head reads: the TCN's full-rate output, the pooled branch's,
     or both concatenated. ``pooled`` and ``both`` need ``signal_pool > 1``."""
