@@ -126,9 +126,7 @@ class HomographyTests(unittest.TestCase):
     def test_corners_go_where_they_are_moved(self):
         corners = np.array([[2, 1], [-1, 2], [0, -2], [1, 0]], np.float64)
         matrix = homography(21, 21, corners=corners)
-        square = np.array(
-            [[0, 0, 1], [20, 0, 1], [20, 20, 1], [0, 20, 1]], np.float64
-        )
+        square = np.array([[0, 0, 1], [20, 0, 1], [20, 20, 1], [0, 20, 1]], np.float64)
         moved = (matrix @ square.T).T
         np.testing.assert_allclose(
             moved[:, :2] / moved[:, 2:], square[:, :2] + corners, atol=1e-4

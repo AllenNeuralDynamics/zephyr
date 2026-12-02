@@ -206,14 +206,15 @@ def resample(frames: np.ndarray, factor: float) -> np.ndarray:
     return np.stack(
         [
             cv2.resize(
-                cv2.resize(np.ascontiguousarray(f), small, interpolation=cv2.INTER_AREA),
+                cv2.resize(
+                    np.ascontiguousarray(f), small, interpolation=cv2.INTER_AREA
+                ),
                 (width, height),
                 interpolation=cv2.INTER_LINEAR,
             )
             for f in frames
         ]
     )
-
 
 
 def blur(frames: np.ndarray, sigma: float) -> np.ndarray:
@@ -299,7 +300,9 @@ def apply_spatial(
         block = block[:, :, :, ::-1].copy()
 
     if config.resample > 0:
-        block[:, 0] = resample(block[:, 0], float(rng.uniform(1.0 - config.resample, 1.0)))
+        block[:, 0] = resample(
+            block[:, 0], float(rng.uniform(1.0 - config.resample, 1.0))
+        )
 
     if config.blur > 0:
         sigma = float(rng.uniform(0.0, config.blur))
@@ -308,7 +311,9 @@ def apply_spatial(
     if config.illumination > 0:
         height, width = block.shape[2:]
         direction = float(rng.uniform(0.0, 2.0 * np.pi))
-        amplitude = 255.0 * float(rng.uniform(-config.illumination, config.illumination))
+        amplitude = 255.0 * float(
+            rng.uniform(-config.illumination, config.illumination)
+        )
         ys, xs = np.mgrid[0:height, 0:width].astype(np.float32)
         ramp = (xs / max(1, width - 1) - 0.5) * np.cos(direction) + (
             ys / max(1, height - 1) - 0.5
