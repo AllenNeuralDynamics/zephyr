@@ -42,7 +42,9 @@ export function Review() {
     };
   }, [setName]);
 
-  const videos = useMemo(() => set?.videos.filter((v) => v.predicted) ?? [], [set]);
+  // The set read for an earlier name must not name videos of the new one.
+  const current = set && set.name === setName ? set : null;
+  const videos = useMemo(() => current?.videos.filter((v) => v.predicted) ?? [], [current]);
   const video = videos[Math.min(index, videos.length - 1)] ?? null;
   const stem = video?.stem ?? null;
 
@@ -101,7 +103,7 @@ export function Review() {
     if (root) useApp.getState().setHints([`Also on the server in ${root}/predictions/${setName}`]);
   };
 
-  const empty = !setName || failed || (set && videos.length === 0);
+  const empty = !setName || failed || (current && videos.length === 0);
 
   return (
     <section className="grid h-full grid-rows-[42px_minmax(0,1fr)]">
@@ -132,7 +134,7 @@ export function Review() {
         <Button aria-pressed={panel} title="Quality (Q)" onClick={() => setPanel(!panel)} disabled={!stem}>
           Quality
         </Button>
-        <Button variant="primary" onClick={exportZip} disabled={!set || videos.length === 0} title="Download the predictions">
+        <Button variant="primary" onClick={exportZip} disabled={!current || videos.length === 0} title="Download the predictions">
           Export
         </Button>
       </Bar>

@@ -4,8 +4,11 @@ import { AppShell } from "@/components/shell/AppShell";
 import { QualityPanel, type QualityPanelProps } from "@/components/QualityPanel";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { qualityOf, traceOf, windowsOf } from "@/mocks/signal";
-import { mockState } from "@/test/setup";
+import { mockState, server } from "@/test/setup";
 import { useApp } from "@/store";
+
+// uPlot needs a canvas, which jsdom lacks; the trace itself is not under test here.
+vi.mock("@/components/TraceView", () => ({ OVERVIEW_PX: 1600, TraceView: () => null }));
 
 async function openProject(name = "df-side-camera") {
   render(<AppShell />);
@@ -119,6 +122,25 @@ describe("Set picker", () => {
     expect(useApp.getState().setName).toBe("2024-05");
     expect(useApp.getState().screen).toBe("review");
     expect(localStorage.getItem("zephyr.set:/home/ana/projects/df-side-camera")).toBe("2024-05");
+  });
+
+  it("never asks for a video of the previous set under the new set's name", async () => {
+    const asked: string[] = [];
+    const listen = ({ request }: { request: Request }) => {
+      if (request.url.includes("/trace")) asked.push(new URL(request.url).pathname);
+    };
+    server.events.on("request:start", listen);
+    await openProject();
+    useApp.getState().setSetName("2024-05");
+    useApp.getState().go("review");
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    const other = mockState.set("2024-06")!;
+    for (const v of other.videos) Object.assign(v, { stem: `${v.stem}-b`, predicted: true, has_qc: true });
+    asked.length = 0;
+    useApp.getState().setSetName("2024-06");
+    await waitFor(() => expect(asked.some((p) => p.includes("/sets/2024-06/") && p.includes("-b/"))).toBe(true));
+    expect(asked.filter((p) => p.includes("/sets/2024-06/") && !p.includes("-b/"))).toEqual([]);
+    server.events.removeListener("request:start", listen);
   });
 });
 
