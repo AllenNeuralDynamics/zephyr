@@ -168,3 +168,24 @@ export class TraceModel {
     this.emit("playhead");
   }
 }
+
+/** Fraction of buckets at each end left out of the vertical range: a rare artefact
+ * (a lick, a jump) must not squash every breath into a strip. */
+export const RANGE_TAIL = 0.002;
+
+/**
+ * The vertical range of a trace from its per-bucket `lo` and `hi` (nulls skipped): the
+ * `tail` quantile of the lows to the `1 - tail` quantile of the highs, padded by 5%.
+ */
+export function valueRange(lo: (number | null)[], hi: (number | null)[], tail = RANGE_TAIL): [number, number] {
+  const finite = (xs: (number | null)[]) =>
+    Float64Array.from(xs.filter((x): x is number => x !== null && Number.isFinite(x))).sort();
+  const l = finite(lo);
+  const h = finite(hi);
+  if (!l.length || !h.length) return [-1, 1];
+  const a = l[Math.min(l.length - 1, Math.floor(tail * l.length))]!;
+  const b = h[Math.max(0, Math.ceil((1 - tail) * h.length) - 1)]!;
+  if (!(b > a)) return [a - 1, a + 1];
+  const pad = (b - a) * 0.05;
+  return [a - pad, b + pad];
+}

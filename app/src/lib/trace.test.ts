@@ -10,6 +10,7 @@ import {
   panBy,
   rateAt,
   TraceModel,
+  valueRange,
   zoomAbout,
 } from "./trace";
 
@@ -98,5 +99,22 @@ describe("TraceModel", () => {
     expect(m.view.t1).toBeGreaterThan(50);
     m.setPlayhead(400);
     expect(m.playhead).toBe(300);
+  });
+});
+
+describe("valueRange", () => {
+  it("leaves a rare spike out of the vertical range", () => {
+    const lo = Array.from({ length: 1000 }, () => -1);
+    const hi = Array.from({ length: 1000 }, () => 1);
+    hi[500] = 50;
+    lo[200] = null as unknown as number;
+    const [a, b] = valueRange(lo, hi);
+    expect(a).toBeCloseTo(-1.1);
+    expect(b).toBeCloseTo(1.1);
+  });
+
+  it("falls back for an empty or flat trace", () => {
+    expect(valueRange([], [])).toEqual([-1, 1]);
+    expect(valueRange([2], [2])).toEqual([1, 3]);
   });
 });

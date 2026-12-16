@@ -3,7 +3,7 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { getTrace } from "@/lib/api";
 import { formatTick } from "@/lib/format";
-import { covers, type Fetched, fetchSpan, lowerBound, type TraceModel } from "@/lib/trace";
+import { covers, type Fetched, fetchSpan, lowerBound, type TraceModel, valueRange } from "@/lib/trace";
 import type { Trace, Windows } from "@/lib/types";
 
 /** Bucket count of the whole-video trace the Review screen fetches first. */
@@ -18,7 +18,7 @@ export type TraceViewProps = {
   model: TraceModel;
   setName: string;
   stem: string;
-  /** The whole-video trace: shown until the first span arrives, and sets the vertical range. */
+  /** The whole-video trace: shown until the first span arrives, and sets the vertical range (`valueRange`). */
   overview: Trace;
   windows: Windows | null;
 };
@@ -45,16 +45,7 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
     if (!el) return;
     const duration = model.duration;
 
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (let i = 0; i < overview.lo.length; i++) {
-      if (overview.lo[i]! < lo) lo = overview.lo[i]!;
-      if (overview.hi[i]! > hi) hi = overview.hi[i]!;
-    }
-    if (!Number.isFinite(lo) || !(hi > lo)) [lo, hi] = [-1, 1];
-    const pad = (hi - lo) * 0.05;
-    const yMin = lo - pad;
-    const yMax = hi + pad;
+    const [yMin, yMax] = valueRange(overview.lo, overview.hi);
 
     const pr = () => uPlot.pxRatio || 1;
 
