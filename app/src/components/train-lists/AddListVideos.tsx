@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api";
 import { addListVideos, readTrainList } from "@/lib/api/lists";
-import { formatCount } from "@/lib/format";
+import { distinctKeep, formatCount } from "@/lib/format";
 import type { BoxSet, Job } from "@/lib/types";
 import { ASK_ABOVE, DEFAULT_GLOB, rateOk } from "@/lib/usePreview";
 import { deriveOf } from "./naming";
@@ -75,10 +75,12 @@ function Body({
   const [problem, setProblem] = useState<string | null>(null);
   const known = new Set(set.videos.flatMap((v) => v.parts.map((x) => x.video)));
   const fresh = p.preview?.videos.filter((v) => !known.has(v.path)) ?? null;
+  const keep = distinctKeep((fresh ?? []).slice(0, MAX_ROWS).map((v) => v.name));
   const already = (p.preview?.videos.length ?? 0) - (fresh?.length ?? 0);
   const unmatched = fresh?.filter((v) => v.group === null).length ?? 0;
-  const lacking = fresh?.filter((v) => !v.has_timestamps).length ?? 0;
-  const unsensed = fresh?.filter((v) => !v.has_sensor).length ?? 0;
+  // A name the pattern misses has no files to look for: counted as not matching only.
+  const lacking = fresh?.filter((v) => v.group !== null && !v.has_timestamps).length ?? 0;
+  const unsensed = fresh?.filter((v) => v.group !== null && !v.has_sensor).length ?? 0;
   const n = fresh?.length ?? 0;
   const why = p.pending
     ? "Reading the folder"
@@ -174,7 +176,7 @@ function Body({
               {fresh!.slice(0, MAX_ROWS).map((v) => (
                 <li key={v.path} className="flex h-[22px] items-center gap-2 text-dim" title={v.path}>
                   <SensorMark sensor={v.has_sensor} />
-                  <Name text={v.name} className="flex-1" />
+                  <Name text={v.name} keep={keep} className="flex-1" />
                   <span className={v.group === null ? "flex-none text-[11.5px] text-poor" : "mono max-w-[38%] flex-none truncate text-[11.5px] text-faint"}>
                     {v.group ?? "no match"}
                   </span>

@@ -80,6 +80,7 @@ export function ListVideos({ name }: { name: string }) {
 
   const checks = useMemo(() => new Map<string, RowCheck | null>(set?.videos.map((v) => [v.key, rowCheck(result, v)]) ?? []), [set, result]);
   const refused = useMemo(() => set?.videos.filter((v) => (checks.get(v.key)?.files.length ?? 0) > 0) ?? [], [set, checks]);
+  const unchecked = set?.videos.filter((v) => !v.excluded && !checks.get(v.key)).length ?? 0;
 
   useEffect(() => {
     if (!set || editing) return;
@@ -218,9 +219,15 @@ export function ListVideos({ name }: { name: string }) {
             {refused.length} refused
           </Button>
         )}
-        {result && refused.length === 0 && (
+        {result && refused.length === 0 && unchecked === 0 && (
           <span className="text-[11.5px] whitespace-nowrap text-good" title={result.summary ?? undefined}>
             files ok
+          </span>
+        )}
+        {result && refused.length === 0 && unchecked > 0 && (
+          // Videos added since the last check: its "ok" does not speak for them.
+          <span className="text-[11.5px] whitespace-nowrap text-dim" title="Videos added since the last Check files">
+            {unchecked} not checked
           </span>
         )}
         <span className="flex-1" />

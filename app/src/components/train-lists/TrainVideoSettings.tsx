@@ -41,7 +41,10 @@ export function TrainVideoSettings({
   const [scale, setScale] = useState(String(scaleNow));
   const [rate, setRate] = useState(row.frame_rate === null ? "" : String(row.frame_rate));
   const [busy, setBusy] = useState(false);
+  // What was set last, said here: the status bar's notice is for problems.
+  const [saved, setSaved] = useState<string | null>(null);
   useEffect(() => {
+    setSaved(null);
     setScale(String(scaleNow));
     setRate(row.frame_rate === null ? "" : String(row.frame_rate));
   }, [row.key, part, scaleNow, row.frame_rate]);
@@ -53,8 +56,10 @@ export function TrainVideoSettings({
     setBusy(true);
     try {
       onChanged(await setTrainVideoSettings(set.name, { keys, part, ...body }));
-      useApp.getState().setNotice(`${what} set${many ? ` for ${keys.length} videos` : ""}`);
+      useApp.getState().setNotice(null);
+      setSaved(`${what} set${many ? ` for ${keys.length} videos` : ""}`);
     } catch (e) {
+      setSaved(null);
       useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not save the setting");
     } finally {
       setBusy(false);
@@ -139,6 +144,12 @@ export function TrainVideoSettings({
               : "Frame times come from the timestamps file."}
         </span>
       </form>
+
+      {saved && (
+        <span role="status" className="text-[11.5px] text-dim">
+          {saved}
+        </span>
+      )}
 
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11.5px]">
         <dt className="text-dim">Crop</dt>

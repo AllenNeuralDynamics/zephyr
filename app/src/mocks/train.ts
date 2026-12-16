@@ -984,11 +984,16 @@ export function trainHandlers(state: MockState) {
         if (b.pattern !== undefined && !b.pattern.includes("(?P<group>"))
           return err(400, "file names: pattern must hold a (?P<group>...) group", { reason: "bad_naming" });
         const names = Object.keys(node.children ?? {});
+        // A pattern given is searched in the stem as the server does (Python's (?P<…>)
+        // as JavaScript's (?<…>)); a name it misses has no session and no files looked for.
+        const pattern = b.pattern ? new RegExp(b.pattern.replace(/\(\?P</g, "(?<")) : null;
         const videos = names
           .filter(globTest(b.glob))
           .sort(new Intl.Collator(undefined, { numeric: true }).compare)
           .map((n) => {
             const stem = n.replace(/\.mp4$/, "");
+            if (pattern && !pattern.test(stem))
+              return { path: `${b.folder}/${n}`, name: n, group: null, has_timestamps: false, has_sensor: false };
             const group = stem.replace(/_(Face|Front|Side)Camera$/, "");
             return {
               path: `${b.folder}/${n}`,
@@ -998,7 +1003,7 @@ export function trainHandlers(state: MockState) {
               has_sensor: names.includes(`${group}_thermistor.parquet`),
             };
           });
-        return ok({ videos, groups: new Set(videos.map((v) => v.group)).size, native: videos.length ? NATIVE : null, frames: frameChoices(videos.length ? NATIVE : null) });
+        return ok({ videos, groups: new Set(videos.filter((v) => v.group !== null).map((v) => v.group)).size, native: videos.length ? NATIVE : null, frames: frameChoices(videos.length ? NATIVE : null) });
       }),
     ),
 

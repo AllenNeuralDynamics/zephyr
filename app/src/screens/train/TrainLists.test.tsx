@@ -116,6 +116,24 @@ describe("Train Videos", () => {
     expect(screen.getByRole("button", { name: "Downsample to" }).textContent).toContain("320 × 240");
   }, 15000);
 
+  it("counts names the pattern misses as not matching only, and opens their naming", async () => {
+    await openTrain();
+    startNewList();
+    const path = await screen.findByLabelText("Path");
+    fireEvent.change(path, { target: { value: "/home/ana/videos/2024-05-sessions" } });
+    fireEvent.keyDown(path, { key: "Enter" });
+    await screen.findByText(/without a sensor file/);
+    fireEvent.click(screen.getByRole("button", { name: "Other file names" }));
+    fireEvent.change(screen.getByLabelText("Name pattern"), { target: { value: "(?P<group>nothing-is-named-so)" } });
+    const found = screen.getByRole("complementary", { name: "Found" });
+    await waitFor(() => expect(found.textContent).toMatch(/\d+ names do not match the pattern/), { timeout: 3000 });
+    // No file is looked for without a match: no "without" counts, no frame rate asked.
+    expect(screen.queryByText(/without a timestamps file/)).toBeNull();
+    expect(screen.queryByText(/without a sensor file/)).toBeNull();
+    expect(screen.queryByText("Frames per second")).toBeNull();
+    expect(screen.getByRole("button", { name: "Other file names" }).getAttribute("aria-expanded")).toBe("true");
+  }, 15000);
+
   it("edits the list as text with Check files and Close", async () => {
     await openTrain();
     fireEvent.click(await screen.findByRole("button", { name: "Edit as text" }));
@@ -147,6 +165,17 @@ describe("Train Snout", () => {
     fireEvent.change(screen.getByLabelText("Height"), { target: { value: "300" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Downsample to" }).textContent).toContain("400 × 300"));
+  });
+
+  it("says a video setting was set in its panel, not as a problem in the status bar", async () => {
+    await openTrain("train-snout");
+    await screen.findByRole("img", { name: /Frame of/ });
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    const scale = await screen.findByLabelText("Input scale");
+    fireEvent.change(scale, { target: { value: "2" } });
+    fireEvent.submit(scale.closest("form")!);
+    expect((await screen.findByRole("status")).textContent).toMatch(/^Input scale 2 set/);
+    expect(useApp.getState().notice).toBeNull();
   });
 
   it("excludes a recording with X, uses it again, and moves on with N", async () => {

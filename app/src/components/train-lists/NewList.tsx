@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FolderView, MAX_ROWS } from "@/components/FileBrowser";
 import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api";
 import { createList, type NewList as NewListBody } from "@/lib/api/lists";
-import { formatCount } from "@/lib/format";
+import { distinctKeep, formatCount } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { baseName } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
@@ -63,15 +63,19 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.folder, named]);
   useEffect(() => setProblem(null), [p.folder, p.pattern, p.naming]);
-  useEffect(() => {
-    if (p.badNaming) setOthers(true);
-  }, [p.badNaming]);
-
   const videos = p.preview?.videos ?? null;
   const n = videos?.length ?? 0;
   const unmatched = videos?.filter((v) => v.group === null).length ?? 0;
-  const lacking = videos?.filter((v) => !v.has_timestamps).length ?? 0;
-  const unsensed = videos?.filter((v) => !v.has_sensor).length ?? 0;
+  // A name the pattern misses has no timestamps or sensor file to look for: it is
+  // counted as not matching only, so no frame rate is asked for because of it.
+  const matched = n - unmatched;
+  const lacking = videos?.filter((v) => v.group !== null && !v.has_timestamps).length ?? 0;
+  const unsensed = videos?.filter((v) => v.group !== null && !v.has_sensor).length ?? 0;
+  useEffect(() => {
+    if (p.badNaming || unmatched > 0) setOthers(true);
+  }, [p.badNaming, unmatched]);
+
+  const keep = useMemo(() => distinctKeep((videos ?? []).slice(0, MAX_ROWS).map((v) => v.name)), [videos]);
   const frames = p.preview?.frames ?? [];
   const size = frames.find((f) => f.divisor === divisor)?.size ?? null;
   const nameTaken = taken.includes(name);
@@ -171,9 +175,9 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
                 <span className="mono">{unmatched}</span> {unmatched === 1 ? "name does" : "names do"} not match the pattern
               </span>
             )}
-            {n > 0 && (
+            {matched > 0 && (
               <span className={cn("flex items-center gap-1.5", unsensed ? "text-poor" : "text-dim")}>
-                <SensorMark sensor={unsensed < n} />
+                <SensorMark sensor={unsensed < matched} />
                 {unsensed === 0 ? (
                   "every video has a sensor file"
                 ) : (
@@ -309,7 +313,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
               {videos!.slice(0, MAX_ROWS).map((v) => (
                 <li key={v.path} className="flex h-[22px] items-center gap-2 text-dim" title={v.path}>
                   <SensorMark sensor={v.has_sensor} />
-                  <Name text={v.name} className="flex-1" />
+                  <Name text={v.name} keep={keep} className="flex-1" />
                   {v.group === null ? (
                     <span className="flex-none text-[11.5px] text-poor">no match</span>
                   ) : (
@@ -317,7 +321,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
                       {v.group}
                     </span>
                   )}
-                  {!v.has_timestamps && (
+                  {v.group !== null && !v.has_timestamps && (
                     <i className="inline-block h-[6px] w-[6px] flex-none rounded-full bg-warn" title="No timestamps file" />
                   )}
                 </li>
