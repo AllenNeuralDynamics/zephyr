@@ -87,3 +87,74 @@ def test_the_trace_route_stays_fast_on_a_long_video(client):
         took.append(time.perf_counter() - start)
     assert len(found["rate"]["t"]) <= 1200
     assert np.median(took) < 0.05, took
+
+
+@pytest.fixture
+def listed(client, tmp_path):
+    """A set ``review`` listing one 2 s video at 60 frames per second, predicted."""
+    from _clipfiles import write_list
+    from _synthetic import HAS_FFMPEG, make_clip
+
+    if not HAS_FFMPEG:
+        pytest.skip("needs ffmpeg")
+    video = make_clip(tmp_path / "videos", 1, 1, seconds=2.0, thermistor=False)
+    folder = client.zephyr.project.predictions_dir / "review"
+    write_list(
+        folder / "videos.toml", [video], box=(16, 8, 32, 32), target_size=(64, 48)
+    )
+    write_prediction(folder, seconds=2.0)
+    return video
+
+
+def media(client, stem="video_face_1_part_1", **headers):
+    return client.get(f"/api/measure/sets/review/videos/{stem}/media", headers=headers)
+
+
+def test_media_serves_the_listed_video_whole_or_by_range(client, listed):
+    data = listed.read_bytes()
+    whole = media(client)
+    assert whole.status_code == 200
+    assert whole.content == data
+    assert whole.headers["content-type"] == "video/mp4"
+    assert whole.headers["accept-ranges"] == "bytes"
+    part = media(client, Range="bytes=0-99")
+    assert part.status_code == 206
+    assert part.content == data[:100]
+    assert part.headers["content-range"] == f"bytes 0-99/{len(data)}"
+    tail = media(client, Range="bytes=-10")
+    assert (tail.status_code, tail.content) == (206, data[-10:])
+    # a <video> element sends no header: the token comes in the query
+    url = "/api/measure/sets/review/videos/video_face_1_part_1/media"
+    bare = {"Authorization": ""}
+    assert client.get(f"{url}?token=test-token", headers=bare).status_code == 200
+    assert client.get(url, headers=bare).status_code == 401
+
+
+def test_media_serves_only_videos_of_the_list(client, listed):
+    (listed.parent / "video_face_2_part_1.mp4").write_bytes(b"not listed")
+    assert media(client, "video_face_2_part_1").status_code == 404
+    assert media(client, "C:video_face_1_part_1").status_code == 400
+    assert media(client, "..").status_code in (400, 404)
+    assert client.get("/api/measure/sets/nope/videos/x/media").status_code == 404
+
+
+def test_the_clock_maps_trace_time_to_frames_of_the_container(client, listed):
+    url = "/api/measure/sets/review/videos/video_face_1_part_1/clock"
+    clock = client.get(url).json()
+    assert clock["frames"] == 120
+    assert clock["duration"] == pytest.approx(2.0, abs=0.05)
+    assert len(clock["t"]) == len(clock["frame"]) == 120
+    assert clock["t"][0] == 0 and clock["frame"][:2] == [0, 1]
+    assert clock["frame"][-1] == 119
+    assert clock["t"][-1] == pytest.approx(119 / FS)
+
+    folder = client.zephyr.project.predictions_dir / "review"
+    frames = np.repeat(np.arange(5000), 2)  # a long prediction, two rows per frame
+    write_prediction(folder, seconds=len(frames) / FS, frames=frames)
+    long = client.get(url).json()
+    assert len(long["t"]) == len(long["frame"]) <= 2000
+    assert np.all(np.diff(long["t"]) > 0) and np.all(np.diff(long["frame"]) >= 0)
+    assert (long["frame"][0], long["frame"][-1]) == (0, 4999)
+
+    (folder / "video_face_1_part_1.prediction.parquet").unlink()
+    assert client.get(url).status_code == 404

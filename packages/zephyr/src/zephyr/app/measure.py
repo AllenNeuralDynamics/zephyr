@@ -12,8 +12,10 @@ import binascii
 import io
 import json
 import math
+import mimetypes
 import re
 import shutil
+import subprocess
 import threading
 import zipfile
 from collections import OrderedDict
@@ -24,6 +26,7 @@ import cv2
 import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Query, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from .. import features
@@ -58,7 +61,19 @@ DEFAULT_GLOB = "*.mp4"
 DEFAULT_PX = 1200
 MAX_PX = 20_000
 CACHED = 8
-"""Prediction tables and cache entries kept in memory for the review routes."""
+"""Prediction tables, cache entries, lists and probed videos kept in memory for the
+review routes."""
+CLOCK_POINTS = 2_000
+"""Points of a video's clock (trace time to frame) at most."""
+VIDEO_TYPES = {
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".mov": "video/quicktime",
+    ".mkv": "video/x-matroska",
+    ".webm": "video/webm",
+    ".avi": "video/x-msvideo",
+}
+"""What ``media`` says each video is (``mimetypes`` lacks some on Windows)."""
 NOTE = re.compile(r"^# For predicting with (.+?)(?:: every box must be \d+x\d+)?\.$")
 """The comment ``clips scan --checkpoint`` writes at the top of its list."""
 SCAN = Derive(pattern=EACH_VIDEO, thermistor="{stem}.thermistor.parquet")
@@ -100,7 +115,7 @@ def checked_glob(glob: str) -> str:
 
 
 def checked_stem(stem: str) -> str:
-    if not stem or any(c in stem for c in "/\\\0"):
+    if not stem or stem in (".", "..") or any(c in stem for c in "/\\:\0"):
         raise ApiError(400, f"video {stem!r} is not a file name")
     return stem
 
@@ -251,6 +266,8 @@ class Sets:
         self._opened: dict[Path, Opened] = {}
         self._tables: OrderedDict = OrderedDict()
         self._entries: OrderedDict = OrderedDict()
+        self._videos: OrderedDict = OrderedDict()
+        self._probes: OrderedDict = OrderedDict()
 
     @property
     def project(self) -> Project:
@@ -443,6 +460,40 @@ class Sets:
             "rate_hz": breath_rates(inhale) if len(inhale) > 1 else np.empty(0),
         }
         return self._remember(self._tables, path, (stamp, columns))[1]
+
+    def video(self, files: SetFiles, stem: str) -> Path:
+        """The original video of the set's list named *stem* (never a path from the
+        client): ``404`` when the list has none."""
+        checked_stem(stem)
+        key = (files.list, _stamp(files.list))
+        videos = self._videos.get(key)
+        if videos is None:
+            try:
+                clips = self.project.load_list(files.list).resolve()
+            except (OSError, ValueError) as exc:
+                raise ApiError(400, f"cannot read predictions/{files.name}: {exc}")
+            videos = {c.video.stem: c.video for c in clips if c.video is not None}
+            self._remember(self._videos, key, videos)
+        if stem not in videos:
+            raise ApiError(404, f"no video {stem} in predictions/{files.name}")
+        return videos[stem]
+
+    def probe(self, video: Path) -> tuple[int, float]:
+        """The container's frame count and duration (ffprobe; cached while the file
+        is unchanged)."""
+        from ..video import count_frames, probe_duration
+
+        key = (video, _stamp(video))
+        found = self._probes.get(key)
+        if found is None:
+            try:
+                found = count_frames(video), probe_duration(video)
+            except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+                raise ApiError(
+                    400, f"cannot read the frames of {video.name}: {exc}", "unreadable"
+                ) from None
+            self._remember(self._probes, key, found)
+        return found
 
     def origin(self, files: SetFiles, stem: str) -> float | None:
         """Where the video's trace starts (its clock), or None before a prediction."""
@@ -740,6 +791,43 @@ def measure_router(state: AppState) -> APIRouter:
             "peaks": _finite(_within(table["peaks"] - origin, lo_t, hi_t)),
             "troughs": _finite(_within(table["troughs"] - origin, lo_t, hi_t)),
             "rate": {"t": _finite(rate_t), "hz": _finite(rate_hz)},
+        }
+
+    @router.get("/sets/{name}/videos/{stem}/media")
+    def media(name: str, stem: str) -> FileResponse:
+        """The original video, ``Range`` answered with ``206`` (Starlette's
+        ``FileResponse``) so a ``<video>`` element can seek."""
+        files = sets.files(name)
+        video = sets.video(files, stem)
+        if not video.is_file():
+            raise ApiError(404, f"{posix(video)} is gone")
+        kind = VIDEO_TYPES.get(video.suffix.lower())
+        if kind is None:
+            kind = mimetypes.guess_type(video.name)[0] or "application/octet-stream"
+        return FileResponse(video, media_type=kind)
+
+    @router.get("/sets/{name}/videos/{stem}/clock")
+    def clock(name: str, stem: str) -> dict:
+        """Trace time to the video's frames, from the prediction's ``frame`` column,
+        and the container's frame count and duration: no frame rate anywhere."""
+        files = sets.files(name)
+        video = sets.video(files, stem)
+        table = sets.table(files.prediction(stem))
+        if table is None or not len(table["time"]):
+            raise ApiError(404, f"no prediction of {stem} in predictions/{name}")
+        if table["frame"] is None:
+            raise ApiError(
+                404, f"the prediction of {stem} does not say its frames: predict again"
+            )
+        frames, duration = sets.probe(video)
+        rows = np.unique(
+            np.linspace(0, len(table["time"]) - 1, CLOCK_POINTS).round().astype(int)
+        )
+        return {
+            "duration": float(duration),
+            "frames": int(frames),
+            "t": _finite(table["time"][rows] - table["time"][0]),
+            "frame": table["frame"][rows].tolist(),
         }
 
     @router.get("/sets/{name}/videos/{stem}/crop")
