@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zephyr app shell v3</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:var(--background,#fff);color:var(--foreground,#171717);font-family:var(--font-sans,system-ui,sans-serif);font-size:14px}
+  .pick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .pick button{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;cursor:pointer;
+    border:1px solid var(--border,#d4d4d4);background:var(--background,#fff);color:var(--foreground,#171717)}
+  .pick button:hover{background:var(--accent,#f1f1f1);color:var(--accent-foreground,#171717)}
+  .pick button[aria-selected=true]{background:var(--primary,#171717);color:var(--primary-foreground,#fff);border-color:transparent}
+  .note{color:var(--muted-foreground,#666);font-size:13px;margin:10px 0 0;line-height:1.5}
+
+  /* ---- the app window: fixed palette, scoped ---- */
+  .app{--bg:#0D0E10;--panel:#15171A;--raise:#1D2024;--line:#272B30;--text:#E9ECEF;--dim:#8A9199;--faint:#5B626A;
+       --acc:#6CC4FF;--good:#4CC98A;--poor:#F0706A;--warn:#F2B950;
+       height:560px;display:grid;grid-template-rows:34px minmax(0,1fr) 24px;background:var(--bg);color:var(--text);
+       border-radius:var(--radius,10px);overflow:hidden;border:1px solid #272B30;
+       font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:12.5px;line-height:1.4;user-select:none}
+  .app *{box-sizing:border-box}
+  .app .mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+  .app .dim{color:var(--dim)}
+  .app button{font:inherit;color:inherit;cursor:pointer}
+  .app button:focus-visible,.pick button:focus-visible{outline:2px solid #6CC4FF;outline-offset:1px}
+  .menu{display:flex;align-items:center;gap:2px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .logo{font-weight:600;letter-spacing:.01em;margin-right:12px;display:flex;gap:7px;align-items:center}
+  .menu .m{padding:4px 9px;border-radius:5px;color:var(--dim)}
+  .menu .m:hover{background:var(--raise);color:var(--text)}
+  .menu .proj{margin-left:auto;color:var(--dim)}
+  .main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-height:0}
+  .status{display:flex;align-items:center;gap:16px;padding:0 10px;background:var(--panel);border-top:1px solid var(--line);font-size:11.5px;color:var(--dim)}
+  .status .r{margin-left:auto;display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--good);display:inline-block}
+  .prog{width:90px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}.prog b{display:block;height:100%;background:var(--acc)}
+
+  /* step rail */
+  .rail{width:144px;background:var(--panel);border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+  .step{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:6px;color:var(--dim);border:0;background:none;text-align:left;width:100%}
+  .step i{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--faint);display:grid;place-items:center;font-style:normal;font-size:10.5px;flex:none}
+  .step.done{color:var(--text)}.step.done i{background:var(--good);border-color:var(--good);color:#0D0E10;font-weight:600}
+  .step.now{background:var(--raise);color:var(--text);font-weight:500}.step.now i{border-color:var(--acc);color:var(--acc)}
+  .rail .sp{flex:1}
+
+  /* canvas */
+  .rail{grid-column:1}.side{grid-column:3}
+  .canvas{grid-column:2;position:relative;min-width:0;min-height:0;display:none}
+  .canvas.on{display:grid}
+  .bar{display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);min-width:0}
+  .bar h2{font-size:14px;font-weight:600;margin:0;white-space:nowrap}
+  .bar .grow{flex:1}
+  .b{background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:5px 11px;white-space:nowrap}
+  .b:hover{border-color:var(--faint)}
+  .b.pri{background:var(--acc);border-color:var(--acc);color:#07212F;font-weight:600}
+  .b.ic{padding:5px 8px}
+  .b[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+  .tag{padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap}
+  .tag.good{background:rgba(76,201,138,.16);color:var(--good)}
+  .tag.warn{background:rgba(242,185,80,.16);color:var(--warn)}
+
+  /* welcome */
+  #welcome{place-items:center;background:radial-gradient(ellipse at 50% 40%,#16191D 0,#0D0E10 70%)}
+  .hello{width:min(360px,90%);display:grid;gap:8px}
+  .hello h1{font-size:20px;font-weight:600;margin:0 0 6px}
+  .choice{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:8px;background:var(--panel);border:1px solid var(--line);text-align:left;font-size:13.5px}
+  .choice:hover{border-color:var(--acc)}
+  .choice svg{flex:none}
+  .choice span{color:var(--dim);font-size:12px;display:block}
+  .recent{margin-top:10px;color:var(--dim);display:flex;gap:8px;align-items:center}
+  .recent u{color:var(--text);text-decoration:none;border-bottom:1px solid var(--faint);cursor:pointer}
+
+  /* snout */
+  #snout{grid-template-rows:42px minmax(0,1fr) 62px}
+  .stage{position:relative;display:grid;place-items:center;min-height:0;padding:10px;background:#08090A}
+  .frame{position:relative;height:100%;aspect-ratio:4/3;max-width:100%;border-radius:4px;overflow:hidden;cursor:crosshair;
+    background:radial-gradient(ellipse at 66% 62%,#cfd4d5 0 7%,#9aa2a4 16%,#5d6668 34%,#2b3335 60%,#11181a 100%)}
+  .box{position:absolute;left:54%;top:44%;width:25%;aspect-ratio:1;border:2px solid var(--acc);box-shadow:0 0 0 2000px rgba(0,0,0,.35)}
+  .strip{display:flex;gap:8px;align-items:center;padding:0 12px;border-top:1px solid var(--line);overflow:hidden}
+  .th{width:56px;height:42px;border-radius:4px;flex:none;position:relative;border:2px solid transparent;
+    background:radial-gradient(circle at 62% 60%,#b9c0c1 0 12%,#737c7e 34%,#2a3234 100%)}
+  .th.sel{border-color:var(--acc)}
+  .th:after{content:"";position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:var(--faint);border:1.5px solid #0D0E10}
+  .th.ok:after{background:var(--good)}.th.auto:after{background:var(--warn)}
+
+  /* review */
+  #review{grid-template-rows:42px minmax(0,1fr) 58px}
+  .view{display:grid;grid-template-columns:150px minmax(0,1fr);min-height:0}
+  .vid{display:grid;align-content:center;justify-items:center;gap:8px;border-right:1px solid var(--line);padding:10px}
+  .crop{width:118px;height:118px;border-radius:4px;background:radial-gradient(circle at 58% 55%,#c9cfd0 0 14%,#8d9698 30%,#4a5355 62%,#1d2426 100%)}
+  .plot{position:relative;min-height:0;min-width:0}
+  .plot svg{position:absolute;inset:0;width:100%;height:100%}
+  .time{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:0 12px;border-top:1px solid var(--line)}
+  .time svg{width:100%;height:30px;display:block}
+
+  /* side panel */
+  .side{width:268px;background:var(--panel);border-left:1px solid var(--line);padding:12px;display:none;overflow:auto;gap:10px;align-content:start}
+  .side.on{display:grid}
+  .side h3{font-size:12.5px;font-weight:600;margin:0}
+  .side p{margin:0;color:var(--dim)}
+  .leg{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--dim)}
+  .leg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+  .meas{display:grid;gap:2px}
+  .meas .hd{display:flex;justify-content:space-between}
+  .meas svg{width:100%;height:30px;display:block}
+  .cal{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center}
+  .cal svg{width:84px;height:84px;display:block}
+  .app .link{color:var(--acc);background:none;border:0;padding:0;text-align:left}
+  hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
+  @media (max-width:640px){.rail{width:44px}.rail .lb{display:none}.view{grid-template-columns:1fr}.vid{display:none}}
+</style>
+</head>
+<body>
+<div class="pick" role="tablist" aria-label="Mockup screens">
+  <button role="tab" aria-selected="true" data-s="welcome">Welcome</button>
+  <button role="tab" aria-selected="false" data-s="snout">Mark the snout</button>
+  <button role="tab" aria-selected="false" data-s="review">Review</button>
+  <button role="tab" aria-selected="false" data-s="quality">Review, quality open</button>
+</div>
+
+<div class="app">
+  <div class="menu">
+    <span class="logo"><svg width="20" height="14" viewBox="0 0 22 16" aria-hidden="true"><path d="M1 8c2.5 0 2.5-6 5-6s2.5 12 5 12 2.5-9 5-9 2 3 5 3" fill="none" stroke="#6CC4FF" stroke-width="2" stroke-linecap="round"/></svg>zephyr</span>
+    <span class="m">File</span><span class="m">View</span><span class="m">Help</span>
+    <span class="proj" id="proj"></span>
+  </div>
+
+  <div class="main">
+    <nav class="rail" id="rail" aria-label="Steps"></nav>
+
+    <!-- welcome -->
+    <section class="canvas on" id="welcome">
+      <div class="hello">
+        <h1>I want to…</h1>
+        <button class="choice" data-go="snout">
+          <svg width="26" height="20" viewBox="0 0 26 20"><path d="M1 10c3 0 3-8 6-8s3 16 6 16 3-12 6-12 3 4 6 4" fill="none" stroke="#6CC4FF" stroke-width="2" stroke-linecap="round"/></svg>
+          <div>Measure breathing in my videos<span>Uses a ready-made network</span></div>
+        </button>
+        <button class="choice">
+          <svg width="26" height="20" viewBox="0 0 26 20"><path d="M2 17 9 10l5 4 10-11" fill="none" stroke="#8A9199" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div>Train a network on my setup<span>Needs recordings with a breathing sensor</span></div>
+        </button>
+        <div class="recent">Recent <u data-go="review">df-side-camera</u> <u>mouse-breathing</u></div>
+      </div>
+    </section>
+
+    <!-- snout -->
+    <section class="canvas" id="snout">
+      <div class="bar">
+        <h2>Click the snout</h2><span class="dim">806527_span1</span><span class="grow"></span>
+        <button class="b ic" title="Smaller box ( [ )">−</button><button class="b ic" title="Larger box ( ] )">+</button>
+        <button class="b pri" data-go="review">Place the rest for me</button>
+      </div>
+      <div class="stage"><div class="frame"><div class="box"></div></div></div>
+      <div class="strip">
+        <i class="th ok" title="Placed by you"></i><i class="th ok" title="Placed by you"></i><i class="th auto sel" title="Placed automatically, please check"></i><i class="th" title="To place"></i><i class="th" title="To place"></i>
+      </div>
+    </section>
+
+    <!-- review -->
+    <section class="canvas" id="review">
+      <div class="bar">
+        <button class="b ic" title="Previous video (P)">‹</button>
+        <h2>808728_span1</h2>
+        <button class="b ic" title="Next video (N)">›</button>
+        <span class="tag good">Reliable</span>
+        <span class="grow"></span>
+        <button class="b" id="qbtn" aria-pressed="false">Quality</button>
+        <button class="b pri">Export</button>
+      </div>
+      <div class="view">
+        <div class="vid"><div class="crop"></div><span class="mono dim">5.2 Hz</span></div>
+        <div class="plot"><svg id="trace" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg></div>
+      </div>
+      <div class="time">
+        <button class="b ic" title="Play (Space)">▶</button>
+        <svg id="over" viewBox="0 0 1000 30" preserveAspectRatio="none"></svg>
+        <span class="mono dim">1:12 / 5:00</span>
+      </div>
+    </section>
+
+    <!-- quality panel -->
+    <aside class="side" id="side">
+      <div style="display:grid;gap:6px">
+        <h3>Is this video's prediction good?</h3>
+        <p><span class="tag good">Reliable</span> 28 of 30 stretches look like videos the network got right.</p>
+      </div>
+      <hr>
+      <div style="display:grid;gap:8px">
+        <h3>Against videos with a known answer</h3>
+        <div class="leg"><span><i style="background:#4CC98A"></i>network right</span><span><i style="background:#F0706A"></i>wrong</span><span><i style="background:#6CC4FF"></i>this video</span></div>
+        <div class="meas"><div class="hd"><span>Peak confidence</span><span class="mono dim">0.96</span></div><svg id="m1" viewBox="0 0 240 34" preserveAspectRatio="none"></svg></div>
+        <div class="meas"><div class="hd"><span>Inhale timing spread</span><span class="mono dim">0.14</span></div><svg id="m2" viewBox="0 0 240 34" preserveAspectRatio="none"></svg></div>
+        <div class="meas"><div class="hd"><span>Flat breaths</span><span class="mono dim">0.01</span></div><svg id="m3" viewBox="0 0 240 34" preserveAspectRatio="none"></svg></div>
+        <button class="link">All 9 measures</button>
+      </div>
+      <hr>
+      <div style="display:grid;gap:8px">
+        <h3>How honest is this network?</h3>
+        <div class="cal">
+          <svg id="cal" viewBox="0 0 104 104"></svg>
+          <p>When it is <span class="mono" style="color:#E9ECEF">90%</span> sure of an inhale, it is right <span class="mono" style="color:#E9ECEF">88%</span> of the time.<br><span class="mono">ECE 0.03</span></p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="status" id="status"></div>
+</div>
+<p class="note">Sketch with made-up data. In Review, the Quality button opens and closes the side panel.</p>
+
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg',$=function(i){return document.getElementById(i)};
+  function el(svg,tag,at){var e=document.createElementNS(NS,tag);for(var k in at)e.setAttribute(k,at[k]);svg.appendChild(e);return e}
+  function rnd(seed){var s=seed;return function(){s=(s*16807)%2147483647;return s/2147483647}}
+  var NSS={'vector-effect':'non-scaling-stroke'};
+  function stroke(svg,d,col,w,extra){var a={d:d,fill:'none',stroke:col,'stroke-width':w,'vector-effect':'non-scaling-stroke','stroke-linejoin':'round'};for(var k in extra||{})a[k]=extra[k];return el(svg,'path',a)}
+
+  // trace
+  var s=$('trace'),r=rnd(7),n=900,ph=0,f=5,tg=5,d='',on=[];
+  [[410,70],[820,60]].forEach(function(w){el(s,'rect',{x:w[0],y:0,width:w[1],height:300,fill:'#F0706A',opacity:.10})});
+  [75,150,225].forEach(function(y){stroke(s,'M0 '+y+'H1000','#1D2024',1)});
+  for(var i=0;i<n;i++){
+    if(i%100===0)tg=2.5+r()*7; f+=(tg-f)*0.01; ph+=2*Math.PI*f*5/n;
+    if(ph>2*Math.PI){ph-=2*Math.PI;on.push(i)}
+    var y=150-(Math.sin(ph)+0.32*Math.sin(2*ph+0.6)+(r()-.5)*0.08)*88;
+    d+=(i?'L':'M')+(i/(n-1)*1000).toFixed(1)+' '+y.toFixed(1);
+  }
+  stroke(s,d,'#6CC4FF',1.5);
+  on.forEach(function(i){var x=i/(n-1)*1000;stroke(s,'M'+x+' 8v10','#E9ECEF',1.5)});
+  stroke(s,'M300 0V300','#F2B950',1.5);
+
+  // overview / seek bar
+  s=$('over');r=rnd(3);d='';
+  el(s,'rect',{x:0,y:3,width:1000,height:24,fill:'#15171A',rx:3});
+  for(i=0;i<=250;i++){var a=3+r()*8;d+='M'+(i*4)+' '+(15-a)+'V'+(15+a)}
+  stroke(s,d,'#3A4048',1);
+  [[460,24],[705,18]].forEach(function(m){el(s,'rect',{x:m[0],y:3,width:m[1],height:24,fill:'#F0706A',opacity:.55})});
+  el(s,'rect',{x:220,y:3,width:40,height:24,fill:'#6CC4FF','fill-opacity':.18,stroke:'#6CC4FF','stroke-width':1.5,rx:2,'vector-effect':'non-scaling-stroke'});
+
+  // measure rows: [p05,p25,p50,p75,p95] for right, wrong, this video (0..1 of axis)
+  function meas(id,rows){
+    var s=$(id),cols=['#4CC98A','#F0706A','#6CC4FF'];
+    rows.forEach(function(q,k){
+      var y=6+k*11;
+      stroke(s,'M'+q[0]*240+' '+y+'H'+q[4]*240,cols[k],1.5);
+      el(s,'rect',{x:q[1]*240,y:y-3.5,width:(q[3]-q[1])*240,height:7,fill:cols[k],'fill-opacity':.35,stroke:cols[k],'stroke-width':1,rx:2,'vector-effect':'non-scaling-stroke'});
+      stroke(s,'M'+q[2]*240+' '+(y-4.5)+'v9',cols[k],2.5);
+    });
+  }
+  meas('m1',[[.55,.72,.82,.9,.97],[.12,.3,.45,.6,.8],[.6,.76,.84,.9,.96]]);
+  meas('m2',[[.05,.12,.2,.3,.45],[.3,.5,.65,.78,.93],[.08,.15,.24,.33,.5]]);
+  meas('m3',[[.02,.05,.09,.15,.28],[.2,.38,.55,.7,.9],[.02,.04,.07,.13,.3]]);
+
+  // reliability diagram
+  s=$('cal');
+  el(s,'rect',{x:14,y:4,width:86,height:86,fill:'none',stroke:'#272B30'});
+  stroke(s,'M14 90L100 4','#5B626A',1,{'stroke-dasharray':'3 3'});
+  [[.15,.11,2.5],[.3,.27,3],[.45,.44,3.5],[.6,.57,4],[.75,.74,5],[.9,.88,7]].forEach(function(p){
+    el(s,'circle',{cx:14+p[0]*86,cy:90-p[1]*86,r:p[2],fill:'#4CC98A',stroke:'#15171A','stroke-width':1.5});
+  });
+  var t=el(s,'text',{x:57,y:102,'text-anchor':'middle','font-size':8,fill:'#8A9199'});t.textContent='it says';
+  t=el(s,'text',{x:8,y:47,'text-anchor':'middle','font-size':8,fill:'#8A9199',transform:'rotate(-90 8 47)'});t.textContent='it is';
+
+  var steps=['Videos','Snout','Breathing'];
+  var conf={
+    welcome:{at:-1,proj:'',status:'<span>Ready</span>'},
+    snout:{at:1,proj:'df-side-camera',status:'<span>3 of 5 placed</span><span>Click to place, arrows to nudge, N for the next video</span>'},
+    review:{at:2,proj:'df-side-camera',status:'<span>Predicting video 5 of 5</span><span class="prog"><b style="width:62%"></b></span><span>1 min left</span>'}
+  };
+  function show(id){
+    var q=id==='quality'; if(q)id='review';
+    var c=conf[id];
+    document.querySelectorAll('.canvas').forEach(function(x){x.classList.toggle('on',x.id===id)});
+    document.querySelectorAll('.pick button').forEach(function(x){x.setAttribute('aria-selected',x.dataset.s===(q?'quality':id))});
+    $('rail').style.display=c.at<0?'none':'';
+    $('rail').innerHTML=steps.map(function(s,i){
+      return '<button class="step '+(i<c.at?'done':i===c.at?'now':'')+'"><i>'+(i<c.at?'&#10003;':i+1)+'</i><span class="lb">'+s+'</span></button>'}).join('')+'<span class="sp"></span>';
+    $('proj').textContent=c.proj;
+    $('status').innerHTML=c.status+'<span class="r"><i class="dot"></i>gpu-box</span>';
+    panel(q);
+  }
+  function panel(open){$('side').classList.toggle('on',open);$('qbtn').setAttribute('aria-pressed',open)}
+  $('qbtn').onclick=function(){
+    var open=!$('side').classList.contains('on');panel(open);
+    document.querySelectorAll('.pick button').forEach(function(x){x.setAttribute('aria-selected',x.dataset.s===(open?'quality':'review'))});
+  };
+  document.querySelectorAll('.pick button').forEach(function(x){x.onclick=function(){show(x.dataset.s)}});
+  document.querySelectorAll('[data-go]').forEach(function(x){x.onclick=function(){show(x.dataset.go)}});
+  show('welcome');
+})();
+</script>
+</body>
+</html>

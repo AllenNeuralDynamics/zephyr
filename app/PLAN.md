@@ -1,0 +1,401 @@
+# Zephyr app (browser front end, Python server): design and implementation plan
+
+> **For agentic workers:** implement task by task. Each task lists its files, the
+> interfaces it consumes and produces, and the tests that prove it. Read `AGENTS.md`
+> first; every rule there applies. Steps use `- [ ]` for tracking.
+
+**Goal:** a new `zephyr app` command that serves a browser app from the machine that
+holds the videos and the GPU, with the "Measure breathing in my videos" path working end
+to end: choose videos, place the snout crop, predict, review the trace and its quality
+control.
+
+**Architecture:** a small FastAPI server (`zephyr.app`) owns the project, runs every
+step as a `zephyr` command in a child process (the existing `zephyr.gui.jobs.Job`), and
+serves JSON, images and decimated traces. A React single-page app (`app/`) is built
+into the Python package and served by it. Nothing runs on the client but the UI, so the
+app is used locally or through `ssh -L`.
+
+**Tech stack:** Python 3.11+, FastAPI, uvicorn. React 19, TypeScript, Vite, Tailwind
+v4, shadcn/ui (Radix), Zustand, lucide-react, uPlot, vitest. Fonts bundled with
+`@fontsource` (no CDN: the server may be offline).
+
+**Design reference:** `app/design/shell-v3.html` (open it in a browser). It is the
+approved look and layout; its data is made up.
+
+## Decisions already made (do not reopen)
+
+- The Qt app (`zephyr gui`) stays untouched and working. The new app is built beside it.
+- Scope of this plan: the app shell, the server, remote use, and the Measure path. The
+  Train path (labels, train, results) is a later plan; leave its welcome choice visible
+  but disabled with the tooltip "Coming soon: use `zephyr gui` for now".
+- React + shadcn/ui, dark only.
+- One user per server instance. No accounts. The server binds `127.0.0.1` by default and
+  every `/api` call needs the session token.
+- Videos live on the server. The client never uploads video. It receives one still
+  frame per video (for the crop), cropped frames from the feature cache (for review),
+  and decimated traces.
+- The network is a checkpoint file the user picks on the server (or a `best.pt` of the
+  project's runs). No download list. No dataset paths or bucket names in `src/`.
+- Quality control shows scores and where they sit among the checkpoint's validation
+  windows. **It never shows a verdict** ("reliable", "pass", "fail"): that is zephyr's
+  rule (`docs/guides/quality-control.md`, `gui/quality.py`). The mock's "Reliable" tag
+  is replaced by the count of windows outside the reference's good range.
+
+## Global constraints
+
+- `AGENTS.md` in full. In particular: the app only runs commands in
+  `gui/worker.py`'s `COMMANDS`, in a local child process; it writes only clip lists and
+  new experiments; it never silently re-scores, restarts, creates a project or fills
+  the cache (the user agrees first: the server answers `409` with a reason, the UI asks,
+  then repeats the call with the confirming field); feature caches are read only
+  through `zephyr.features`; clip paths go through `config.canonical`; never guess a
+  frame rate.
+- No Qt import anywhere under `zephyr/app/`. Reuse the headless modules
+  `zephyr.gui.project`, `zephyr.gui.jobs`, `zephyr.gui.quality`, `zephyr.annotate`.
+- New Python dependencies only in a new extra: `app = ["fastapi>=0.115", "uvicorn>=0.30"]`.
+  `zephyr app` without them exits with the install hint, as `gui.need_ui` does.
+- Python: `uv run ruff format . && uv run ruff check . && uv run pytest -q` from the
+  root must pass. Front end: `npm run check && npm test && npm run build` in `app/`.
+- No environment exists yet in this worktree: `uv sync --all-packages --extra cpu --extra ui --extra app`.
+  This machine has no CUDA GPU.
+- Git: branch `feat/app`. Commit after each finished, tested step. Never push. Stage
+  only your own paths by name (`git add app/...` or `git add packages/...`), never
+  `git add -A`: two agents share this worktree. If `index.lock` exists, wait and retry.
+- UI copy: sentence case, plain words, no explanatory paragraphs on screens. One
+  instruction and one primary button per screen. Detail goes in tooltips and panels
+  that open on demand. The window never scrolls; only panel bodies do.
+
+## Theme tokens (from the approved mock)
+
+`bg #0D0E10`, `panel #15171A`, `raise #1D2024`, `line #272B30`, `text #E9ECEF`,
+`dim #8A9199`, `faint #5B626A`, `accent #6CC4FF` (text on accent `#07212F`),
+`good #4CC98A`, `poor #F0706A`, `warn #F2B950`. IBM Plex Sans 12.5px base; IBM Plex
+Mono with tabular numbers for values. Radius 6px. Borders, not shadows. Menu bar 34px,
+status bar 24px, step rail 144px, side panel 268px.
+
+## Review focus
+
+Each line has a test in the task named.
+
+1. A request without the token, or with a wrong one, gets `401` on every `/api` route,
+   including images and the event stream (Task 1).
+2. `path` values that are relative, contain `..`, or name a set like `../x` are refused
+   with `400`; set names match `^[A-Za-z0-9._-]{1,64}$` (Tasks 1, 3).
+3. A folder whose videos have no timestamps file and no frame rate given is refused
+   with a message that names the videos; the rate is never guessed (Task 3).
+4. Predicting into a set that already has predictions answers `409` with
+   `reason: "predictions_exist"`; keeping frames answers `409` with
+   `reason: "cache_space"` and the bytes needed and free; nothing starts until the
+   call is repeated with the confirming field (Task 3).
+5. A job that exits non-zero is reported `failed` with its log reachable, and the page
+   that started it shows the last log lines (Tasks 1, 2).
+6. A trace of any length returns at most `2 * px` points per series (Task 3).
+
+---
+
+## The API contract
+
+All routes are under `/api`, JSON unless noted. Auth: `Authorization: Bearer <token>`,
+or `?token=<token>` (needed for `<img>` and `EventSource`). Errors are
+`{"detail": str, "reason"?: str, ...}` with a 4xx status. Paths in JSON are absolute
+strings on the server, with forward slashes.
+
+```ts
+type Session = {
+  version: string; host: string;           // zephyr version, server hostname
+  cuda: boolean; device: string | null;    // torch.cuda; device name
+  ffmpeg: boolean;                          // ffmpeg and ffprobe found
+  project: ProjectInfo | null;
+  recent: { path: string; name: string }[];
+};
+type ProjectInfo = {
+  root: string; name: string;
+  checkpoints: { path: string; label: string }[];   // the project's best.pt files
+  sets: SetSummary[];                                // predictions/<name>/videos.toml
+};
+type SetSummary = { name: string; videos: number; placed: number; predicted: number };
+type FileEntry = { name: string; path: string; kind: "dir" | "video" | "checkpoint" | "file"; size: number | null };
+type Listing = { path: string; parent: string | null; entries: FileEntry[] };
+type Job = {
+  id: string; command: string; command_line: string; label: string;
+  state: "queued" | "running" | "done" | "failed" | "cancelled";
+  progress: number | null;                 // 0..1 when the command prints one
+  returncode: number | null;
+};
+type VideoRow = {
+  key: string;            // the recording's key in BoxState, URL-safe (see Task 3)
+  stem: string; video: string;
+  placed: boolean; by: "user" | "auto" | null; score: number | null;
+  box: [number, number, number, number] | null;   // x, y, w, h on the list's frame
+  predicted: boolean; has_qc: boolean;
+};
+type MeasureSet = {
+  name: string; checkpoint: string; frame: [number, number]; box_size: number;
+  videos: VideoRow[];
+};
+type Trace = {
+  origin: number; duration: number;        // seconds; times below are relative to origin
+  t: number[]; lo: number[]; hi: number[]; // signal envelope per bucket
+  onset: number[];                         // max onset probability per bucket
+  inhales: number[]; threshold: number | null;
+};
+type Quality = {
+  has_reference: boolean; split: boolean; good_f1: number;
+  measures: { name: string; label: string }[];      // SHOWN first
+  rows: Record<string, QRow[]>;                      // by measure name
+  calibration: null | { precision: number; ece_raw: number; ece: number; events: number;
+                        reliability: { predicted: number; observed: number; n: number }[] };
+};
+type QRow = { label: string; kind: "good" | "poor" | "video"; stem: string | null;
+              spread: [number, number, number, number, number] | null; n: number };
+type Windows = { good_range: [number, number] | null;
+                 windows: { start: number; end: number; value: number | null; percentile: number | null; outside: boolean }[] };
+```
+
+| Route | Does |
+| --- | --- |
+| `GET /session` | `Session` |
+| `GET /files?path=` | `Listing` of a server folder; no `path`: the user's home. Hidden entries skipped; dirs first, natural order. `video`: `.mp4 .avi .mov .mkv`; `checkpoint`: `.pt` |
+| `POST /project/open {path, create?}` | `ProjectInfo`. Not a project and no `create: true`: `409 reason: "not_a_project"` |
+| `GET /jobs` | `Job[]`, newest first |
+| `GET /jobs/{id}/log?start=0` | `{lines: string[], next: number}` |
+| `GET /jobs/{id}/events` | `text/event-stream`: `event: log` (`{line}`), `event: progress` (`{progress}`), `event: state` (`Job`); closes after the final state |
+| `POST /jobs/{id}/cancel` | `Job` |
+| `POST /measure/preview {folder, glob?}` | `{videos: {path, name, has_timestamps}[]}`; `glob` defaults to `*.mp4` |
+| `POST /measure/sets {name, folder, glob?, checkpoint, frame_rate?, replace?}` | starts `clips scan --checkpoint` then `annotate --prepare`; `{job: Job}`. Exists and no `replace: true`: `409 reason: "set_exists"` |
+| `GET /measure/sets/{name}` | `MeasureSet` |
+| `GET /measure/sets/{name}/frames/{key}.png` | the recording's cached frame at the list's frame size, PNG |
+| `PUT /measure/sets/{name}/boxes/{key} {cx, cy}` | place the crop centred there (frame pixels), save the list; `VideoRow` |
+| `DELETE /measure/sets/{name}/boxes/{key}` | remove the crop, save; `VideoRow` |
+| `POST /measure/sets/{name}/boxes/auto` | match the unplaced from the placed (`BoxState.auto`), save; `MeasureSet` |
+| `POST /measure/sets/{name}/predict {quality?, keep_frames?, restart?, confirm_cache?}` | `{job: Job}`. `quality` and `keep_frames` default true. See review focus 4 for the `409`s; `restart` is `true` (all again), `false` (only new) or absent |
+| `GET /measure/sets/{name}/videos/{stem}/trace?t0=&t1=&px=` | `Trace` for that span (default: all), `px` buckets (default 1200) |
+| `GET /measure/sets/{name}/videos/{stem}/crop?t=` | the cropped gray frame nearest `t` (seconds from origin) from the feature cache, PNG; `404` when not cached |
+| `GET /measure/sets/{name}/quality?good_f1=` | `Quality`; `404` when the set has no reports |
+| `GET /measure/sets/{name}/videos/{stem}/windows?measure=&good_f1=` | `Windows`; `outside` is true when the value lies outside `good_range` |
+| `GET /measure/sets/{name}/export.zip` | the set's `*.prediction.parquet` and `*.qc.json`, zipped |
+
+---
+
+## Files
+
+```text
+packages/zephyr/src/zephyr/app/
+  __init__.py     CLI (`main`), `need_app`, module docstring with the CLI block
+  server.py       `create_app(state) -> FastAPI`: auth, static files, routers
+  state.py        `AppState`: project, token, recent projects, `JobManager`
+  jobs.py         `JobManager`: chains of `gui.jobs.Job`, log buffer, progress, events
+  files.py        the server folder listing
+  measure.py      the Measure path: sets, frames, boxes, predict, traces, quality
+  decimate.py     `envelope(t, y, t0, t1, px)` and friends (numpy only)
+  static/         the built front end (gitignored; in the wheel)
+packages/zephyr/tests/test_app_*.py
+app/              the React app (see Task 2)
+```
+
+`zephyr app [path] [--host 127.0.0.1] [--port 8000] [--no-browser]`: prints
+`http://127.0.0.1:8000/?token=...` and opens it unless `--no-browser`. `path` is a
+project folder (made a project when new, as `zephyr gui <path>` does). A busy port:
+try the next ten, say which was taken.
+
+---
+
+### Task 1: server foundation (Python)
+
+**Files:** create `zephyr/app/{__init__,server,state,jobs,files}.py`,
+`tests/test_app_server.py`, `tests/test_app_jobs.py`; modify `cli.py` (an `app`
+subcommand like the others), `packages/zephyr/pyproject.toml` (the `app` extra; hatch
+`artifacts = ["src/zephyr/app/static/**"]`), root `.gitignore`
+(`packages/zephyr/src/zephyr/app/static/`), `uv.lock`,
+`tests/test_module_entrypoints.py` / `test_module_docstrings.py` if they enumerate
+modules.
+
+**Produces:** every route of the contract down to `POST /jobs/{id}/cancel`;
+`AppState(project: Project | None, token: str)`; `JobManager.submit(jobs: list[Job], label: str) -> JobRecord`
+(runs them in order, stops at the first failure), `.get(id)`, `.all()`, `.cancel(id)`;
+`create_app(state)`; a `client` pytest fixture in `tests/_app.py` giving a `TestClient`
+with the token set and a temporary project.
+
+- [ ] Tests first (`test_app_server.py`): `/api/session` without a token is `401`, with
+  `?token=` and with the header is `200`; `/api/files?path=../x` is `400`; `/api/files`
+  on a temp folder lists dirs first and marks `a.mp4` as `video`, `b.pt` as
+  `checkpoint`; `/api/project/open` on an empty folder is `409 not_a_project`, then
+  `200` with `create: true` and the folder has `experiments/`; a non-`/api` path
+  returns `index.html` when `static/index.html` exists, and a plain "front end not
+  built: run `npm run build` in app/" page when it does not.
+- [ ] Tests (`test_app_jobs.py`): a chain of two jobs runs in order; a failing first
+  job leaves the second `cancelled` and the record `failed` with its log readable;
+  `cancel` on a running job gives `cancelled`; a line `... 40%` sets `progress` to
+  `0.4` (read `zephyr/progress.py` for what commands print and parse that exactly).
+  Use `Job` subclasses or a fake command; do not train anything.
+- [ ] Implement. Recent projects persist in the user's config dir (a JSON file under
+  `platformdirs`-free code: `~/.config/zephyr/app.json`, `%APPDATA%\zephyr\app.json`
+  on Windows), never in a project. Events: an asyncio queue per subscriber, fed from a
+  poll loop over `Job.poll()` every 200 ms.
+- [ ] `uv run ruff format . && uv run ruff check . && uv run pytest -q`; commit.
+
+### Task 2: front-end foundation (TypeScript)
+
+**Files:** create `app/` (`package.json`, `vite.config.ts`, `tsconfig*.json`,
+`index.html`, `components.json`, `.gitignore`, `src/**`).
+
+**Produces:** `src/lib/types.ts` (the contract's types, verbatim), `src/lib/api.ts`
+(one typed function per route; reads the token from `?token=` once, keeps it in
+`sessionStorage`, strips it from the address bar; `ApiError` carrying `status`,
+`detail`, `reason` and the body), `src/store.ts` (Zustand: session, project, current
+set name, current step, jobs), the shell and the Welcome flow.
+
+Layout: `src/components/shell/{AppShell,MenuBar,StepRail,StatusBar}.tsx`,
+`src/components/{FileBrowser,ConfirmDialog,JobLog}.tsx`,
+`src/screens/{Welcome,Videos,Snout,Review}.tsx` (the last three as empty placeholders
+that Task 4 fills), `src/components/ui/*` (shadcn).
+
+- [ ] Scaffold Vite + React 19 + TS strict + Tailwind v4 + shadcn/ui, tokens above as
+  CSS variables, fonts from `@fontsource/ibm-plex-sans` and `-mono`.
+  `vite.config.ts`: `build.outDir = "../packages/zephyr/src/zephyr/app/static"`,
+  `emptyOutDir: true`, dev proxy `/api -> http://127.0.0.1:8000`. Scripts: `dev`,
+  `build`, `check` (`tsc --noEmit`), `test` (vitest).
+- [ ] `AppShell`: grid of menu bar, (rail | canvas | side panel), status bar;
+  `html, body, #root { height: 100%; overflow: hidden }`; `user-select: none` on
+  chrome. The rail shows the three steps (Videos, Snout, Breathing) with done, current
+  and to-do marks; a done step is clickable. No rail on Welcome.
+- [ ] `StatusBar`: left, the running job's label, a progress bar when it has one, and a
+  button opening `JobLog` (a bottom drawer with the log, "Copy command" and "Stop");
+  right, a dot and `session.host`. A failed job turns the label `poor` and opens the
+  drawer.
+- [ ] `Welcome`: "I want to…" with the two choices and recent projects, as in the mock.
+  "Measure breathing in my videos" opens `FileBrowser` (a dialog) to choose or create a
+  project folder; a `409 not_a_project` asks "Make this folder a zephyr project?" with
+  `ConfirmDialog` and repeats with `create: true`.
+- [ ] `FileBrowser`: breadcrumb, entries from `/api/files`, a path field, modes
+  `"folder" | "checkpoint"`; keyboard: arrows, Enter opens, Backspace goes up.
+- [ ] vitest: `api.ts` sends the token and maps a `409` body to `ApiError.reason`;
+  the step rail marks steps from store state. A mock server for development:
+  `src/mocks/` with MSW handlers returning contract-shaped data, enabled by
+  `VITE_MOCK=1`, so screens can be built and screenshotted without Python.
+- [ ] `npm run check && npm test && npm run build`; open the built app with the mock
+  and compare each screen with `design/shell-v3.html` in a browser; commit.
+
+### Task 3: the Measure path on the server (Python)
+
+**Files:** create `zephyr/app/{measure,decimate}.py`, `tests/test_app_measure.py`,
+`tests/test_app_decimate.py`; modify `server.py` (include the router).
+
+**Consumes:** Task 1's `AppState`, `JobManager`, the `client` fixture. From zephyr:
+`gui.project.Project` (`predictions_dir`, `frames_dir`, `cache_dir`, `load_list`,
+`checkpoints`), `gui.project.cache_need`, `annotate.open_state(path, frames_dir, remote=True, checkpoint=...)`,
+`BoxState` (`select`, `place`, `reset`, `auto`, `is_placed`), `annotate.save_boxes`,
+`annotate.load_recording_frames`, `gui.quality.QualityState`, `features.lookup` and
+the reader, `predict.SETTINGS` / `SUFFIX`, `quality_control.reference.Reference`. Read
+`gui/predicting.py` and `gui/boxes.py`: they are the behaviour to match.
+
+**Produces:** every `/measure/*` route of the contract.
+
+- A set is `predictions/<name>/videos.toml` (`gui.predicting.VIDEO_LIST`); `--out` is
+  its folder.
+- `key`: `BoxState` keys are recording ids that may hold `/`, `#` and `:`. The API
+  key is the URL-safe base64 of that id without padding; decode on the way in.
+- `by` and `score`: a crop placed through `PUT` is `"user"`; one placed by `auto` is
+  `"auto"` with its score. Keep this in `predictions/<name>/crops.json` (the app's own
+  file, not a clip list field). A crop present in the list but absent from that file
+  is `"user"`.
+- Boxes are edited in process, as the Qt window does, under one lock per set; every
+  change saves the list.
+- `decimate.envelope(t, y, t0, t1, px) -> (centres, lo, hi)`: `px` equal-width buckets
+  over `[t0, t1]`, min and max per bucket, empty buckets dropped.
+- Calibration comes from the reference's JSON (`onset_calibration`); read
+  `quality_control/reference.py` for where it lives and return `null` without it.
+
+- [ ] Tests first, on a synthetic set (`tests/_synthetic.py` and `test_predict.py`
+  show how tests make videos and a tiny checkpoint; reuse them): preview lists videos
+  and `has_timestamps`; creating a set without timestamps and without `frame_rate` is
+  `400` and names the videos; with `frame_rate` it runs and `GET` lists every video
+  unplaced; a set name `../x` is `400`; `PUT boxes` then `GET` shows `placed`, `by: "user"`
+  and the box, and the TOML on disk holds it; `auto` fills the rest with `by: "auto"`;
+  `frames/{key}.png` is a PNG of the list's frame size; `predict` on a set with
+  predictions is `409 predictions_exist` until `restart` is given; with `keep_frames`
+  and no `confirm_cache` it is `409 cache_space` with `need_bytes` and `free_bytes`;
+  after a real (tiny) prediction, `trace?px=50` has at most 100 points per series,
+  times starting at 0, and `inhales` inside `[0, duration]`; `crop` is `404` without a
+  cache entry; `quality` is `404` without reports; `export.zip` holds one parquet per
+  predicted video.
+- [ ] `test_app_decimate.py`: a spike one sample wide survives in `hi`; `px` larger
+  than the samples returns the samples; an empty span returns empty arrays.
+- [ ] Implement; ruff, pytest; commit.
+
+### Task 4: the Measure screens (TypeScript)
+
+**Files:** fill `src/screens/{Videos,Snout,Review}.tsx`; create
+`src/components/{TraceView,SeekBar,CropView,QualityPanel,MeasureRows,ReliabilityPlot,CheckpointPicker}.tsx`,
+`src/lib/{trace,format}.ts` with tests; extend `src/mocks/`.
+
+**Consumes:** Task 2's shell, `api.ts`, store, `FileBrowser`, `ConfirmDialog`.
+
+- [ ] **Videos.** Bar: "Choose your videos". Canvas: the folder browser inline (left)
+  and what `/measure/preview` found (right: count, and how many lack a timestamps
+  file). When some lack one, a single field "Frames per second" appears and is
+  required. A checkpoint row with `CheckpointPicker` (the project's checkpoints, or
+  "Choose a file…"). Primary: "Use these N videos" → `POST /measure/sets` (name: the
+  folder's name, made unique), follow the job, then go to Snout. `409 set_exists` asks
+  before replacing.
+- [ ] **Snout.** As the mock: the frame fills the canvas, the crop is drawn over it at
+  the network's size (not resizable: drop the mock's − and + buttons), a click places
+  it (`PUT`, optimistic), the strip below shows every video with a dot (`good`: placed
+  by you, `warn`: placed automatically, `faint`: to place). Keys: click, arrows nudge
+  1 px (Shift: 10), `N`/`P` next and previous, `R` remove, `A` auto. Primary: "Place
+  the rest for me" (`POST auto`) while any is unplaced, then "Predict breathing" →
+  `POST predict`, handling both `409`s with `ConfirmDialog` ("Predict all again" /
+  "Only the new ones"; "Keeping frames needs 1.2 GB; 212 GB free. Continue?").
+- [ ] **Review.** As the mock, without a verdict tag. Bar: previous, video name, next;
+  "N of M windows outside the good range" in `dim` when there is a reference; Quality
+  (toggles the side panel); Export (downloads `export.zip` and shows the server
+  folder). Body: `CropView` (image from `/crop?t=` at the playhead; hidden when `404`)
+  and `TraceView`. Bottom: play, `SeekBar` (whole-video envelope, windows `outside`
+  shaded `poor`, the visible span as a handle), time.
+- [ ] `TraceView` on uPlot: envelope as a band while a bucket spans more than one
+  sample, a line when zoomed in; inhales as ticks along the top; windows `outside`
+  shaded; a playhead. Wheel zooms about the cursor, drag pans, double-click resets.
+  It refetches `/trace` for the visible span (debounced 80 ms, stale replies dropped)
+  and keeps the last data on screen meanwhile. Play advances the playhead in real
+  time and scrolls the view.
+- [ ] `QualityPanel` (side panel, 268px): the count line; "Against videos with a known
+  answer": legend, then `MeasureRows` for the first three measures and "All N
+  measures" to expand; each row three boxes (5–95% whisker, 25–75% box, median tick)
+  for `good`, `poor` and this video, with the video's median as a number. A "Split at
+  true F1 ≥" number field (default from `good_f1`) refetches. "Network calibration":
+  `ReliabilityPlot` (predicted against observed, diagonal, dot area by `n`) with
+  precision and ECE raw → fitted. Without a reference: one line, "This network has no
+  reference; videos are shown against each other."
+- [ ] vitest for `lib/trace.ts` (view maths: zoom about a point, clamp to the video,
+  bucket count for a width) and `format.ts`. Build; screenshot each screen with the
+  mock and compare with the design; commit.
+
+### Task 5: join, prove, document
+
+**Consumes:** everything above.
+
+- [ ] Build the front end, start `zephyr app` on a scratch project, and drive the whole
+  path in a browser (Playwright): welcome → project → videos → crops → predict →
+  review → quality → export. Fix every mismatch between the two halves at its source.
+  Test data goes in `scratch/` (gitignored), never in the repo: the tutorial's
+  prediction video and a published run (`best.pt` and `qc-reference.json`), with
+  `aws s3 cp --no-sign-request`; the tutorial page `docs/tutorial/index.md` gives the
+  video's bucket path and the user gave the run's. CPU only: use a short clip of the
+  video (cut with ffmpeg) so prediction takes minutes.
+- [ ] Remote check: start with `--no-browser --port 8123`, open it from a second
+  browser profile with only the printed URL, confirm a tab without the token gets the
+  "open the link `zephyr app` printed" page, and that a job keeps running when the tab
+  closes and is shown again on return.
+- [ ] `tests/test_app_e2e.py`: the path on the synthetic set through the HTTP API
+  alone (no browser), marked to skip when `fastapi` is missing.
+- [ ] CI (`.github/workflows/zephyr-cicd.yml`): a job that runs the front end's
+  `check`, `test` and `build`; the wheel build runs `npm ci && npm run build` first so
+  `static/` is in the wheel; the Python tests install the `app` extra.
+- [ ] Docs: `docs/reference/web-app.md` (launching, the remote recipe
+  `ssh -L 8000:localhost:8000 host` then `zephyr app --no-browser`, what it writes,
+  keys), a row in `docs/reference/commands.md`, the `app` extra in
+  `docs/installation.md`, a section "The browser-served app (`zephyr.app`, `app/`)" in
+  `AGENTS.md` restating the rules above, and the nav entry in `zensical.toml`. Do not
+  add screenshots by hand (`scripts/docs_screenshots.py` owns them); say in the page
+  that screenshots follow.
+- [ ] All checks green; commit.
