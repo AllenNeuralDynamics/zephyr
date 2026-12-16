@@ -57,7 +57,7 @@ function SplitField({ value, onChange }: { value: number; onChange: (v: number) 
   };
   return (
     <label className="flex items-center gap-2 text-dim">
-      <Tooltip content="Windows the network scored at least this true F1 on count as right" side="left">
+      <Tooltip content="Splits the reference's windows by the true F1 the network scored on them" side="left">
         <span>Split at true F1 ≥</span>
       </Tooltip>
       <Input
