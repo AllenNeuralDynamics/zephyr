@@ -14,7 +14,9 @@ from .jobs import Job
 from .pages import Page, _fill, _table
 from .project import (
     Project,
+    experiment_lists,
     is_smoke,
+    read_history,
     run_label,
     run_status,
     split_groups,
@@ -30,7 +32,6 @@ from .widgets import (
     find_data,
     heading,
     note,
-    read_history,
 )
 
 RUN_LINE = re.compile(r"^=== (\S+)\s+seed (\S+)\s+-> (.+)$")
@@ -55,16 +56,6 @@ def _checked(widget: QtWidgets.QListWidget) -> list[str]:
         for i in range(widget.count())
         if widget.item(i).checkState() == QtCore.Qt.CheckState.Checked
     ]
-
-
-def experiment_lists(experiment: Experiment) -> list[Path]:
-    """Every clip list an experiment's folds read, once each."""
-    paths = []
-    for fold in experiment.fold:
-        paths += [s.clips for s in fold.train] + [s.clips for s in fold.test.values()]
-        if fold.val is not None:
-            paths.append(fold.val.clips)
-    return list(dict.fromkeys(paths))
 
 
 def describe(experiment: Experiment, root: Path) -> str:
@@ -478,13 +469,7 @@ class TrainPage(Page):
     def _inside_runs(self, project: Project, path: Path) -> bool:
         """Whether *path*'s runs are all in the project's ``runs/`` (``--restart``
         deletes them; a run folder elsewhere is never written to)."""
-        runs = project.runs_dir.resolve()
-        outside = [
-            run
-            for smoke in (False, True)
-            for run in project.run_dirs(path, smoke=smoke)
-            if not run.is_relative_to(runs)
-        ]
+        outside = project.runs_outside(path)
         if outside:
             QtWidgets.QMessageBox.warning(
                 self,
@@ -498,9 +483,7 @@ class TrainPage(Page):
     def _may_resume(self, project: Project, path: Path) -> bool:
         """Resume continues the stopped runs, and scores the finished ones again:
         ask before it replaces an ``evaluation.json``."""
-        scored = [
-            r for r in project.run_dirs(path) if (r / "evaluation.json").is_file()
-        ]
+        scored = project.scored_runs(path)
         if not scored:
             return True
         listed = "\n".join(f"  {run_label(r, project.runs_dir)}" for r in scored)
@@ -516,9 +499,7 @@ class TrainPage(Page):
     def _may_start_over(self, project: Project, path: Path) -> bool:
         """Whether Run may train *path* from scratch: yes when none of its runs
         exists, else only if the user agrees to delete them."""
-        existing = [
-            (run, run_status(run)) for run in project.run_dirs(path) if run_status(run)
-        ]
+        existing = project.started_runs(path)
         if not existing:
             return True
         listed = "\n".join(f"  {r.parent.name}/{r.name}: {s}" for r, s in existing)

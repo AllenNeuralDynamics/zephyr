@@ -1,7 +1,6 @@
 """Widgets the pages share: a job's log panel, training curves, and a trace with the
 crop frames it came from, played back in step with a cursor."""
 
-import json
 import shutil
 from pathlib import Path
 
@@ -12,7 +11,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import features
 from ..features import ClipEntry
 from .jobs import Job
-from .project import cache_need, human_bytes
+from .project import cache_need, human_bytes, read_history  # noqa: F401 - re-exported
 from .theme import SERIES, THEME
 
 pg.setConfigOptions(antialias=True, background=THEME["card"], foreground=THEME["ink"])
@@ -347,15 +346,6 @@ class HistoryPlot(QtWidgets.QWidget):
             if r.get("since_best") == 0 and "xcorr" in r
         ]
         self.best.setData(*(zip(*best) if best else ([], [])))
-
-
-def read_history(run_dir: Path) -> list[dict]:
-    """The rows of *run_dir*'s ``history.json`` (empty while it does not exist, or is
-    being rewritten)."""
-    try:
-        return json.loads((run_dir / "history.json").read_text())
-    except (OSError, ValueError):
-        return []
 
 
 class TraceView(QtWidgets.QWidget):

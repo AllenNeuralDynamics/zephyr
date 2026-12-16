@@ -1,7 +1,8 @@
 """The Breathing page (``zephyr gui <list> --page breathing``): traces, live stats, a per-clip table.
 
 Needs the ``ui`` extra (``pyqtgraph`` and ``PySide6``) and a display; the logic it
-drives is :class:`zephyr.annotate_events.TuneState`.  Events are never edited: the
+drives is :class:`zephyr.annotate_events.TuneState`, and the numbers it draws come
+from :mod:`.labels` (shared with the browser app's server).  Events are never edited: the
 Editor tab shows a clip's traces, events and metrics, the Methods tab one row per
 clip with its detector; only the detector, its parameters and the clip's excluded
 spans change.  Everything is in the menus; wheel zooms, shift+wheel or horizontal
@@ -12,7 +13,6 @@ right-click deletes one.
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -26,34 +26,30 @@ from ..annotate_events import (
     parallel_map,
 )
 from ..clips import SCAN_EVENTS
-from ..rates import breath_rates
+from .labels import (
+    HIST_MAX_HZ,
+    MARKER_MAX_WINDOW_S,
+    MIN_WINDOW_S,
+    amplitude_series,
+    amplitude_track,
+    bin_width,
+    event_table,
+    histograms,
+    outline,
+    rate_flags,
+    rate_series,
+    rate_track,
+    raw_of,
+)
 from .theme import THEME
 
 SYMBOLS = {"inhale": "t1", "exhale": "t"}
-HIST_MAX_HZ = 20.0
 SEEKER_BUCKETS = 2000
-AMPLITUDE_WINDOW_S = 1.0
-"""Width of the rolling window whose raw 5th-95th percentile range is the amplitude."""
 AMPLITUDE_COLOUR = "#8e5bd0"
 SELECTION_LABELS = ("unset", "include", "exclude")
 SELECTION_TAB = 2
 """The tab the window opens on (Editor 0, Methods 1, Selection 2)."""
 SPAN_COLOUR = {"exclude": THEME["span"], "include": THEME["keep"]}
-AMPLITUDE_HZ = 50.0
-SERIES_BINS = 120
-"""Bins across the window for the rate and amplitude lines (coarser when zoomed out)."""
-MARKER_MAX_WINDOW_S = 60.0
-"""Beyond this window the event markers are hidden: there would be thousands."""
-MIN_WINDOW_S = 0.5
-
-
-def _binned(t, y, t0: float, width: float, median: bool = False):
-    """*y* reduced to its mean (or median) in bins of *width* s from *t0*;
-    returns bin centres and values, skipping empty bins."""
-    index = np.floor((np.asarray(t) - t0) / width).astype(np.int64)
-    grouped = pd.Series(np.asarray(y)).groupby(index)
-    values = grouped.median() if median else grouped.mean()
-    return t0 + (values.index.to_numpy() + 0.5) * width, values.to_numpy()
 
 
 def _missing(value) -> bool:
@@ -66,14 +62,6 @@ def _alpha(colour: str, alpha: int) -> QtGui.QColor:
     out = QtGui.QColor(colour)
     out.setAlpha(alpha)
     return out
-
-
-def _envelope(t: np.ndarray, x: np.ndarray, buckets: int):
-    """Bucket times with the minimum and maximum of *x* in each (a faithful outline)."""
-    size = max(1, len(x) // buckets)
-    n = size * (len(x) // size)
-    blocks = x[:n].reshape(-1, size)
-    return t[:n].reshape(-1, size)[:, size // 2], blocks.min(axis=1), blocks.max(axis=1)
 
 
 class PanBox(pg.ViewBox):
@@ -798,15 +786,11 @@ class EditorWindow(QtWidgets.QMainWindow):
     def load_clip(self) -> None:
         width = self.width_s if self.width_s <= MARKER_MAX_WINDOW_S else self.initial_s
         trace = self.state.trace()
-        raw = trace.x if trace.raw is None else trace.raw
+        raw = raw_of(trace)
         self.raw_curve.setData(trace.t, raw)
         self.proc_curve.setData(trace.t, trace.x)
-        tt, floor, ceil = _envelope(trace.t, trace.x, SEEKER_BUCKETS)
-        window = max(3, round(AMPLITUDE_WINDOW_S * trace.fs))
-        rolling = pd.Series(raw).rolling(window, center=True, min_periods=1)
-        amplitude = (rolling.quantile(0.95) - rolling.quantile(0.05)).to_numpy()
-        step = max(1, round(trace.fs / AMPLITUDE_HZ))
-        self._amp_full = (trace.t[::step], amplitude[::step])
+        tt, floor, ceil = outline(trace.t, trace.x, SEEKER_BUCKETS)
+        self._amp_full = amplitude_track(trace)
         self._series.update(raw=(trace.t, raw), proc=(trace.t, trace.x))
         self._rebin(force=True)
         self._sync_amplitude()
@@ -874,29 +858,25 @@ class EditorWindow(QtWidgets.QMainWindow):
 
     def _rebin(self, force: bool = False) -> None:
         """Draw the rate and amplitude lines binned to the window: about
-        :data:`SERIES_BINS` bins across it (a power of two of seconds, so panning
+        :data:`~.labels.SERIES_BINS` bins across it (a power of two of seconds, so panning
         never re-bins), unbinned once a bin would hold under a breath."""
-        width = 2 ** round(np.log2(max(self.width_s / SERIES_BINS, 1e-3)))
+        width = bin_width(self.width_s)
         if width == self._bin_key and not force:
             return
         self._bin_key = width
         t0 = float(self.state.trace().t[0])
         onsets, rates = self._rate_full
-        if len(rates) and width > float(np.median(np.diff(onsets))):
-            x, y = _binned(onsets[:-1], rates, t0, width)
+        x, y, was_binned = rate_series(onsets, rates, t0, width)
+        if was_binned:
             self.rate_curve.setData(x, y, stepMode=False)
-            self._series["rate"] = (x, y)
         elif len(rates):
             self.rate_curve.setData(
                 onsets, np.append(rates, rates[-1]), stepMode="left"
             )
-            self._series["rate"] = (onsets[:-1], rates)
         else:
             self.rate_curve.setData([], [])
-            self._series["rate"] = (np.empty(0), np.empty(0))
-        t, amp = self._amp_full
-        if len(amp) and width > 2 / AMPLITUDE_HZ:
-            t, amp = _binned(t, amp, t0, width, median=True)
+        self._series["rate"] = (x, y)
+        t, amp = amplitude_series(*self._amp_full, t0, width)
         self.amp_curve.setData(t, amp)
         self._series["amp"] = (t, amp)
         self._follow_partial_limits()
@@ -1220,41 +1200,33 @@ class EditorWindow(QtWidgets.QMainWindow):
         self.cards["ee"][0].setText(str(stats["ee_breaks"]))
         self.cards["ee"][1].setText("without an inhale")
 
-        edges = np.arange(0, HIST_MAX_HZ + 0.5, 0.5)
-        counts, _ = np.histogram(np.clip(stats["rates"], 0, HIST_MAX_HZ), edges)
-        centres = edges[:-1] + 0.25
-        inside = (centres >= lo) & (centres <= hi)
-        self.rate_in.setData(edges, np.where(inside, counts, 0), stepMode=True)
-        self.rate_out.setData(edges, np.where(inside, 0, counts), stepMode=True)
+        hists = histograms(stats, (lo, hi))
+        edges = hists["rate"]["edges"]
+        self.rate_in.setData(edges, hists["rate"]["inside"], stepMode=True)
+        self.rate_out.setData(edges, hists["rate"]["outside"], stepMode=True)
         self.rate_mean.setVisible(not np.isnan(rate))
         if not np.isnan(rate):
             self.rate_mean.setValue(rate)
         for key in ("ie", "ei"):
             bars, median = self.hist_items[key]
-            data = stats[key]
-            if len(data):
-                top = max(0.2, float(np.percentile(data, 99)) * 1.1)
-                bins = np.linspace(0, top, 41)
-                counts, _ = np.histogram(np.clip(data, 0, top), bins)
-                bars.setData(bins, counts, stepMode=True)
-                median.setValue(float(np.median(data)))
-                median.show()
-            else:
-                bars.setData([0.0, 1.0], [0.0], stepMode=True)
+            hist = hists[key]
+            bars.setData(hist["edges"], hist["counts"], stepMode=True)
+            if np.isnan(hist["median"]):
                 median.hide()
+            else:
+                median.setValue(hist["median"])
+                median.show()
         trace = self.state.trace()
         flagged = stats["flagged"]
         self.flags.setData(flagged, np.interp(flagged, trace.t, trace.x))
         self.seek_flags.setData(flagged, np.interp(flagged, trace.t, trace.x))
         onsets = self.state.times("inhale")
-        if len(onsets) > 1:
-            rates = np.minimum(breath_rates(onsets), HIST_MAX_HZ)
+        rates = rate_track(onsets)
+        if len(rates):
             self._rate_full = (onsets, rates)
-            bad = (rates < lo) | (rates > hi)
-            self.rate_flags.setData((onsets[:-1] + onsets[1:])[bad] / 2, rates[bad])
         else:
             self._rate_full = (np.empty(0), np.empty(0))
-            self.rate_flags.setData([], [])
+        self.rate_flags.setData(*rate_flags(*self._rate_full, (lo, hi)))
         self.rate_band.setRegion((lo, hi))
         self._rebin(force=True)
         self._follow_partial_limits()
@@ -1276,22 +1248,19 @@ class EditorWindow(QtWidgets.QMainWindow):
     def refresh_list(self, stats: dict | None = None) -> None:
         if not isinstance(stats, dict):
             stats = self.state.breath_stats(band=tuple(self.band))
-        rows = self.state.rows()
-        onsets = self.state.times("inhale")
-        flagged = set(np.asarray(stats["flagged"]).tolist())
+        table = event_table(
+            self.state.rows(), self.state.times("inhale"), stats["flagged"]
+        )
         only_bad = self.show_kind["violations only"].isChecked()
         out, tags, times = [], [], []
-        later = np.searchsorted(onsets, rows["time"].to_numpy(), side="right")
-        for pos, (kind, time) in enumerate(zip(rows["kind"], rows["time"])):
+        for time, kind, rate, bad in zip(
+            table["time"], table["kind"], table["rate"], table["flagged"]
+        ):
             if not self.show_kind[kind].isChecked():
                 continue
-            bad = kind == "inhale" and float(time) in flagged
             if only_bad and not bad:
                 continue
-            rate = ""
-            if kind == "inhale" and later[pos] < len(onsets):
-                rate = f"{1 / (onsets[later[pos]] - time):.2f}"
-            out.append((f"{time:.2f}", kind, rate))
+            out.append((f"{time:.2f}", kind, "" if np.isnan(rate) else f"{rate:.2f}"))
             tags.append("bad" if bad else "")
             times.append(float(time))
         self.model.reset(out, tags, times)

@@ -38,6 +38,26 @@ def _relative(path: Path, base: Path) -> str:
     return Path(os.path.relpath(path, base)).as_posix()
 
 
+def read_history(run_dir: Path) -> list[dict]:
+    """The rows of *run_dir*'s ``history.json`` (empty while it does not exist, or is
+    being rewritten)."""
+    try:
+        rows = json.loads((Path(run_dir) / "history.json").read_text())
+    except (OSError, ValueError):
+        return []
+    return rows if isinstance(rows, list) else []
+
+
+def experiment_lists(experiment: Experiment) -> list[Path]:
+    """Every clip list an experiment's folds read, once each."""
+    paths = []
+    for fold in experiment.fold:
+        paths += [s.clips for s in fold.train] + [s.clips for s in fold.test.values()]
+        if fold.val is not None:
+            paths.append(fold.val.clips)
+    return list(dict.fromkeys(paths))
+
+
 def run_status(run: Path) -> str:
     """Where a run folder stands: epochs logged of those planned, the epoch
     ``best.pt`` was kept from, and whether it is scored (empty for no run yet)."""
@@ -479,6 +499,36 @@ class Project:
             output.resolve() / fold.name / f"seed-{seed}"
             for fold in loaded.fold
             for seed in loaded.seeds
+        ]
+
+    def runs_outside(self, experiment: Path) -> list[Path]:
+        """*experiment*'s run folders (smoke ones too) outside the project's
+        ``runs/``: ``--restart`` deletes run folders, and the app never writes one
+        elsewhere."""
+        runs = self.runs_dir.resolve()
+        return [
+            run
+            for smoke in (False, True)
+            for run in self.run_dirs(experiment, smoke=smoke)
+            if not run.is_relative_to(runs)
+        ]
+
+    def started_runs(
+        self, experiment: Path, smoke: bool = False
+    ) -> list[tuple[Path, str]]:
+        """*experiment*'s run folders that hold a run already, with its
+        :func:`run_status`: what ``--restart`` would delete."""
+        return [
+            (run, status)
+            for run in self.run_dirs(experiment, smoke=smoke)
+            if (status := run_status(run))
+        ]
+
+    def scored_runs(self, experiment: Path) -> list[Path]:
+        """*experiment*'s (not smoke) run folders with an ``evaluation.json``: what
+        ``--resume`` scores again, replacing it."""
+        return [
+            r for r in self.run_dirs(experiment) if (r / "evaluation.json").is_file()
         ]
 
     def new_experiment(
