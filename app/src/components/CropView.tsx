@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { cropUrl } from "@/lib/api";
+import { CropQueue } from "@/lib/crops";
 import { formatHz } from "@/lib/format";
 import { rateAt, type TraceModel } from "@/lib/trace";
 import { cn } from "@/lib/utils";
 
-/** Crop times are rounded to this (seconds); the server answers with the nearest cached frame. */
-const STEP = 1 / 30;
-
 /**
  * The cropped frame at the playhead (from the feature cache) and the breathing rate
- * there. One image request at a time: while one loads, newer playhead positions wait
- * and only the latest is asked for. Without a cached frame (`404`) only the rate shows.
+ * there. `CropQueue` says which frames to ask for: the latest only while the playhead
+ * jumps, several ahead of it while playing. Without a cached frame (`404`) only the
+ * rate shows.
  */
 export function CropView({ model, setName, stem }: { model: TraceModel; setName: string; stem: string }) {
   const img = useRef<HTMLImageElement>(null);
@@ -20,30 +19,31 @@ export function CropView({ model, setName, stem }: { model: TraceModel; setName:
 
   useEffect(() => {
     let gone = false;
-    let loading = false;
-    let wanted = Number.NaN;
-    let have = Number.NaN;
     let lastRate = "";
-    const loader = new Image();
+    const queue = new CropQueue(model.duration);
+    const loaders = new Set<HTMLImageElement>();
     const pump = () => {
-      if (loading || gone) return;
-      const t = Math.round(model.playhead / STEP) * STEP;
-      if (t === have) return;
-      loading = true;
-      wanted = t;
-      loader.src = cropUrl(setName, stem, +t.toFixed(3));
-    };
-    loader.onload = () => {
-      loading = false;
-      have = wanted;
-      if (img.current) img.current.src = loader.src;
-      setShown(true);
-      pump();
-    };
-    loader.onerror = () => {
-      loading = false;
-      gone = true;
-      setMissing(true);
+      if (gone) return;
+      const t = queue.next(model.playhead, performance.now());
+      if (t === null) return;
+      const loader = new Image();
+      loaders.add(loader);
+      loader.onload = () => {
+        loaders.delete(loader);
+        if (gone) return;
+        if (queue.loaded(t, model.playhead, performance.now()) && img.current) {
+          img.current.src = loader.src;
+          setShown(true);
+        }
+        pump();
+      };
+      loader.onerror = () => {
+        loaders.delete(loader);
+        queue.failed(t);
+        gone = true;
+        setMissing(true);
+      };
+      loader.src = cropUrl(setName, stem, t);
     };
     const update = () => {
       const text = formatHz(rateAt(model.inhales, model.playhead));
@@ -55,8 +55,10 @@ export function CropView({ model, setName, stem }: { model: TraceModel; setName:
     return () => {
       gone = true;
       off();
-      loader.onload = loader.onerror = null;
-      loader.src = "";
+      for (const loader of loaders) {
+        loader.onload = loader.onerror = null;
+        loader.src = "";
+      }
     };
   }, [model, setName, stem]);
 
