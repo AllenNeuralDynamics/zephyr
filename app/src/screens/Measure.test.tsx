@@ -41,7 +41,7 @@ describe("Videos", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     await screen.findByRole("button", { name: "Use these 5 videos" });
     fireEvent.change(screen.getByLabelText("Files"), { target: { value: "nothing*.mp4" } });
-    expect(await screen.findByText("No videos here")).toBeTruthy();
+    expect(await screen.findByText("No videos match")).toBeTruthy();
   });
 });
 

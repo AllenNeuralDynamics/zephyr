@@ -161,7 +161,7 @@ export function Videos() {
             ) : videos === null ? (
               <span className="text-faint">…</span>
             ) : n === 0 ? (
-              <span className="text-[15px] text-dim">No videos here</span>
+              <span className="text-[15px] text-dim">{pattern === DEFAULT_GLOB ? "No videos here" : "No videos match"}</span>
             ) : (
               <span className="text-[20px] leading-tight font-semibold">
                 <span className="mono">{n}</span> {n === 1 ? "video" : "videos"}
