@@ -1,6 +1,26 @@
-import { currentSet, resumeStep, useApp } from "@/store";
-import { openProjectFolder } from "@/lib/project";
+import { useEffect, useRef } from "react";
 import { Tooltip } from "@/components/ui/tooltip";
+import { openProjectFolder } from "@/lib/project";
+import type { Recent } from "@/lib/types";
+import { isTyping } from "@/lib/utils";
+import { parentFolder, relativeDay } from "@/lib/when";
+import { currentSet, resumeStep, useApp } from "@/store";
+
+/** Recent projects listed under "Resume a project". */
+export const RECENT_SHOWN = 5;
+
+const ENTRY = "[data-entry]";
+
+function Icon({ d, stroke = "var(--accent)" }: { d: string; stroke?: string }) {
+  return (
+    <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true" className="flex-none">
+      <path d={d} fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+const choice =
+  "flex w-full items-center gap-3 rounded-lg border border-line bg-panel px-3.5 py-3 text-left text-[13.5px] text-text";
 
 function Choice({
   icon,
@@ -18,15 +38,33 @@ function Choice({
   return (
     <button
       type="button"
+      data-entry={disabled ? undefined : ""}
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center gap-3 rounded-lg border border-line bg-panel px-3.5 py-[13px] text-left text-[13.5px] text-text enabled:hover:border-accent disabled:opacity-55"
+      className={`${choice} enabled:hover:border-accent disabled:opacity-55`}
     >
-      <span className="flex-none">{icon}</span>
+      {icon}
       <span>
         {title}
         <span className="block text-[12px] text-dim">{sub}</span>
       </span>
+    </button>
+  );
+}
+
+function RecentRow({ recent }: { recent: Recent }) {
+  const when = relativeDay(recent.opened);
+  return (
+    <button
+      type="button"
+      data-entry=""
+      title={recent.path}
+      onClick={() => void openProjectFolder(recent.path)}
+      className="flex w-full items-baseline gap-2.5 border-0 border-t border-solid border-line bg-transparent py-1.5 pr-3.5 pl-[52px] text-left hover:bg-raise focus-visible:outline-offset-[-2px]"
+    >
+      <b className="font-semibold">{recent.name}</b>
+      <span className="min-w-0 flex-1 truncate text-[11.5px] text-dim">{parentFolder(recent.path)}</span>
+      {when && <span className="flex-none text-[11.5px] text-faint">{when}</span>}
     </button>
   );
 }
@@ -36,59 +74,73 @@ export type WelcomeProps = {
   onChooseProject: () => void;
 };
 
+/**
+ * "I want to…": measure, train (not yet), resume one of the recent projects, or open a
+ * project folder. Up and Down move through every entry, Enter takes it.
+ */
 export function Welcome({ onChooseProject }: WelcomeProps) {
   const session = useApp((s) => s.session);
   const project = useApp((s) => s.project);
   const go = useApp((s) => s.go);
-  const recent = (session?.recent ?? []).slice(0, 4);
+  const list = useRef<HTMLDivElement>(null);
+  const recent = (session?.recent ?? []).slice(0, RECENT_SHOWN);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e) || !list.current) return;
+      const entries = [...list.current.querySelectorAll<HTMLElement>(ENTRY)];
+      if (!entries.length) return;
+      const at = entries.indexOf(document.activeElement as HTMLElement);
+      const down = e.key === "ArrowDown";
+      const next = at < 0 ? (down ? 0 : entries.length - 1) : Math.min(entries.length - 1, Math.max(0, at + (down ? 1 : -1)));
+      e.preventDefault();
+      entries[next]!.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <section
-      className="chrome grid h-full place-items-center"
+      className="chrome grid h-full place-items-center overflow-hidden"
       style={{ background: "radial-gradient(ellipse at 50% 40%, #16191D 0, var(--bg) 70%)" }}
     >
-      <div className="grid w-[min(360px,90%)] gap-2">
-        <h1 className="m-0 mb-1.5 text-[20px] font-semibold">I want to…</h1>
+      <div ref={list} className="grid w-[min(400px,92%)] gap-2">
+        <h1 className="m-0 mb-2 text-[22px] font-semibold">I want to…</h1>
         <Choice
-          icon={
-            <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true">
-              <path d="M1 10c3 0 3-8 6-8s3 16 6 16 3-12 6-12 3 4 6 4" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-          }
+          icon={<Icon d="M1 10c3 0 3-8 6-8s3 16 6 16 3-12 6-12 3 4 6 4" />}
           title="Measure breathing in my videos"
-          sub="Uses a ready-made network"
+          sub="Uses a network you already have"
           onClick={() => (project ? go(resumeStep(currentSet(useApp.getState()))) : onChooseProject())}
         />
         <Tooltip content={<>Coming soon: use <code className="mono">zephyr gui</code> for now</>}>
-          <span className="block" tabIndex={0}>
+          <span className="block rounded-lg" tabIndex={0} data-entry="">
             <Choice
               disabled
-              icon={
-                <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true">
-                  <path d="M2 17 9 10l5 4 10-11" fill="none" stroke="var(--dim)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              }
+              icon={<Icon d="M2 17 9 10l5 4 10-11" stroke="var(--dim)" />}
               title="Train a network on my setup"
               sub="Needs recordings with a breathing sensor"
             />
           </span>
         </Tooltip>
         {recent.length > 0 && (
-          <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-dim">
-            Recent
+          <div role="group" aria-label="Resume a project" className="overflow-hidden rounded-lg border border-line bg-panel">
+            <div className="flex items-center gap-3 px-3.5 py-3 text-[13.5px]">
+              <Icon d="M13 4a6.5 6.5 0 1 1-6.2 4.5M6 3v6h6" stroke="var(--dim)" />
+              Resume a project
+            </div>
             {recent.map((r) => (
-              <button
-                key={r.path}
-                type="button"
-                title={r.path}
-                onClick={() => void openProjectFolder(r.path)}
-                className="border-0 border-b border-solid border-faint bg-transparent p-0 text-text hover:border-accent"
-              >
-                {r.name}
-              </button>
+              <RecentRow key={r.path} recent={r} />
             ))}
           </div>
         )}
+        <Choice
+          icon={<Icon d="M3 6h7l2 2h11v9H3z" stroke="var(--dim)" />}
+          title="Open a project…"
+          sub="Choose its folder"
+          onClick={onChooseProject}
+        />
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AppShell } from "@/components/shell/AppShell";
+import { mockState } from "@/test/setup";
 import { useApp } from "@/store";
 
 describe("Welcome", () => {
@@ -35,6 +36,56 @@ describe("Welcome", () => {
     await waitFor(() => expect(useApp.getState().screen).toBe("snout"));
     useApp.getState().go("welcome");
     fireEvent.click(await screen.findByText("Measure breathing in my videos"));
+    await waitFor(() => expect(useApp.getState().screen).toBe("snout"));
+  });
+
+  it("lists up to five recent projects under Resume, with their folder and when they were opened", async () => {
+    mockState.recent = [
+      ...mockState.recent,
+      { path: "/home/ana/extra/sixth", name: "sixth", opened: null },
+    ];
+    render(<AppShell />);
+    const group = await screen.findByRole("group", { name: "Resume a project" });
+    const rows = within(group).getAllByRole("button");
+    expect(rows).toHaveLength(5);
+    expect(rows[0]!.textContent).toBe("df-side-camera/home/ana/projectstoday");
+    expect(rows[1]!.textContent).toContain("yesterday");
+    expect(rows[2]!.textContent).toContain("3 days ago");
+    expect(rows[4]!.textContent).toBe("side-camera-2024/home/ana/old"); // never opened: no time
+    expect(screen.queryByText("sixth")).toBeNull();
+    expect(screen.queryByText("Recent")).toBeNull();
+  });
+
+  it("without recent projects, shows no Resume group; Open a project asks for a folder", async () => {
+    mockState.recent = [];
+    render(<AppShell />);
+    fireEvent.click(await screen.findByText("Open a project…"));
+    expect(await screen.findByText("Choose a project folder")).toBeTruthy();
+    expect(screen.queryByText("Resume a project")).toBeNull();
+  });
+
+  it("moves through every entry with the arrow keys, recent projects included, and Enter takes one", async () => {
+    render(<AppShell />);
+    await screen.findByText("df-side-camera");
+    const order: string[] = [];
+    for (let i = 0; i < 9; i++) {
+      fireEvent.keyDown(document.activeElement ?? window, { key: "ArrowDown" });
+      order.push((document.activeElement?.textContent ?? "").slice(0, 18));
+    }
+    expect(order).toEqual([
+      "Measure breathing ",
+      "Train a network on",
+      "df-side-camera/hom",
+      "mouse-breathing/ho",
+      "front-camera-pilot",
+      "zephyr-app-scratch",
+      "side-camera-2024/h",
+      "Open a project…Cho",
+      "Open a project…Cho", // stays on the last
+    ]);
+    for (let i = 0; i < 5; i++) fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
+    expect(document.activeElement?.textContent).toContain("df-side-camera");
+    fireEvent.click(document.activeElement!); // Enter on a focused button clicks it
     await waitFor(() => expect(useApp.getState().screen).toBe("snout"));
   });
 
