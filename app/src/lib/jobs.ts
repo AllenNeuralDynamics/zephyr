@@ -1,6 +1,6 @@
-// Keeps the store's jobs and logs in step with the server.
+// Keeps the store's jobs in step with the server.
 import { isFinished, useApp } from "../store";
-import { ApiError, jobEvents, jobLog, listJobs } from "./api";
+import { ApiError, jobEvents, listJobs } from "./api";
 import type { Job } from "./types";
 
 const following = new Set<string>();
@@ -11,14 +11,9 @@ function settle(job: Job) {
   waiters.delete(job.id);
 }
 
-/** Milliseconds log lines wait to reach the store together (a timer, not an animation
- * frame, so a hidden tab still flushes and its buffer stays small). */
-export const LOG_FLUSH_MS = 50;
-
 /**
- * Follow a job's log, progress and state through `GET /jobs/{id}/events`. The stream
- * replays the log from the start on each connect, so the stored log is replaced then.
- * Lines reach the store in batches (each copies the log), at the latest with the state.
+ * Follow a job's progress and state through `GET /jobs/{id}/events`. Its output reaches
+ * the app's log (`lib/log.ts`), not the job: the stream's `log` events are ignored.
  */
 export function followJob(job: Job): void {
   const app = useApp.getState();
@@ -26,38 +21,12 @@ export function followJob(job: Job): void {
   if (following.has(job.id)) return;
   following.add(job.id);
   let current = job;
-  let fresh = true;
-  let pending: string[] = [];
-  let replace = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const flush = () => {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-    if (!pending.length) return;
-    const s = useApp.getState();
-    if (replace) s.setLog(job.id, pending);
-    else s.appendLog(job.id, pending);
-    pending = [];
-    replace = false;
-  };
-  const lines = (line: string) => {
-    if (fresh) {
-      pending = [];
-      replace = true;
-    }
-    fresh = false;
-    pending.push(line);
-    timer ??= setTimeout(flush, LOG_FLUSH_MS);
-  };
   jobEvents(job.id, {
-    log: lines,
     progress: (progress) => {
       current = { ...current, progress };
       useApp.getState().upsertJob(current);
     },
     state: (next) => {
-      flush();
-      fresh = false;
       current = next;
       useApp.getState().upsertJob(next);
       if (isFinished(next)) {
@@ -66,7 +35,6 @@ export function followJob(job: Job): void {
       }
     },
     error: () => {
-      flush();
       following.delete(job.id);
       recover(job.id);
     },
@@ -103,7 +71,6 @@ function recover(id: string, attempt = 0): void {
       else if (isFinished(latest)) {
         app.upsertJob(latest);
         settle(latest);
-        void loadLog(latest.id);
       } else followJob(latest);
     })
     .catch((e: unknown) => {
@@ -116,12 +83,6 @@ function recover(id: string, attempt = 0): void {
       const wait = RETRY_S[Math.min(attempt, RETRY_S.length - 1)]!;
       setTimeout(() => recover(id, attempt + 1), wait * 1000);
     });
-}
-
-/** Read a finished job's whole log (for one that ended before this page loaded). */
-export async function loadLog(id: string): Promise<void> {
-  const chunk = await jobLog(id).catch(() => null);
-  if (chunk) useApp.getState().setLog(id, chunk.lines);
 }
 
 /** Resolves with the job once it is done, failed or cancelled. */

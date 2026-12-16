@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Job, ProjectInfo } from "./lib/types";
-import { capLog, LOG_HEAD, LOG_TAIL, resumeStep, stepMarks, useApp } from "./store";
+import type { Job, LogEntry, ProjectInfo } from "./lib/types";
+import { logShows, mergeLog, resumeStep, stepMarks, useApp } from "./store";
 
 const project = (videos: number, placed: number, predicted: number): ProjectInfo => ({
   root: "/p",
@@ -53,38 +53,43 @@ describe("stepMarks", () => {
 });
 
 describe("jobs", () => {
-  it("a job that fails becomes the shown job and opens the log", () => {
+  it("a job that fails becomes the shown job and opens the log on its lines", () => {
     const app = useApp.getState();
     app.upsertJob(job("running"));
     expect(useApp.getState().logOpen).toBe(false);
     app.upsertJob(job("failed"));
     expect(useApp.getState().logOpen).toBe(true);
+    expect(useApp.getState().logJob).toBe("j1");
     expect(useApp.getState().jobId).toBe("j1");
   });
 });
 
-describe("job logs", () => {
-  const lines = (from: number, to: number) => Array.from({ length: to - from }, (_, k) => `line ${from + k}`);
+describe("the log", () => {
+  const e = (seq: number, patch: Partial<LogEntry> = {}): LogEntry => ({
+    seq,
+    time: "2026-12-16T14:00:00Z",
+    source: "app",
+    level: "info",
+    text: `e${seq}`,
+    job: null,
+    ...patch,
+  });
+  const seqs = (log: LogEntry[]) => log.map((x) => x.seq);
 
-  it("keep the first and the most recent lines with one marker, as the server", () => {
-    expect(capLog(lines(0, 10), 3, 4)).toEqual([...lines(0, 3), "… 3 lines dropped …", ...lines(6, 10)]);
-    // a marker already there (the server's, or an earlier cap) adds up
-    const capped = capLog(lines(0, 10), 3, 4);
-    expect(capLog([...capped, ...lines(10, 12)], 3, 4)).toEqual([
-      ...lines(0, 3),
-      "… 5 lines dropped …",
-      ...lines(8, 12),
-    ]);
-    expect(capLog(lines(0, 7), 3, 4)).toEqual(lines(0, 7));
+  it("merges entries in seq order, each once, within the last ones kept", () => {
+    expect(seqs(mergeLog([e(1), e(2)], [e(3), e(4)]))).toEqual([1, 2, 3, 4]);
+    // a read overlapping the stream, arriving after it
+    expect(seqs(mergeLog([e(1), e(4), e(5)], [e(2), e(3), e(4)]))).toEqual([1, 2, 3, 4, 5]);
+    expect(seqs(mergeLog([e(1), e(2)], [e(3), e(4)], 3))).toEqual([2, 3, 4]);
+    const log = [e(1)];
+    expect(mergeLog(log, [])).toBe(log);
   });
 
-  it("append in batches under the cap", () => {
-    const app = useApp.getState();
-    app.setLog("j1", lines(0, LOG_HEAD));
-    app.appendLog("j1", lines(LOG_HEAD, LOG_HEAD + LOG_TAIL + 5));
-    const log = useApp.getState().logs.j1!;
-    expect(log.length).toBe(LOG_HEAD + 1 + LOG_TAIL);
-    expect(log[LOG_HEAD]).toBe("… 5 lines dropped …");
-    expect(log.at(-1)).toBe(`line ${LOG_HEAD + LOG_TAIL + 4}`);
+  it("filters: commands are command lines and their output; warnings are warnings and errors", () => {
+    const all = [e(1), e(2, { source: "command" }), e(3, { source: "output", job: "j1" }), e(4, { level: "warning" }), e(5, { level: "error", job: "j1" })];
+    expect(seqs(all.filter((x) => logShows(x, "all")))).toEqual([1, 2, 3, 4, 5]);
+    expect(seqs(all.filter((x) => logShows(x, "commands")))).toEqual([2, 3]);
+    expect(seqs(all.filter((x) => logShows(x, "warnings")))).toEqual([4, 5]);
+    expect(seqs(all.filter((x) => logShows(x, "all", "j1")))).toEqual([3, 5]);
   });
 });

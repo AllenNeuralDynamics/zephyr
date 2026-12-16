@@ -6,7 +6,12 @@ import { createHandlers, MockState } from "./handlers";
 declare global {
   interface Window {
     /** For screenshots and manual checks: start a fake job, or one that fails. */
-    zephyrMock?: { state: MockState; startJob: (opts?: { fail?: boolean }) => void };
+    zephyrMock?: {
+      state: MockState;
+      startJob: (opts?: { fail?: boolean }) => void;
+      /** Log *n* lines of command output at once (for a long log). */
+      flood: (n: number) => void;
+    };
   }
 }
 
@@ -14,8 +19,11 @@ export async function startMock() {
   const state = new MockState();
   const worker = setupWorker(...createHandlers(state));
   await worker.start({ onUnhandledFrame: "bypass", quiet: true });
-  // `?token=none` shows what a tab without the token gets.
+  // `?token=none` shows what a tab without the token gets; `?recent=N` keeps N recent projects.
   const url = new URL(window.location.href);
+  const recent = url.searchParams.get("recent");
+  if (recent !== null) state.recent = state.recent.slice(0, Number(recent));
+  url.searchParams.delete("recent");
   setToken(url.searchParams.get("token") === "none" ? null : state.token);
   url.searchParams.delete("token");
   window.history.replaceState(null, "", url.pathname + url.search);
@@ -29,5 +37,6 @@ export async function startMock() {
       });
       void import("@/lib/jobs").then(({ followJob }) => followJob(job.job));
     },
+    flood: (n) => state.flood(n),
   };
 }

@@ -6,6 +6,8 @@ import type {
   JobStarted,
   Listing,
   LogChunk,
+  LogEntry,
+  LogPage,
   MeasureSet,
   Preview,
   ProjectInfo,
@@ -161,6 +163,30 @@ export function jobEvents(id: string, on: JobEventHandlers): () => void {
   };
   return () => {
     finished = true;
+    source.close();
+  };
+}
+
+// The app's log
+
+/** `GET /log?after=`: the entries after *after* (all the server keeps when absent). */
+export const getLog = (after?: number) => request<LogPage>("GET", "/log", { query: { after } });
+
+/**
+ * Follow `GET /log/events`, calling *entry* for each `LogEntry` and *error* once when
+ * the stream drops (it never ends on its own). Returns a function that stops following.
+ */
+export function logEvents(on: { entry: (entry: LogEntry) => void; error?: () => void }): () => void {
+  const source = new EventSource(apiUrl("/log/events"));
+  let stopped = false;
+  source.addEventListener("entry", (e) => on.entry(JSON.parse((e as MessageEvent<string>).data) as LogEntry));
+  source.onerror = () => {
+    source.close();
+    if (!stopped) on.error?.();
+    stopped = true;
+  };
+  return () => {
+    stopped = true;
     source.close();
   };
 }

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Job, ProjectInfo, Session, SetSummary } from "./lib/types";
+import type { Job, LogEntry, ProjectInfo, Session, SetSummary } from "./lib/types";
 
 export type Step = "videos" | "snout" | "review";
 export type Screen = "welcome" | Step;
@@ -16,22 +16,35 @@ export const isFinished = (job: Job) => FINISHED.includes(job.state);
 
 const SET_KEY = "zephyr.set:";
 
-/** Log lines kept per job, as the server: the first ones and the most recent. */
-export const LOG_HEAD = 2000;
-export const LOG_TAIL = 20000;
-const DROPPED = /^… (\d+) lines dropped …$/;
+/** Log entries the app keeps, as the server: the most recent. */
+export const LOG_KEEP = 5000;
+
+/** What the log drawer shows: everything, commands and their output, or warnings and errors. */
+export type LogFilter = "all" | "commands" | "warnings";
 
 /**
- * *lines* within the cap: the first *head*, one "… N lines dropped …" marker (adding
- * up with one already at *head*), then the last *tail*.
+ * *log* with *entries* added in `seq` order, each once, within the last *keep*. Entries
+ * newer than the log's last (the stream's) are appended without sorting.
  */
-export function capLog(lines: string[], head = LOG_HEAD, tail = LOG_TAIL): string[] {
-  const marked = DROPPED.exec(lines[head] ?? "");
-  const before = marked ? Number(marked[1]) : 0;
-  const rest = lines.length - head - (marked ? 1 : 0);
-  if (rest <= tail) return lines;
-  const gap = before + rest - tail;
-  return [...lines.slice(0, head), `… ${gap} lines dropped …`, ...lines.slice(lines.length - tail)];
+export function mergeLog(log: LogEntry[], entries: LogEntry[], keep = LOG_KEEP): LogEntry[] {
+  if (!entries.length) return log;
+  let last = log.at(-1)?.seq ?? -Infinity;
+  let merged: LogEntry[];
+  if (entries.every((e) => e.seq > last && ((last = e.seq), true))) merged = log.concat(entries);
+  else {
+    const bySeq = new Map(log.map((e) => [e.seq, e]));
+    for (const e of entries) bySeq.set(e.seq, e);
+    merged = [...bySeq.values()].sort((a, b) => a.seq - b.seq);
+  }
+  return merged.length > keep ? merged.slice(merged.length - keep) : merged;
+}
+
+/** True when *entry* passes *filter* (and belongs to *job*, when one is given). */
+export function logShows(entry: LogEntry, filter: LogFilter, job: string | null = null): boolean {
+  if (job !== null && entry.job !== job) return false;
+  if (filter === "commands") return entry.source !== "app";
+  if (filter === "warnings") return entry.level !== "info";
+  return true;
 }
 
 /** The set last used in this project (kept in localStorage), else the project's last set. */
@@ -65,10 +78,14 @@ export type AppState = {
   screen: Screen;
   /** Newest first, as `GET /jobs`. */
   jobs: Job[];
-  logs: Record<string, string[]>;
   /** The job the status bar and the log drawer show. */
   jobId: string | null;
+  /** The app's log, in `seq` order, at most `LOG_KEEP` entries. */
+  log: LogEntry[];
   logOpen: boolean;
+  logFilter: LogFilter;
+  /** When set, the log drawer shows only this job's entries (a failed job's, at first). */
+  logJob: string | null;
   /** Short status-bar texts the current screen sets (e.g. "3 of 5 placed"). */
   hints: string[];
   /** A one-line problem shown in the status bar (in `poor`) until the next screen. */
@@ -84,12 +101,13 @@ export type AppState = {
   go: (screen: Screen) => void;
   upsertJob: (job: Job) => void;
   setJobs: (jobs: Job[]) => void;
-  /** Add lines to a job's log (in batches: it copies the log), kept within `capLog`. */
-  appendLog: (id: string, lines: string[]) => void;
-  /** Replace a job's log (the event stream replays it from the start on each connect). */
-  setLog: (id: string, lines: string[]) => void;
+  /** Add entries to the log (in batches: it copies the log), each once, see `mergeLog`. */
+  addLog: (entries: LogEntry[]) => void;
   showJob: (id: string | null) => void;
   setLogOpen: (open: boolean) => void;
+  setLogFilter: (filter: LogFilter) => void;
+  /** Open the log on one job's entries, or (null) on every job's. */
+  showJobLog: (job: string | null) => void;
   setHints: (hints: string[]) => void;
   setNotice: (notice: string | null) => void;
 };
@@ -101,9 +119,11 @@ export const useApp = create<AppState>()((set) => ({
   setName: null,
   screen: "welcome",
   jobs: [],
-  logs: {},
   jobId: null,
+  log: [],
   logOpen: false,
+  logFilter: "all",
+  logJob: null,
   hints: [],
   notice: null,
 
@@ -149,14 +169,15 @@ export const useApp = create<AppState>()((set) => ({
         jobs,
         jobId: i < 0 || failed ? job.id : s.jobId,
         logOpen: failed ? true : s.logOpen,
+        logJob: failed ? job.id : s.logJob,
       };
     }),
   setJobs: (jobs) => set((s) => ({ jobs, jobId: s.jobId ?? jobs[0]?.id ?? null })),
-  appendLog: (id, lines) =>
-    set((s) => ({ logs: { ...s.logs, [id]: capLog([...(s.logs[id] ?? []), ...lines]) } })),
-  setLog: (id, lines) => set((s) => ({ logs: { ...s.logs, [id]: capLog(lines) } })),
+  addLog: (entries) => set((s) => ({ log: mergeLog(s.log, entries) })),
   showJob: (jobId) => set({ jobId }),
   setLogOpen: (logOpen) => set({ logOpen }),
+  setLogFilter: (logFilter) => set({ logFilter }),
+  showJobLog: (logJob) => set((s) => ({ logJob, logOpen: true, jobId: logJob ?? s.jobId })),
   setHints: (hints) => set({ hints }),
   setNotice: (notice) => set({ notice }),
 }));

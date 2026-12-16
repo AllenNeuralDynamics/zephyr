@@ -6,7 +6,14 @@ export type Session = {
   cuda: boolean; device: string | null;    // torch.cuda; device name
   ffmpeg: boolean;                          // ffmpeg and ffprobe found
   project: ProjectInfo | null;
-  recent: { path: string; name: string }[];
+  recent: Recent[];                         // at most 5, newest first
+};
+export type Recent = { path: string; name: string; opened: string | null };  // ISO time last opened
+export type LogEntry = {
+  seq: number; time: string;                       // ISO, server clock
+  source: "app" | "command" | "output";            // what the app did | a command line it ran | a command's own output
+  level: "info" | "warning" | "error";
+  text: string; job: string | null;
 };
 export type ProjectInfo = {
   root: string; name: string;
@@ -61,6 +68,7 @@ export type Windows = { good_range: [number, number] | null;
 
 // Shapes the contract gives inline in its route table.
 export type LogChunk = { lines: string[]; next: number };
+export type LogPage = { entries: LogEntry[]; next: number };
 export type PreviewVideo = { path: string; name: string; has_timestamps: boolean };
 export type Preview = { videos: PreviewVideo[] };
 export type JobStarted = { job: Job };

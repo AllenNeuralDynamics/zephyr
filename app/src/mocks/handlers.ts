@@ -1,12 +1,15 @@
 // MSW handlers for every route of the API contract, on made-up in-memory state.
 // Enabled in the browser by `VITE_MOCK=1` (`npm run dev:mock`); reused by the tests.
 import { http, HttpResponse, type PathParams, sse } from "msw";
-import type { FileEntry, Job, MeasureSet, ProjectInfo, Quality, Trace, VideoRow, Windows } from "@/lib/types";
-import { HOME, makeJob, makeProject, makeSession, makeSet, makeTree, type Node } from "./data";
+import type { FileEntry, Job, LogEntry, MeasureSet, ProjectInfo, Quality, Recent, Trace, VideoRow, Windows } from "@/lib/types";
+import { HOME, makeHistory, makeJob, makeProject, makeRecent, makeSession, makeSet, makeTree, type Node } from "./data";
 import { measureHandlers } from "./measure";
 import { qualityOf, signalAt, traceOf, windowsOf } from "./signal";
 
 const API = "*/api";
+
+/** Writes one entry of the app's log (`LogEntry` without `seq` and `time`). */
+type Logger = (source: LogEntry["source"], level: LogEntry["level"], text: string, job?: string | null) => void;
 
 type JobListener = { log: (line: string) => void; progress: (p: number | null) => void; state: (job: Job) => void };
 
@@ -15,39 +18,55 @@ class MockJob {
   lines: string[] = [];
   listeners = new Set<JobListener>();
   timer: ReturnType<typeof setInterval> | undefined;
+  log: Logger;
+  started = 0;
 
-  constructor(job: Job) {
+  constructor(job: Job, log: Logger = () => undefined) {
     this.job = job;
+    this.log = log;
   }
 
-  emitLog(line: string) {
+  /** A line the command printed: in the job's log and the app's (as the server). */
+  emitLog(line: string, level: LogEntry["level"] = /warning/i.test(line) ? "warning" : "info") {
     this.lines.push(line);
     for (const l of this.listeners) l.log(line);
+    this.log("output", level, line, this.job.id);
   }
 
   set(patch: Partial<Job>) {
     this.job = { ...this.job, ...patch };
     if ("progress" in patch) for (const l of this.listeners) l.progress(this.job.progress);
     if ("state" in patch) for (const l of this.listeners) l.state(this.job);
+    const took = () => `${((Date.now() - this.started) / 1000).toFixed(1)} s`;
+    if (patch.state === "done") this.log("app", "info", `Finished: ${this.job.label} (${took()})`, this.job.id);
+    if (patch.state === "failed")
+      this.log("app", "error", `Failed: ${this.job.label} (exit ${this.job.returncode}, ${took()})`, this.job.id);
+    if (patch.state === "cancelled") this.log("app", "info", `Stopped: ${this.job.label}`, this.job.id);
   }
 
   /** Run for `steps` ticks of `ms`, printing progress; fail at `failAt` when given. */
   run(steps: number, ms: number, failAt?: number, onDone?: () => void) {
     let i = 0;
+    this.started = Date.now();
+    this.log("app", "info", `Queued: ${this.job.label}`, this.job.id);
     this.set({ state: "running" });
-    this.emitLog(`$ ${this.job.command_line}`);
+    this.log("app", "info", `Started: ${this.job.label}`, this.job.id);
+    this.lines.push(`$ ${this.job.command_line}`);
+    for (const l of this.listeners) l.log(`$ ${this.job.command_line}`);
+    this.log("command", "info", this.job.command_line, this.job.id);
     this.timer = setInterval(() => {
       i += 1;
       if (failAt !== undefined && i >= failAt) {
         this.emitLog("Traceback (most recent call last):");
         this.emitLog('  File "zephyr/predict.py", line 212, in main');
-        this.emitLog("RuntimeError: CUDA out of memory. Tried to allocate 1.20 GiB");
+        this.emitLog("RuntimeError: CUDA out of memory. Tried to allocate 1.20 GiB", "error");
         clearInterval(this.timer);
         this.set({ state: "failed", returncode: 1 });
         return;
       }
       const p = Math.min(1, i / steps);
       this.emitLog(`${this.job.label.replace(/…$/, "")} ${Math.round(p * 100)}%`);
+      if (i === Math.ceil(steps / 2)) this.emitLog("WARNING 808728_span1: 12 frames dropped in the timestamps");
       this.set({ progress: p });
       if (i >= steps) {
         clearInterval(this.timer);
@@ -83,7 +102,16 @@ export class MockState {
   projects = new Map<string, ProjectInfo>([
     [`${HOME}/projects/df-side-camera`, makeProject(`${HOME}/projects/df-side-camera`, "df-side-camera", true)],
     [`${HOME}/projects/mouse-breathing`, makeProject(`${HOME}/projects/mouse-breathing`, "mouse-breathing", false)],
+    [`${HOME}/stage/front-camera-pilot`, makeProject(`${HOME}/stage/front-camera-pilot`, "front-camera-pilot", false)],
+    [`${HOME}/scratch/zephyr-app-scratch`, makeProject(`${HOME}/scratch/zephyr-app-scratch`, "zephyr-app-scratch", false)],
+    [`${HOME}/old/side-camera-2024`, makeProject(`${HOME}/old/side-camera-2024`, "side-camera-2024", false)],
   ]);
+  /** `Session.recent`, newest first (at most 5). */
+  recent: Recent[] = makeRecent();
+  /** The app's log (the last 5000 entries, as the server) and who follows it. */
+  log: LogEntry[] = [];
+  logListeners = new Set<(entry: LogEntry) => void>();
+  logSeq = 0;
   project: ProjectInfo | null = null;
   sets = new Map<string, MeasureSet>();
   jobs: MockJob[] = [];
@@ -92,6 +120,32 @@ export class MockState {
   reference = true;
   /** Stems whose frames were not kept: `/crop` answers 404. */
   uncached = new Set(["811302_span1"]);
+
+  constructor() {
+    for (const [ago, source, level, text] of makeHistory()) this.addLog(source, level, text, null, Date.now() - ago * 1000);
+  }
+
+  /** Write one entry of the app's log and send it to whoever follows the log. */
+  addLog = (
+    source: LogEntry["source"],
+    level: LogEntry["level"],
+    text: string,
+    job: string | null = null,
+    at = Date.now(),
+  ): void => {
+    const entry: LogEntry = { seq: ++this.logSeq, time: new Date(at).toISOString(), source, level, text, job };
+    this.log.push(entry);
+    if (this.log.length > 5000) this.log.splice(0, this.log.length - 5000);
+    for (const l of this.logListeners) l(entry);
+  };
+
+  /** For checks of a long log: *n* lines of made-up command output at once. */
+  flood(n: number) {
+    for (let i = 0; i < n; i++) {
+      const level = i % 97 === 0 ? "warning" : i % 331 === 0 ? "error" : "info";
+      this.addLog("output", level, `decoding ${(((i + 1) / n) * 100).toFixed(1)}% (${(i + 1) * 180} of ${n * 180} frames)`, null);
+    }
+  }
 
   node(path: string): Node | null {
     let at: Node | undefined = this.tree;
@@ -108,7 +162,7 @@ export class MockState {
   }
 
   startJob(label: string, command: string, args: string, opts: { steps?: number; ms?: number; failAt?: number; onDone?: () => void } = {}) {
-    const job = new MockJob(makeJob(`j${++this.seq}`, label, command, args));
+    const job = new MockJob(makeJob(`j${++this.seq}`, label, command, args), this.addLog);
     this.jobs.unshift(job);
     job.run(opts.steps ?? 20, opts.ms ?? 400, opts.failAt, opts.onDone);
     return job;
@@ -203,9 +257,37 @@ export function createHandlers(state = new MockState()) {
       job.listeners.add(listener);
     });
 
+  const logEventsHandler = () =>
+    sse<{ entry: string }>(`${API}/log/events`, ({ request, client }) => {
+      if (!authed(request)) {
+        client.error();
+        return;
+      }
+      const listener = (entry: LogEntry) => {
+        try {
+          client.send({ event: "entry", data: JSON.stringify(entry) });
+        } catch {
+          state.logListeners.delete(listener);
+        }
+      };
+      state.logListeners.add(listener);
+      request.signal.addEventListener("abort", () => state.logListeners.delete(listener));
+    });
+
   return [
     ...measureHandlers(state),
-    http.get(`${API}/session`, guard(() => HttpResponse.json(makeSession(state.project)))),
+    http.get(`${API}/session`, guard(() => HttpResponse.json(makeSession(state.project, state.recent)))),
+
+    http.get(
+      `${API}/log`,
+      guard(({ request }) => {
+        const after = Number(new URL(request.url).searchParams.get("after") ?? 0);
+        return HttpResponse.json({ entries: state.log.filter((e) => e.seq > after), next: state.logSeq });
+      }),
+    ),
+
+    // MSW can only build an SSE handler where EventSource exists (not in jsdom).
+    ...(typeof EventSource === "undefined" ? [] : [logEventsHandler()]),
 
     http.get(
       `${API}/files`,
@@ -240,6 +322,11 @@ export function createHandlers(state = new MockState()) {
           state.projects.set(body.path, project);
         }
         state.project = project;
+        state.addLog("app", "info", `${body.create ? "Made" : "Opened"} project ${body.path}`);
+        state.recent = [
+          { path: body.path, name: project.name, opened: new Date().toISOString() },
+          ...state.recent.filter((r) => r.path !== body.path),
+        ].slice(0, 5);
         return HttpResponse.json(project);
       }),
     ),
@@ -296,6 +383,7 @@ export function createHandlers(state = new MockState()) {
         if (state.project.sets.some((s) => s.name === body.name) && !body.replace)
           return err(409, `Set ${body.name} exists`, { reason: "set_exists" });
         const project = state.project;
+        state.addLog("app", "info", `Set "${body.name}" ${body.replace ? "replaced" : "made"}: 5 videos, 5 with timestamps`);
         const job = state.startJob("Reading videos…", "clips", `scan --checkpoint best.pt --out predictions/${body.name}`, {
           steps: 6,
           ms: 300,
@@ -341,6 +429,7 @@ export function createHandlers(state = new MockState()) {
         const x = Math.round(Math.min(Math.max(cx - s / 2, 0), set.frame[0] - s));
         const y = Math.round(Math.min(Math.max(cy - s / 2, 0), set.frame[1] - s));
         Object.assign(v, { placed: true, by: "user", score: null, box: [x, y, s, s] } satisfies Partial<VideoRow>);
+        state.addLog("app", "info", `Crop placed on ${v.stem} at ${x + s / 2}, ${y + s / 2}`);
         state.summarise(set);
         return HttpResponse.json(v);
       }),
@@ -353,6 +442,7 @@ export function createHandlers(state = new MockState()) {
         const v = set && row(set, String(params.key));
         if (!set || !v) return err(404, "No such video");
         Object.assign(v, { placed: false, by: null, score: null, box: null } satisfies Partial<VideoRow>);
+        state.addLog("app", "info", `Crop removed from ${v.stem}`);
         state.summarise(set);
         return HttpResponse.json(v);
       }),
@@ -365,9 +455,16 @@ export function createHandlers(state = new MockState()) {
         if (!set) return err(404, "No such set");
         const ref = set.videos.find((v) => v.placed)?.box;
         if (!ref) return err(400, "Place at least one crop first");
+        let placed = 0;
+        let lowest = 1;
         for (const v of set.videos) {
-          if (!v.placed) Object.assign(v, { placed: true, by: "auto", score: 0.7 + Math.random() * 0.25, box: [...ref] });
+          if (v.placed) continue;
+          const score = 0.7 + Math.random() * 0.25;
+          Object.assign(v, { placed: true, by: "auto", score, box: [...ref] });
+          placed += 1;
+          lowest = Math.min(lowest, score);
         }
+        state.addLog("app", lowest < 0.8 ? "warning" : "info", `Auto placed ${placed} crops, lowest match ${lowest.toFixed(2)}`);
         state.summarise(set);
         return HttpResponse.json(set);
       }),
@@ -383,6 +480,11 @@ export function createHandlers(state = new MockState()) {
           return err(409, "This set already has predictions", { reason: "predictions_exist" });
         if ((body.keep_frames ?? true) && !body.confirm_cache)
           return err(409, "Keeping frames needs space", { reason: "cache_space", need_bytes: 1.2e9, free_bytes: 212e9 });
+        state.addLog(
+          "app",
+          "info",
+          `Prediction asked for ${set.name}${body.restart === undefined ? "" : body.restart ? ", all again" : ", only the new ones"}${body.confirm_cache ? ", keeping frames (1.2 GB)" : ""}`,
+        );
         const job = state.startJob(`Predicting ${set.videos.length} videos…`, "predict", `--out predictions/${set.name} --keep-frames`, {
           steps: 25,
           ms: 400,

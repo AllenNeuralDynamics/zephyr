@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, getSession } from "@/lib/api";
 import { loadJobs } from "@/lib/jobs";
+import { followLog } from "@/lib/log";
 import { openProjectFolder } from "@/lib/project";
 import { isTyping } from "@/lib/utils";
 import { Review } from "@/screens/Review";
@@ -10,18 +11,22 @@ import { Welcome } from "@/screens/Welcome";
 import { useApp } from "@/store";
 import { ConfirmHost } from "../ConfirmDialog";
 import { FileBrowser } from "../FileBrowser";
-import { JobLog } from "../JobLog";
 import { TooltipProvider } from "../ui/tooltip";
+import { LogDrawer } from "./LogDrawer";
 import { MenuBar } from "./MenuBar";
 import { SidePanelSlot } from "./SidePanel";
 import { StatusBar } from "./StatusBar";
 import { StepRail } from "./StepRail";
 
-/** Load the session once; then the jobs, so a job started before this page is shown again. */
+/**
+ * Load the session once; then follow the log, and list the jobs, so a job started before
+ * this page is shown again.
+ */
 async function boot() {
   const app = useApp.getState();
   try {
     app.setSession(await getSession());
+    followLog();
     await loadJobs().catch(() => undefined);
   } catch (e) {
     app.setBoot(e instanceof ApiError && e.status === 401 ? "token" : "offline");
@@ -68,7 +73,7 @@ function ProjectBrowser({ open, onOpenChange }: { open: boolean; onOpenChange: (
   );
 }
 
-/** The window: menu bar, (step rail | canvas | side panel), job log, status bar. */
+/** The window: menu bar, (step rail | canvas | side panel), log drawer, status bar. */
 export function AppShell() {
   const screen = useApp((s) => s.screen);
   const logOpen = useApp((s) => s.logOpen);
@@ -93,7 +98,7 @@ export function AppShell() {
 
   return (
     <TooltipProvider delayDuration={400}>
-      <div className="grid h-full grid-rows-[34px_minmax(0,1fr)_auto_24px] overflow-hidden bg-bg text-text">
+      <div className="grid h-full grid-rows-[44px_minmax(0,1fr)_auto_26px] overflow-hidden bg-bg text-text">
         <MenuBar onOpenProject={() => setOpenFromMenu(true)} />
         <div className="grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto]">
           {screen !== "welcome" ? <StepRail /> : <span />}
@@ -108,7 +113,7 @@ export function AppShell() {
             className="grid w-[268px] content-start gap-2.5 overflow-auto border-l border-line bg-panel p-3 empty:hidden"
           />
         </div>
-        {logOpen ? <JobLog /> : <span />}
+        {logOpen ? <LogDrawer /> : <span />}
         <StatusBar />
       </div>
       <ProjectBrowser open={openFromMenu} onOpenChange={setOpenFromMenu} />

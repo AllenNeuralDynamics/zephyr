@@ -1,5 +1,5 @@
 // Made-up, contract-shaped state for the mock server. Nothing here reaches the real app.
-import type { FileEntry, Job, MeasureSet, ProjectInfo, Session, VideoRow } from "@/lib/types";
+import type { FileEntry, Job, LogEntry, MeasureSet, ProjectInfo, Recent, Session, VideoRow } from "@/lib/types";
 
 export const HOME = "/home/ana";
 
@@ -124,7 +124,34 @@ export function makeSet(project: ProjectInfo, name = "2024-06"): MeasureSet {
   };
 }
 
-export function makeSession(project: ProjectInfo | null): Session {
+const DAY = 86_400_000;
+
+/** Five recent projects, opened today, yesterday, 3 days, 9 days ago and never said. */
+export function makeRecent(now = Date.now()): Recent[] {
+  const at = (days: number) => new Date(now - days * DAY).toISOString();
+  return [
+    { path: `${HOME}/projects/df-side-camera`, name: "df-side-camera", opened: at(0) },
+    { path: `${HOME}/projects/mouse-breathing`, name: "mouse-breathing", opened: at(1) },
+    { path: `${HOME}/stage/front-camera-pilot`, name: "front-camera-pilot", opened: at(3) },
+    { path: `${HOME}/scratch/zephyr-app-scratch`, name: "zephyr-app-scratch", opened: at(9) },
+    { path: `${HOME}/old/side-camera-2024`, name: "side-camera-2024", opened: null },
+  ];
+}
+
+/** What the server logged before this page opened: [seconds ago, source, level, text]. */
+export function makeHistory(): [number, LogEntry["source"], LogEntry["level"], string][] {
+  return [
+    [900, "app", "info", `Opened project ${HOME}/projects/df-side-camera`],
+    [870, "app", "info", 'Set "2024-06" made: 5 videos, 3 with timestamps, 2 at 500 frames per second'],
+    [869, "command", "info", `zephyr clips scan ${HOME}/data/2024-06 --glob=*.mp4 -o predictions/2024-06/videos.toml --checkpoint best.pt`],
+    [860, "output", "info", "found 5 videos, 3 timestamps files"],
+    [855, "command", "info", "zephyr annotate predictions/2024-06/videos.toml --prepare --frame-dir frames"],
+    [790, "app", "info", "Crop placed on 806527_span1 at 410, 290"],
+    [772, "app", "warning", "Auto placed 3 crops, lowest match 0.78"],
+  ];
+}
+
+export function makeSession(project: ProjectInfo | null, recent: Recent[] = makeRecent()): Session {
   return {
     version: "0.9.0",
     host: "gpu-box",
@@ -132,10 +159,7 @@ export function makeSession(project: ProjectInfo | null): Session {
     device: "NVIDIA RTX A5000",
     ffmpeg: true,
     project,
-    recent: [
-      { path: `${HOME}/projects/df-side-camera`, name: "df-side-camera" },
-      { path: `${HOME}/projects/mouse-breathing`, name: "mouse-breathing" },
-    ],
+    recent,
   };
 }
 

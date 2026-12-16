@@ -12,7 +12,7 @@ import {
 } from "../ui/dropdown-menu";
 import { resumeStep, useApp } from "@/store";
 
-export function Logo({ size = 20 }: { size?: number }) {
+export function Logo({ size = 24 }: { size?: number }) {
   return (
     <svg width={size} height={(size * 14) / 20} viewBox="0 0 22 16" aria-hidden="true">
       <path
@@ -33,7 +33,7 @@ function Menu({ label, children }: { label: string; children: React.ReactNode })
         <Button
           variant="ghost"
           size="none"
-          className="h-auto rounded-[5px] border-0 px-[9px] py-1 data-[state=open]:bg-raise data-[state=open]:text-text"
+          className="h-auto rounded-md border-0 px-2.5 py-1.5 text-[13.5px] data-[state=open]:bg-raise data-[state=open]:text-text"
         >
           {label}
         </Button>
@@ -60,10 +60,10 @@ function SetPicker() {
           variant="ghost"
           size="none"
           title={project.root}
-          className="h-auto max-w-[40%] min-w-0 gap-1 rounded-[5px] border-0 px-[9px] py-1 data-[state=open]:bg-raise data-[state=open]:text-text"
+          className="h-auto max-w-[40%] min-w-0 gap-1 rounded-md border-0 px-2.5 py-1.5 text-[13.5px] data-[state=open]:bg-raise data-[state=open]:text-text"
         >
-          <span className="truncate">{project.name}</span>
-          {setName && <span className="truncate text-faint">/ {setName}</span>}
+          <span className="truncate font-medium text-text">{project.name}</span>
+          {setName && <span className="truncate">/ {setName}</span>}
           <ChevronDown size={13} className="flex-none" />
         </Button>
       </DropdownMenuTrigger>
@@ -99,8 +99,8 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
   const [about, setAbout] = useState(false);
 
   return (
-    <header className="chrome flex items-center gap-0.5 border-b border-line bg-panel px-2.5">
-      <span className="mr-3 flex items-center gap-[7px] font-semibold tracking-[.01em]">
+    <header className="chrome flex items-center gap-1 border-b border-line bg-panel px-3.5 text-[13.5px]">
+      <span className="mr-4 flex items-center gap-2 text-[15px] font-semibold tracking-[.01em]">
         <Logo />
         zephyr
       </span>
@@ -111,7 +111,7 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
       </Menu>
       <Menu label="View">
         <DropdownMenuItem onSelect={() => setLogOpen(!logOpen)} shortcut="L">
-          {logOpen ? "Hide job log" : "Job log"}
+          {logOpen ? "Hide log" : "Log"}
         </DropdownMenuItem>
       </Menu>
       <Menu label="Help">
