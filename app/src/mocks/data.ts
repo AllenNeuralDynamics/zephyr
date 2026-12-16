@@ -16,13 +16,23 @@ const doneStems = [...stems, "809114_span1_noisy"];
  * A folder as large as a real one: 1,104 sessions of three cameras, each video with a
  * timestamps file, and a thermistor file per session (7,744 entries, 3,312 videos).
  */
+/** The i-th session's name in the large folder. */
+function bigStem(i: number): string {
+  const mouse = 806000 + (i % 23) * 41;
+  const day = String(1 + (i % 28)).padStart(2, "0");
+  const month = String(1 + Math.floor(i / 92)).padStart(2, "0");
+  return `${mouse}_2026-${month}-${day}_${String(9 + (i % 9)).padStart(2, "0")}-${String(i % 60).padStart(2, "0")}-41_span${1 + (i % 3)}`;
+}
+
+/** A large set: the face videos of the large folder's first `BIG` sessions, most placed, many predicted. */
+const BIG = 360;
+const BIG_PLACED = 330;
+const BIG_PREDICTED = 240;
+
 function bigFolder(): Node {
   const children: Record<string, Node> = {};
   for (let i = 0; i < 1104; i++) {
-    const mouse = 806000 + (i % 23) * 41;
-    const day = String(1 + (i % 28)).padStart(2, "0");
-    const month = String(1 + Math.floor(i / 92)).padStart(2, "0");
-    const stem = `${mouse}_2026-${month}-${day}_${String(9 + (i % 9)).padStart(2, "0")}-${String(i % 60).padStart(2, "0")}-41_span${1 + (i % 3)}`;
+    const stem = bigStem(i);
     for (const cam of ["Face", "Front", "Side"]) {
       children[`${stem}_${cam}Camera.mp4`] = video(270 + (i % 7) * 25);
       children[`${stem}_${cam}Camera_timestamps.csv`] = { kind: "file", size: 58_000 };
@@ -61,6 +71,7 @@ export function makeProject(root: string, name: string, withSet: boolean): Proje
     checkpoints: withSet ? [{ path: `${root}/experiments/side-v3/runs/0/best.pt`, label: "side-v3" }] : [],
     sets: withSet
       ? [
+          { name: "all-sessions", videos: BIG, placed: BIG_PLACED, predicted: BIG_PREDICTED },
           { name: "2024-05", videos: doneStems.length, placed: doneStems.length, predicted: doneStems.length },
           { name: "2024-06", videos: 5, placed: 3, predicted: 0 },
         ]
@@ -68,8 +79,30 @@ export function makeProject(root: string, name: string, withSet: boolean): Proje
   };
 }
 
+function makeBigSet(project: ProjectInfo): MeasureSet {
+  const videos: VideoRow[] = Array.from({ length: BIG }, (_, i) => {
+    const stem = `${bigStem(i)}_FaceCamera`;
+    const video = `${HOME}/videos/all-sessions/${stem}.mp4`;
+    const placed = i < BIG_PLACED;
+    const auto = placed && i % 4 === 3;
+    return {
+      key: btoa(video).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_"),
+      stem,
+      video,
+      placed,
+      by: placed ? (auto ? "auto" : "user") : null,
+      score: auto ? 0.74 + (i % 7) * 0.03 : null,
+      box: placed ? [300 + (i % 9) * 8, 190 + (i % 5) * 6, 160, 160] : null,
+      predicted: i < BIG_PREDICTED,
+      has_qc: i < BIG_PREDICTED,
+    };
+  });
+  return { name: "all-sessions", checkpoint: project.checkpoints[0]?.path ?? `${HOME}/models/side-camera-v3.pt`, frame: [640, 480], box_size: 160, videos };
+}
+
 /** A set of the five 2024-06 videos; "2024-05" is the one already predicted. */
 export function makeSet(project: ProjectInfo, name = "2024-06"): MeasureSet {
+  if (name === "all-sessions") return makeBigSet(project);
   const done = name === "2024-05";
   const videos: VideoRow[] = (done ? doneStems : stems).map((stem, i) => ({
     key: btoa(`${HOME}/videos/2024-06/${stem}.mp4`).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_"),

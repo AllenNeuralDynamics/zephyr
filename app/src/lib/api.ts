@@ -1,4 +1,5 @@
 // One typed function per route of the API contract (app/PLAN.md).
+import type { Clock } from "./types";
 import type {
   ApiErrorBody,
   Job,
@@ -221,3 +222,19 @@ export const getWindows = (name: string, stem: string, measure: string, goodF1?:
   });
 
 export const exportUrl = (name: string) => apiUrl(`${setPath(name)}/export.zip`);
+
+/** The original video file, for a `<video>` element (the server answers `Range` requests). */
+export const mediaUrl = (name: string, stem: string) => apiUrl(`${setPath(name)}/videos/${enc(stem)}/media`);
+
+/** Trace time to the original video's frames; `404` before the video is predicted. */
+export const getClock = (name: string, stem: string, signal?: AbortSignal) =>
+  request<Clock>("GET", `${setPath(name)}/videos/${enc(stem)}/clock`, { signal });
+
+export type AddVideos = { paths: string[]; frame_rate?: number };
+/** Add videos to the set's list, then prepare their frames: a job. */
+export const addVideos = (name: string, body: AddVideos) =>
+  request<JobStarted>("POST", `${setPath(name)}/videos`, { body });
+
+/** Take a video out of the set's list (its prediction files are kept). */
+export const removeVideo = (name: string, key: string) =>
+  request<MeasureSet>("DELETE", `${setPath(name)}/videos/${enc(key)}`);

@@ -38,6 +38,13 @@ export type Trace = {
   t: number[]; lo: number[]; hi: number[]; // signal envelope per bucket
   onset: number[];                         // max onset probability per bucket
   inhales: number[]; threshold: number | null;
+  peaks: number[]; troughs: number[];      // DSP peaks and troughs of the trace, [] when not available
+  rate: { t: number[]; hz: number[] };     // breathing rate from the network's inhales, at most px points
+};
+export type Clock = {            // maps trace time to the original video, without any frame rate
+  duration: number;       // the container's duration, seconds
+  frames: number;         // the container's frame count
+  t: number[]; frame: number[];   // at most 2000 points of (trace time, frame index) from the prediction's `frame` column
 };
 export type Quality = {
   has_reference: boolean; split: boolean; good_f1: number;

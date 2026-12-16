@@ -5,6 +5,8 @@
 import type { QRow, Quality, Trace, Windows } from "@/lib/types";
 
 export const FS = 60;
+/** Switches for screenshots and tests: `onsetHead: false` is a network without an onset head. */
+export const mockFlags = { onsetHead: true };
 export const ORIGIN = 12.5;
 const WINDOW = 10;
 
@@ -26,6 +28,11 @@ export type Recording = {
   y: Float32Array;
   onset: Float32Array;
   inhales: number[];
+  /** DSP-like peaks and troughs of the signal: its highest and lowest sample per breath. */
+  peaks: number[];
+  troughs: number[];
+  /** The rate from the inhales: 1 / interval, at each interval's midpoint. */
+  rate: { t: number[]; hz: number[] };
   /** Indices of the 10 s windows made noisy. */
   noisy: Set<number>;
 };
@@ -83,7 +90,29 @@ export function recording(stem: string): Recording {
       onset[j] = Math.max(onset[j]!, conf[k]! * Math.exp(-d * d));
     }
   });
-  const rec = { duration: n / FS, y, onset, inhales, noisy };
+  // Peaks and troughs: the extremes of the signal between consecutive inhales, as a
+  // peak detector on the trace would find them (it also finds some in noisy stretches).
+  const peaks: number[] = [];
+  const troughs: number[] = [];
+  for (let k = 0; k + 1 < inhales.length; k++) {
+    const a = Math.round(inhales[k]! * FS);
+    const b = Math.round(inhales[k + 1]! * FS);
+    let hi = a;
+    let lo = a;
+    for (let j = a; j < b; j++) {
+      if (y[j]! > y[hi]!) hi = j;
+      if (y[j]! < y[lo]!) lo = j;
+    }
+    peaks.push(hi / FS);
+    troughs.push(lo / FS);
+  }
+  const rate = { t: [] as number[], hz: [] as number[] };
+  for (let k = 1; k < inhales.length; k++) {
+    const gap = inhales[k]! - inhales[k - 1]!;
+    rate.t.push((inhales[k]! + inhales[k - 1]!) / 2);
+    rate.hz.push(1 / gap);
+  }
+  const rec = { duration: n / FS, y, onset, inhales, peaks, troughs, rate, noisy };
   cache.set(stem, rec);
   return rec;
 }
@@ -129,8 +158,49 @@ export function traceOf(stem: string, t0q: number | null, t1q: number | null, px
       }
     }
   }
-  const inhales = rec.inhales.filter((x) => x >= t0 && x <= t1);
-  return { origin: ORIGIN, duration: rec.duration, t, lo, hi, onset, inhales, threshold: 0.5 };
+  const inside = (x: number) => x >= t0 && x <= t1;
+  return {
+    origin: ORIGIN,
+    duration: rec.duration,
+    t,
+    lo,
+    hi,
+    onset: mockFlags.onsetHead ? onset : [],
+    inhales: rec.inhales.filter(inside),
+    threshold: mockFlags.onsetHead ? 0.5 : null,
+    peaks: rec.peaks.filter(inside),
+    troughs: rec.troughs.filter(inside),
+    rate: rateOf(rec, t0, t1, px),
+  };
+}
+
+/** The rate within `[t0, t1]`, at most `px` points: the mean per bucket when there are more. */
+function rateOf(rec: Recording, t0: number, t1: number, px: number): Trace["rate"] {
+  const a = rec.rate.t.findIndex((x) => x >= t0);
+  if (a < 0 || !(t1 > t0)) return { t: [], hz: [] };
+  let b = a;
+  while (b < rec.rate.t.length && rec.rate.t[b]! <= t1) b++;
+  if (b - a <= px) return { t: rec.rate.t.slice(a, b), hz: rec.rate.hz.slice(a, b) };
+  const w = (t1 - t0) / px;
+  const t: number[] = [];
+  const hz: number[] = [];
+  let k = -1;
+  let n = 0;
+  let sum = 0;
+  for (let i = a; i < b; i++) {
+    const kk = Math.min(px - 1, Math.floor((rec.rate.t[i]! - t0) / w));
+    if (kk !== k) {
+      if (n) hz.push(sum / n);
+      k = kk;
+      n = 0;
+      sum = 0;
+      t.push(t0 + (k + 0.5) * w);
+    }
+    sum += rec.rate.hz[i]!;
+    n++;
+  }
+  if (n) hz.push(sum / n);
+  return { t, hz };
 }
 
 /** The signal at `t` (seconds from origin), for the mock's crop images. */

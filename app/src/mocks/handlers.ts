@@ -3,6 +3,7 @@
 import { http, HttpResponse, type PathParams, sse } from "msw";
 import type { FileEntry, Job, MeasureSet, ProjectInfo, Quality, Trace, VideoRow, Windows } from "@/lib/types";
 import { HOME, makeJob, makeProject, makeSession, makeSet, makeTree, type Node } from "./data";
+import { measureHandlers } from "./measure";
 import { qualityOf, signalAt, traceOf, windowsOf } from "./signal";
 
 const API = "*/api";
@@ -203,6 +204,7 @@ export function createHandlers(state = new MockState()) {
     });
 
   return [
+    ...measureHandlers(state),
     http.get(`${API}/session`, guard(() => HttpResponse.json(makeSession(state.project)))),
 
     http.get(
