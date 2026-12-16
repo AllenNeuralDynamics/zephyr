@@ -98,8 +98,13 @@ def set_summaries(project: Project) -> list[dict]:
 
 
 def project_info(project: Project) -> dict:
-    """The contract's ``ProjectInfo``."""
+    """The contract's ``ProjectInfo``: with the Train path's clip lists (the
+    ``*.toml`` at its root) and experiments."""
+    from .lists import summary
+
     return {
+        "lists": [summary(project, path) for path in project.clip_lists()],
+        "experiments": [path.stem for path in project.experiments()],
         "root": posix(project.root),
         "name": project.root.name,
         "checkpoints": [

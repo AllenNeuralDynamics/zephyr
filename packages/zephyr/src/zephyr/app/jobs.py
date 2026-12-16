@@ -2,8 +2,9 @@
 
 A :class:`JobRecord` is one chain under one label, run in order and stopped at the
 first failure; records run one at a time, oldest first. A thread polls the running
-job every 200 ms, keeps its log, reads its progress line (:mod:`zephyr.progress`) and
-feeds each subscriber's asyncio queue (the ``/events`` stream). Given an
+job every 200 ms, keeps its log and the validation snippets a ``run`` prints, reads
+its progress line (:mod:`zephyr.progress`) and feeds each subscriber's asyncio queue
+(the ``/events`` stream). Given an
 :class:`~.log.ActivityLog`, it also logs each record queued, started and ended, each
 command line as it starts and each output line.
 """
@@ -48,6 +49,8 @@ def dropped(count: int) -> str:
 
 DROPPED = re.compile(r"^… \d+ lines dropped …$")
 """A :func:`dropped` line."""
+SNIPPETS_KEPT = 50
+"""Validation snippets a record keeps (one per scored epoch): the most recent."""
 
 
 class JobRecord:
@@ -79,6 +82,8 @@ class JobRecord:
         """Its place among the server's records (the manager sets it)."""
         self.cancelling = False
         """Cancel was asked: no later step starts (set under the manager's lock)."""
+        self.snippets: deque[dict] = deque(maxlen=SNIPPETS_KEPT)
+        """The last validation snippets a ``run`` printed (never saved anywhere)."""
         self.created = time.time()
         self.started: float | None = None
         """When its first step started (``time.monotonic``)."""
@@ -235,6 +240,7 @@ class JobManager:
         with self._lock:
             record = self._records[id]
             backlog = [("log", {"line": line}) for line in record.lines]
+            backlog += [("snippets", s) for s in record.snippets]
             backlog.append(("state", record.to_json()))
             if record.state in FINAL:
                 queue.put_nowait(None)
@@ -288,6 +294,9 @@ class JobManager:
         for kind, payload in job.poll():
             if kind == "log":
                 self._line(record, payload)
+            elif kind == "snippets":
+                record.snippets.append(payload)
+                self._emit(record, "snippets", payload)
             elif kind == "exit":
                 if job.cancelled:
                     self._finish(record, CANCELLED, payload)

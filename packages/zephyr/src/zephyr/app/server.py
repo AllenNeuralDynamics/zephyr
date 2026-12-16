@@ -28,8 +28,11 @@ from pydantic import BaseModel
 
 from ..gui.project import Project
 from . import files
+from .labels import labels_router
+from .lists import Lists, lists_router
 from .measure import measure_router
 from .state import ApiError, AppState, project_info
+from .train import train_router
 
 STATIC = Path(__file__).parent / "static"
 KEEPALIVE = 15.0
@@ -133,6 +136,11 @@ def api_router(state: AppState) -> APIRouter:
         record(id)
         lines, next_ = manager.log(id, start)
         return {"lines": lines, "next": next_}
+
+    @router.get("/jobs/{id}/snippets")
+    def get_snippets(id: str) -> dict:
+        found = record(id)
+        return {"snippets": list(found.snippets)}
 
     @router.get("/jobs/{id}/events")
     def get_events(id: str) -> StreamingResponse:
@@ -269,6 +277,10 @@ def create_app(state: AppState, static_dir: Path | None = None) -> FastAPI:
 
     app.include_router(api_router(state), prefix="/api")
     app.include_router(measure_router(state), prefix="/api")
+    lists = Lists(state)  # the Train path's lists, shared by its three routers
+    app.include_router(lists_router(state, lists), prefix="/api")
+    app.include_router(labels_router(state, lists), prefix="/api")
+    app.include_router(train_router(state, lists), prefix="/api")
 
     @app.get("/{path:path}", include_in_schema=False)
     def front_end(path: str):
