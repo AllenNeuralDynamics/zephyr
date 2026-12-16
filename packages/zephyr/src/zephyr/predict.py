@@ -19,7 +19,9 @@ CLI
 
 import argparse
 import json
+import pickle
 import tempfile
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -94,12 +96,24 @@ def crop_size(state: dict) -> tuple[int, int] | None:
     return sizes.pop() if len(sizes) == 1 else None
 
 
+NOT_A_CHECKPOINT = (
+    pickle.UnpicklingError,
+    zipfile.BadZipFile,
+    RuntimeError,
+    EOFError,
+    ValueError,
+    ImportError,
+    AttributeError,
+)
+"""What ``torch.load`` raises on a file that is not a checkpoint it can read."""
+
+
 def read_checkpoint(path: Path) -> dict:
     """A checkpoint's saved state, on the CPU (its recipe, crop and lineage); a file
     that is not one stops with a one-line message."""
     try:
         state = torch.load(path, map_location="cpu", weights_only=False)
-    except Exception as exc:  # pickle, zip and torch errors alike
+    except NOT_A_CHECKPOINT as exc:
         raise SystemExit(
             f"{path} is not a zephyr checkpoint: {type(exc).__name__}: {exc}"
         ) from None
