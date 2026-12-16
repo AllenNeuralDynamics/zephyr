@@ -236,8 +236,11 @@ export function qualityOf(stems: string[], goodF1: number, reference: boolean): 
     if (reference) {
       // A higher split moves windows from "good" to "poor": the good spread tightens.
       const tighten = (goodF1 - 0.8) * 0.5;
-      list.push({ label: "Network right", kind: "good", stem: null, spread: spread(m.good[0], m.good[1], tighten), n: Math.round(900 - goodF1 * 200) });
-      list.push({ label: "Wrong", kind: "poor", stem: null, spread: spread(m.poor[0], m.poor[1]), n: Math.round(40 + goodF1 * 120) });
+      // Labelled as the server labels them (gui.quality.QualityState.rows).
+      const nGood = Math.round(900 - goodF1 * 200);
+      const nPoor = Math.round(40 + goodF1 * 120);
+      list.push({ label: `Validation, F1 ≥ ${goodF1} (n=${nGood})`, kind: "good", stem: null, spread: spread(m.good[0], m.good[1], tighten), n: nGood });
+      list.push({ label: `Validation, F1 < ${goodF1} (n=${nPoor})`, kind: "poor", stem: null, spread: spread(m.poor[0], m.poor[1]), n: nPoor });
     }
     for (const stem of stems) {
       const r = rng(seedOf(stem + m.name));

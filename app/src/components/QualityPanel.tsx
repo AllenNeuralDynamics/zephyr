@@ -109,11 +109,11 @@ export function QualityPanel({ quality, stem, windows, onGoodF1 }: QualityPanelP
             <div className="flex flex-wrap gap-2.5 text-[11.5px] text-dim">
               <span>
                 <i className="mr-1 inline-block h-2 w-2 rounded-[2px] bg-good" />
-                network right
+                true F1 ≥ {quality.good_f1}
               </span>
               <span>
                 <i className="mr-1 inline-block h-2 w-2 rounded-[2px] bg-poor" />
-                wrong
+                below
               </span>
               <span>
                 <i className="mr-1 inline-block h-2 w-2 rounded-[2px] bg-accent" />

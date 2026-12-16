@@ -338,6 +338,9 @@ describe("QualityPanel", () => {
     expect(screen.getByText("Network calibration")).toBeTruthy();
     expect(screen.getByText("Inhales used").nextElementSibling?.textContent).toBe("5,210");
     expect(screen.queryByText(/reliable/i)).toBeNull();
+    // The legend says what splits the reference's windows, never right or wrong.
+    expect(screen.getByText("true F1 ≥ 0.8")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\b(right|wrong|reliable|pass|fail)\b/i);
   });
 
   it("refetches with a new split", () => {
