@@ -978,3 +978,12 @@ Measured on the synthetic 20 s clips (500 Hz sensor, this laptop's CPU): `PUT
 it returns: 25-43 ms on the server (median about 27 ms), about 32 ms round trip,
 over ten changes against a real `zephyr app` on CPU. Fast enough to apply on each
 parameter change without a separate Apply step, though the Qt button stays.
+
+Measured on real data (a GPU workstation, through an SSH tunnel; 12 five-minute 240 Hz
+face clips of 6 sessions, 360×270, 96 px crops): the list made and a frame of each read
+in 11 s; Labels' first load 0.6 s; `PUT …/detector` 115-200 ms on the server, 0.6-0.7 s
+from the keystroke (250 ms of it the typing pause); a span 0.35-0.45 s, undo 0.2 s;
+zoom, pan and the overview at 56-57 frames per second; suggestions for 12 clips a few
+seconds; Save under 1 s. Preprocess 795k frames in 2.5 min (about 5,300 frames/s,
+1.8 GB); smoke test 77 s; 100 steps an epoch 36-47 s with validation each epoch;
+`predict --quality-control` of 2 clips 38 s with their frames cut.

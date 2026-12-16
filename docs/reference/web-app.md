@@ -4,9 +4,12 @@
 The browser only shows it: every step runs on that machine as a `zephyr` command. Use
 it on the machine itself, or from your desktop over SSH.
 
-It measures breathing in your videos with a network you already have: choose the
-videos, place the snout crop, predict, and review each trace with its quality control.
-Training still lives in the desktop app, [`zephyr gui`](app.md), for now.
+It has two paths. **Measure** measures breathing in your videos with a network you
+already have: choose the videos, place the snout crop, predict, and review each trace
+with its quality control. **Train** trains a network on your own recordings with a
+breathing sensor: make a clip list, place its crops, label its breathing, split its
+sessions, train, read the scores, and hand the network to Measure. The desktop app,
+[`zephyr gui`](app.md), does both too, on the same project folder.
 
 It needs the `app` extra ([Installation](../installation.md)). It is not
 [Try it online](../online.md), which runs in your own browser with no server.
@@ -283,35 +286,48 @@ It asks before it:
 - makes a set for another network (**Change network…**), saying first what it holds;
 - throws away unsaved edits to a list.
 
-## Training (server side only)
+## Train a network on your setup
 
-The server already holds the Train path: making a clip list, placing its crops,
-labelling its breathing, the split, training and results, and every step has its
-screen now: Welcome's **Train a network on my setup** opens a project's clip list (or
-starts a new one) on the Train path, whose steps (Videos, Snout, Labels, Split, Train,
-Results) the step rail shows, with a small Measure / Train switch above it (also in
-View). [`zephyr gui`](app.md) trains too. The routes are listed in `app/PLAN.md` ("The
-Train path").
+Welcome's **Train a network on my setup** opens a project's clip list (or starts a new
+one) on the Train path. Its steps are listed on the left: **Videos**, **Snout**,
+**Labels**, **Split**, **Train** and **Results**; a step opens once what it needs
+exists (Snout a list, Labels a list with a sensor, Split crops and a sensor, Train an
+experiment, Results a run). The small Measure / Train switch above the steps (also in
+**View**) goes to the other path where it was left. The menu bar's picker is the
+project's clip lists, with **New clip list…**. The routes are listed in `app/PLAN.md`
+("The Train path").
 
 - **Lists.** A Train list is a clip list at the project's root, `<name>.toml`, as the
   desktop app's Clips page writes it (`zephyr clips scan` without a network). Its crop
   size and frame ("Downsample to": native, 1/2, 1/3, 1/4 or any size) are free, unlike
   a Measure set's, which the network fixes. Every crop change is saved to the list at
   once, as in the desktop Boxes window.
-- **Videos** (built). With no list open it makes one from a folder: the list's name,
+- **Videos**. With no list open it makes one from a folder: the list's name,
   which files (`*.mp4`), the frame (native, 1/2, 1/3, 1/4), the frames per second when
   a video has no timestamps file, and the name, timestamps and breathing-file patterns
   behind **Other file names**. Each video shows whether its breathing sensor file was
   found; a new list takes only videos with one (`clips scan` refuses the others), so
-  narrow **Files** and add the rest after. An open list shows its videos as thumbnails
+  narrow **Files** and add the rest after. When the names do not match the name
+  pattern, **Other file names** opens: the pattern is a regular expression searched in
+  each video's name whose `(?P<group>…)` is the session, and the timestamps and
+  breathing-file templates use `{stem}` and the pattern's other groups. For files named
+  `<subject>_<date>_<time>_span<n>_<camera>.mp4` beside
+  `<subject>_<date>_<time>_span<n>_thermistor.parquet`, the pattern
+  `(?P<group>\d+_[\d-]+_[\d-]+)_span(?P<part>\d+)_FaceCamera` and the breathing file
+  `{group}_span{part}_thermistor.parquet` make each session a group of two parts. A
+  video whose name does not match is counted as such only (its timestamps and sensor
+  are looked for once it matches). Names are cut in the middle from where the list's
+  names start to differ, so long shared starts (a subject, a date) do not hide what
+  tells them apart. An open list shows its videos as thumbnails
   or a table (session, path, length, timestamps, sensor, crop). Select with click,
   ++shift++ / ++ctrl++ and ++ctrl+a++, **Remove** (or ++delete++) takes videos out of
   the list (their files stay), **Add videos** adds files from any folder, named by the
   list's own patterns (one without its breathing file goes in with `thermistor =
   false`). **Edit as text** opens the list in the TOML editor, saved through zephyr's
   loader as a Measure list is; **Check files** runs `zephyr clips check` and shows its
-  result on each video, the refused ones and their problems in the side panel.
-- **Snout** (built). Everything the Measure path's Snout does, plus what a list without
+  result on each video, the refused ones and their problems in the side panel; videos
+  added since are counted as not checked.
+- **Snout**. Everything the Measure path's Snout does, plus what a list without
   a network may change: the crop size (− / + beside its size, or ++bracket-left++ /
   ++bracket-right++), **Frame** (Downsample to: width × height and Apply, or native /
   1/2 / 1/3 / 1/4), per video its parts (each part's own crop or the recording's),
@@ -319,7 +335,7 @@ Train path").
   the video (or the videos selected on Videos). Changing the size or the frame once crops
   are placed says first what it invalidates (the cut frames, and the networks trained
   from the list) and asks, once per visit.
-- **Labels** (built). The desktop Breathing page's editor in one window that does not
+- **Labels**. The desktop Breathing page's editor in one window that does not
   scroll, with its three tabs. **Editor**: the list's videos (● unsaved, ✓ reviewed,
   the mark) and its events or spans (filters for inhale, exhale and violations; click
   an event to go to it; add, delete, or double-click a span's start or end to type
@@ -340,7 +356,7 @@ Train path").
   write a line to the log. Changes stay on the server until **Save** (++ctrl+s++),
   which writes the list exactly as the desktop Save does, comments kept. Leaving the
   step with unsaved changes asks to save first.
-- **Split** (built). An experiment is `experiments/<name>.toml`. The form makes a new
+- **Split**. An experiment is `experiments/<name>.toml`. The form makes a new
   one only: a name, seeds, the train / stop-early / test shares with **Draw** (its
   number picks the same sessions again) or each session's side clicked by hand, epochs
   (1 to 10000), steps per epoch (1 to 100000), device, precision and data workers
@@ -349,7 +365,7 @@ Train path").
   editor (the same editor as a set's list), which checks it with zephyr's own loader
   first and is the only way to replace one, after saying how many runs were trained
   from it (they keep their own `config.json`).
-- **Train** (built). Choose an experiment and see what runs (folds by seeds, epochs by
+- **Train**. Choose an experiment and see what runs (folds by seeds, epochs by
   steps, device, precision and what the cache still needs), then **Run**,
   **Smoke test**, **Preprocess** (cut the frames only) or **Resume** a stopped run.
   **Advanced** sets the validation snippets (clips by seconds) and a device or
@@ -359,8 +375,10 @@ Train path").
   trained and at most how long is left, and the validation snippets a run prints (never
   saved). Its runs (each fold and seed) are a list on the left; **Cancel** stops the
   job and **Log** shows what it printed. Reloading the page mid-run finds the run still
-  going, with its curves so far.
-- **Results** (built). Each run of the project (real runs, then smoke runs), or a run
+  going, with its curves so far: a page opened while a step runs opens on the step that
+  follows it (Train for training and preprocessing, Results for scoring, Measure for
+  predicting), not on Welcome.
+- **Results**. Each run of the project (real runs, then smoke runs), or a run
   folder from elsewhere opened read only (**Open a run folder…**). Its scores by test
   group and by clip (sortable, with a clip's saved trace against its sensor), its
   training curves, and **Score** again: its test groups, or another list, as a job.
