@@ -161,7 +161,7 @@ class TrackStack {
         scales: { x: xScale, y: { auto: false, range: () => this.rateY } },
         axes: [{ ...yGrid, splits: () => rateTicks(this.rateY) }],
         series: [{}, { stroke: TEXT, width: 1.4, points: { show: false } }],
-        hooks: { draw: [(u) => this.yLabels(u, rateTicks(this.rateY), (v) => `${formatValue(v)} Hz`)] },
+        hooks: { draw: [(u) => this.yLabels(u, rateTicks(this.rateY), (v) => `${+v.toFixed(1)} Hz`)] },
       }),
       [overview.rate?.t ?? [], overview.rate?.hz ?? []],
     );
@@ -255,7 +255,15 @@ class TrackStack {
 
   /** Redraw without a view change (marks or windows changed). */
   redraw() {
-    for (const s of this.slots) this.plots.get(s.id)?.u.redraw(false, false);
+    for (const s of this.slots) {
+      const u = this.plots.get(s.id)?.u;
+      if (!u) continue;
+      // The quality track's range follows its windows: a new measure has other values.
+      if (s.id === "quality") {
+        const [min, max] = windowsRange(this.live.windows);
+        u.setScale("y", { min, max });
+      } else u.redraw(false, false);
+    }
   }
 
   // Fetching: the visible span and one span's width each side, after the view has been
@@ -412,6 +420,7 @@ class TrackStack {
     ctx.textBaseline = "bottom";
     for (const v of values) {
       const y = u.valToPos(v, "y", true);
+      if (y - u.bbox.top < 14 * r) continue; // under the track's label row
       ctx.fillText(text(v), u.bbox.left + u.bbox.width - 2 * r, y - 2 * r);
     }
     ctx.restore();
@@ -559,7 +568,9 @@ export function Tracks(props: TracksProps) {
   useEffect(() => {
     const over = box.current?.querySelector<HTMLDivElement>("[data-over]");
     if (!over) return;
+    let lastX: number | null = null;
     const showHover = (clientX: number | null) => {
+      lastX = clientX;
       const h = hover.current;
       if (!h) return;
       if (clientX === null) {
@@ -626,6 +637,8 @@ export function Tracks(props: TracksProps) {
       if (!drag) showHover(null);
     };
     const onDouble = () => model.reset();
+    // The cursor's time label follows the view under a still pointer (wheel, reset).
+    const offView = model.subscribe((c) => c === "view" && !drag && lastX !== null && showHover(lastX));
     over.addEventListener("wheel", onWheel, { passive: false });
     over.addEventListener("pointerdown", onDown);
     over.addEventListener("pointermove", onMove);
@@ -634,6 +647,7 @@ export function Tracks(props: TracksProps) {
     over.addEventListener("pointerleave", onLeave);
     over.addEventListener("dblclick", onDouble);
     return () => {
+      offView();
       over.removeEventListener("wheel", onWheel);
       over.removeEventListener("pointerdown", onDown);
       over.removeEventListener("pointermove", onMove);
