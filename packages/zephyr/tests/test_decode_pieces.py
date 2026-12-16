@@ -3,6 +3,7 @@ and the progress line that counts them."""
 
 import io
 import itertools
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,9 +12,10 @@ import numpy as np
 from _clipfiles import write_list
 from _synthetic import HAS_FFMPEG, write_video
 
+from zephyr import features
 from zephyr.config import ClipList, load
 from zephyr.preprocess import pieces_of, preprocess_clip
-from zephyr.progress import Progress
+from zephyr.progress import PartsProgress, Progress
 from zephyr.video import keyframes
 
 GOP = 15
@@ -81,6 +83,25 @@ class PiecesTests(unittest.TestCase):
         lines = shown.getvalue().splitlines()  # not a terminal: at most one a tenth
         self.assertLessEqual(len(lines), 10)
         self.assertIn("decoding: 301/301 frames 100%", lines[-1])
+
+    def test_a_clip_whose_target_alone_is_stale_counts_as_a_finished_part(self):
+        """Its frames are cached, so it decodes nothing: side by side with another
+        clip, the progress still reaches 100%."""
+        (clip,) = self.list.resolve()
+        params = self.list.preprocess
+        cache = self.root / "cache"
+        preprocess_clip(clip, params, cache)
+        sidecar = features.paths(cache, features.prefix(clip, params))["sidecar"]
+        data = json.loads(sidecar.read_text())
+        sidecar.write_text(json.dumps(data | {"thermistor": "old.parquet"}))
+        self.assertIsNone(features.lookup(clip, params, cache))  # pending again
+        shown = io.StringIO()
+        progress = PartsProgress("decoding", 2, "frames", stream=shown)
+        progress.expect(500)  # the other clip, decoded whole
+        progress.add(500)
+        preprocess_clip(clip, params, cache, progress=progress)
+        self.assertIsNotNone(features.lookup(clip, params, cache))
+        self.assertEqual(progress.total, progress.done)
 
 
 if __name__ == "__main__":

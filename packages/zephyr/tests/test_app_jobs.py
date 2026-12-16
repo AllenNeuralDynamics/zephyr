@@ -224,6 +224,26 @@ def test_events_reach_subscribers_and_end_with_the_final_state(manager, tmp_path
     assert events[-1][1]["state"] == "done"
 
 
+def test_a_clip_that_fails_still_ends_the_progress_line(monkeypatch, tmp_path):
+    from zephyr import preprocess
+    from zephyr.progress import PartsProgress
+
+    closed = []
+    monkeypatch.setattr(PartsProgress, "close", lambda self: closed.append(self))
+    monkeypatch.setattr(preprocess.features, "lookup", lambda *a: None)
+    monkeypatch.setattr(preprocess.features, "prefix", lambda clip, params: clip)
+
+    def fails(clip, *a, **k):
+        raise ValueError(f"{clip}: cannot decode")
+
+    monkeypatch.setattr(preprocess, "preprocess_clip", fails)
+    params = type("Params", (), {"target_size": (64, 48), "select_fs": 30.0})()
+    params.output_fs = 30.0
+    with pytest.raises(ValueError, match="cannot decode"):
+        preprocess.preprocess_clips(["a", "b"], params, tmp_path, workers=2)
+    assert len(closed) == 1
+
+
 def test_clips_decoding_side_by_side_report_progress_from_the_first_frames():
     from zephyr.progress import PartsProgress
 
