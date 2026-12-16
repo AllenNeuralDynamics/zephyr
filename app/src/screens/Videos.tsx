@@ -80,7 +80,12 @@ export function Videos() {
   const missing = videos?.filter((v) => !v.has_timestamps).length ?? 0;
   const rate = Number(fps);
   const rateOk = missing === 0 || (fps.trim() !== "" && Number.isFinite(rate) && rate > 0);
-  const why = !videos?.length
+  // The pattern as typed, before the pause that applies it: until then the preview
+  // (and its count on the button) is the old pattern's.
+  const pending = (glob.trim() || DEFAULT_GLOB) !== pattern;
+  const why = pending
+    ? "Reading the folder"
+    : !videos?.length
     ? "Choose a folder with videos"
     : !rateOk
       ? "Give the frames per second"

@@ -40,10 +40,13 @@ describe("Videos", () => {
     await openProject();
     useApp.getState().go("videos");
     const field = await screen.findByLabelText("Path");
-    fireEvent.change(field, { target: { value: "/home/ana/videos/2024-06" } });
+    fireEvent.change(field, { target: { value: "/home/ana/videos/2024-07" } });
     fireEvent.keyDown(field, { key: "Enter" });
-    await screen.findByRole("button", { name: "Use these 5 videos" });
+    const use = (await screen.findByRole("button", { name: "Use this video" })) as HTMLButtonElement;
+    await waitFor(() => expect(use.disabled).toBe(false));
     fireEvent.change(screen.getByLabelText("Files"), { target: { value: "nothing*.mp4" } });
+    // Until the new pattern is applied, the old count must not be usable.
+    expect(use.disabled).toBe(true);
     expect(await screen.findByText("No videos match")).toBeTruthy();
   });
 });
