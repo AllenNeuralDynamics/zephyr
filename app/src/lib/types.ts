@@ -115,6 +115,17 @@ export type PreviewVideo = { path: string; name: string; has_timestamps: boolean
 export type Preview = { videos: PreviewVideo[] };
 export type JobStarted = { job: Job };
 export type ApiErrorBody = { detail: string; reason?: string; [key: string]: unknown };
+// The Train path's inline shapes: Labels answers with a count, the snippets, and the
+// bodies of its ask-first 409s (the fields each carries beside `detail` and `reason`).
+export type LabelsCleared = Labels & { cleared: number };       // POST …/labels/spans/clear
+export type LabelsChanged = Labels & { changed: number };       // POST …/labels/suggestions/apply
+export type LabelsAdded = Labels & { added_now: number };       // POST …/labels/videos
+export type LabelsSaved = Labels & { saved: number };           // POST …/labels/save: videos with a detector of their own
+export type Snippets = { snippets: Snippet[] };                 // GET /jobs/{id}/snippets
+export type CacheSpaceAsk = { need_bytes: number; free_bytes: number; todo: number; cached: number; unknown: number };  // 409 cache_space
+export type RunsExistAsk = { smoke: boolean; runs: { label: string; status: string }[] };   // 409 runs_exist
+export type RescoreAsk = { runs?: string[]; file?: string };   // 409 rescore: resume (run labels) / evaluate (the scores file)
+export type ExperimentExistsAsk = { runs?: number };           // 409 experiment_exists: from the text editor, runs trained from it
 
 // The Train path (PLAN.md, "The Train path").
 export type StepState = { state: "todo" | "partly" | "done"; detail: string };

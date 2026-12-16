@@ -44,11 +44,18 @@ builds the mock-served app into `dist-mock/` instead (for screenshots).
 
 ```text
 main.tsx, index.css     entry point; theme tokens as CSS variables
-store.ts                Zustand: session, project, current set and step, jobs
+store.ts                Zustand: session, project, current set and step (both paths), jobs
+stores/                 the Train path's state: lists.ts (open list), labels.ts, train.ts
 lib/types.ts            the API contract's types, verbatim from PLAN.md
 lib/api.ts              one typed function per route; the token; ApiError
+lib/api/                the Train path's routes: lists.ts, labels.ts, train.ts
+lib/trainNav.ts         the Train steps' marks and enabling, path switch, Welcome entry
 lib/                    jobs, paths, project, trace view maths, formatting
 screens/                Welcome, Videos, Snout, Review (the Breathing step)
+screens/train/          Videos, Snout, Labels, Split, Run (Train), Results
+components/train-lists/ the Train Videos and Snout screens' parts
+components/labels/      the Labels screen's parts
+components/train/       the Split, Train and Results screens' parts
 components/shell/       AppShell, MenuBar, StepRail, StatusBar
 components/             FileBrowser, ConfirmDialog, JobLog, TraceView, SeekBar,
                         CropView, QualityPanel, MeasureRows, ReliabilityPlot,

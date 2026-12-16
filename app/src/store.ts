@@ -1,15 +1,37 @@
 import { create } from "zustand";
 import type { Job, LogEntry, ProjectInfo, Session, SetSummary } from "./lib/types";
 
+/** The Measure path's steps. */
 export type Step = "videos" | "snout" | "review";
-export type Screen = "welcome" | Step;
+/** The Train path's steps (lib/trainNav.ts says which are done and open). */
+export type TrainStep = "train-videos" | "train-snout" | "labels" | "split" | "run" | "results";
+export type Screen = "welcome" | Step | TrainStep;
 export type StepMark = "done" | "now" | "todo";
+/** The two paths through one project: measure with a network, or train one. */
+export type Path = "measure" | "train";
 
 export const STEPS: { id: Step; label: string }[] = [
   { id: "videos", label: "Videos" },
   { id: "snout", label: "Snout" },
   { id: "review", label: "Breathing" },
 ];
+
+export const TRAIN_STEPS: { id: TrainStep; label: string }[] = [
+  { id: "train-videos", label: "Videos" },
+  { id: "train-snout", label: "Snout" },
+  { id: "labels", label: "Labels" },
+  { id: "split", label: "Split" },
+  { id: "run", label: "Train" },
+  { id: "results", label: "Results" },
+];
+
+const TRAIN_IDS = new Set<Screen>(TRAIN_STEPS.map((s) => s.id));
+
+/** The path a screen is on; Welcome is on none. */
+export function pathOf(screen: Screen): Path | null {
+  if (screen === "welcome") return null;
+  return TRAIN_IDS.has(screen) ? "train" : "measure";
+}
 
 const FINISHED: Job["state"][] = ["done", "failed", "cancelled"];
 export const isFinished = (job: Job) => FINISHED.includes(job.state);

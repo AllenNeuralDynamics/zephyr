@@ -1,5 +1,6 @@
-// One typed function per route of the API contract (app/PLAN.md).
-import type { Clock, CopyMade, CopyPlan, Fragments, Outputs, Outside } from "./types";
+// One typed function per route of the API contract (app/PLAN.md). The Train path's
+// routes are in lib/api/lists.ts, labels.ts and train.ts, on this file's `request`.
+import type { Clock, CopyMade, CopyPlan, Fragments, Outputs, Outside, Snippet } from "./types";
 import type {
   ApiErrorBody,
   Job,
@@ -64,7 +65,7 @@ export class ApiError extends Error {
   }
 }
 
-type Query = Record<string, string | number | boolean | null | undefined>;
+export type Query = Record<string, string | number | boolean | null | undefined>;
 
 function query(params: Query | undefined): string {
   const q = new URLSearchParams();
@@ -80,9 +81,10 @@ export function apiUrl(path: string, params?: Query): string {
   return `/api${path}${query({ ...params, token: getToken() })}`;
 }
 
-const enc = encodeURIComponent;
+export const enc = encodeURIComponent;
 
-async function request<T>(
+/** One JSON request to `/api{path}`: the token as a bearer header, a non-2xx as an `ApiError`. */
+export async function request<T>(
   method: string,
   path: string,
   opts: { query?: Query; body?: unknown; signal?: AbortSignal } = {},
@@ -138,6 +140,8 @@ export type JobEventHandlers = {
   log?: (line: string) => void;
   progress?: (progress: number | null) => void;
   state?: (job: Job) => void;
+  /** A `run`'s validation snippet, as it prints one (`GET /jobs/{id}/snippets` has the last 50). */
+  snippets?: (snippet: Snippet) => void;
   error?: () => void;
 };
 
@@ -150,6 +154,7 @@ export function jobEvents(id: string, on: JobEventHandlers): () => void {
   source.addEventListener("progress", (e) =>
     on.progress?.((parse(e) as { progress: number | null }).progress),
   );
+  source.addEventListener("snippets", (e) => on.snippets?.(parse(e) as Snippet));
   source.addEventListener("state", (e) => {
     const job = parse(e) as Job;
     on.state?.(job);

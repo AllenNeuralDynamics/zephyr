@@ -3,9 +3,16 @@ import { ApiError, getSession } from "@/lib/api";
 import { loadJobs } from "@/lib/jobs";
 import { followLog } from "@/lib/log";
 import { openProjectFolder, startInferenceProject } from "@/lib/project";
+import { enterTrain } from "@/lib/trainNav";
 import { isTyping } from "@/lib/utils";
 import { Review } from "@/screens/Review";
 import { Snout } from "@/screens/Snout";
+import { Labels } from "@/screens/train/Labels";
+import { Results } from "@/screens/train/Results";
+import { Run } from "@/screens/train/Run";
+import { Split } from "@/screens/train/Split";
+import { Snout as TrainSnout } from "@/screens/train/Snout";
+import { Videos as TrainVideos } from "@/screens/train/Videos";
 import { Videos } from "@/screens/Videos";
 import { Welcome } from "@/screens/Welcome";
 import { useApp } from "@/store";
@@ -47,18 +54,28 @@ function NoToken() {
 function Canvas() {
   const screen = useApp((s) => s.screen);
   const boot = useApp((s) => s.boot);
-  const [browse, setBrowse] = useState(false);
+  const [browse, setBrowse] = useState<"measure" | "train" | null>(null);
   const [browseNew, setBrowseNew] = useState(false);
   if (boot === "token") return <NoToken />;
   return (
     <>
       {screen === "welcome" && (
-        <Welcome onChooseProject={() => setBrowse(true)} onNewProject={() => setBrowseNew(true)} />
+        <Welcome onChooseProject={(intent = "measure") => setBrowse(intent)} onNewProject={() => setBrowseNew(true)} />
       )}
       {screen === "videos" && <Videos />}
       {screen === "snout" && <Snout />}
       {screen === "review" && <Review />}
-      <ProjectBrowser open={browse} onOpenChange={setBrowse} />
+      {screen === "train-videos" && <TrainVideos />}
+      {screen === "train-snout" && <TrainSnout />}
+      {screen === "labels" && <Labels />}
+      {screen === "split" && <Split />}
+      {screen === "run" && <Run />}
+      {screen === "results" && <Results />}
+      <ProjectBrowser
+        open={browse !== null}
+        onOpenChange={(open) => !open && setBrowse(null)}
+        train={browse === "train"}
+      />
       <FileBrowser
         open={browseNew}
         onOpenChange={setBrowseNew}
@@ -71,8 +88,21 @@ function Canvas() {
   );
 }
 
-function ProjectBrowser({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/** Choose a project folder; *train*: then enter the Train path (a list, then Videos). */
+function ProjectBrowser({
+  open,
+  onOpenChange,
+  train = false,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  train?: boolean;
+}) {
   const project = useApp((s) => s.project);
+  const choose = async (path: string) => {
+    if (!train) return void (await openProjectFolder(path));
+    if (await openProjectFolder(path, { navigate: false })) enterTrain();
+  };
   return (
     <FileBrowser
       open={open}
@@ -80,7 +110,7 @@ function ProjectBrowser({ open, onOpenChange }: { open: boolean; onOpenChange: (
       mode="folder"
       title="Choose a project folder"
       start={project?.root}
-      onChoose={(path) => void openProjectFolder(path)}
+      onChoose={(path) => void choose(path)}
     />
   );
 }

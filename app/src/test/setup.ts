@@ -4,11 +4,15 @@ import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { setToken } from "@/lib/api";
 import { createHandlers, MockState } from "@/mocks/handlers";
 import { useApp } from "@/store";
+import { useLabels } from "@/stores/labels";
+import { useLists } from "@/stores/lists";
+import { useTrain } from "@/stores/train";
 
 export let mockState = new MockState();
 export const server = setupServer();
 
 const initial = useApp.getState();
+const initialStores = [useLists, useLabels, useTrain].map((store) => [store, store.getState()] as const);
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
@@ -18,6 +22,7 @@ beforeEach(() => {
   setToken(mockState.token);
   localStorage.clear();
   useApp.setState(initial, true);
+  for (const [store, state] of initialStores) (store.setState as (s: unknown, replace: true) => void)(state, true);
 });
 
 afterEach(() => cleanup());

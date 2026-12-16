@@ -287,7 +287,10 @@ It asks before it:
 
 The server already holds the Train path: making a clip list, placing its crops,
 labelling its breathing, the split, training and results. **Its screens are not built
-yet**, so none of this shows in the browser; until they land, train in
+yet**: Welcome's **Train a network on my setup** opens a project's clip list (or starts
+a new one) on the Train path, whose steps (Videos, Snout, Labels, Split, Train,
+Results) the step rail shows, with a small Measure / Train switch above it (also in
+View); each step only says it is not built yet. Until they land, train in
 [`zephyr gui`](app.md). The routes are listed in `app/PLAN.md` ("The Train path").
 
 - **Lists.** A Train list is a clip list at the project's root, `<name>.toml`, as the

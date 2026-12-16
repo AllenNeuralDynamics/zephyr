@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Tooltip } from "@/components/ui/tooltip";
 import { openProjectFolder } from "@/lib/project";
+import { enterTrain } from "@/lib/trainNav";
 import type { Recent } from "@/lib/types";
 import { isTyping } from "@/lib/utils";
 import { parentFolder, relativeDay } from "@/lib/when";
@@ -75,14 +75,14 @@ function RecentRow({ recent }: { recent: Recent }) {
 }
 
 export type WelcomeProps = {
-  /** Open the folder browser to choose or create a project folder. */
-  onChooseProject: () => void;
+  /** Open the folder browser to choose or create a project folder; "train": then enter the Train path. */
+  onChooseProject: (intent?: "measure" | "train") => void;
   /** Open the folder browser for a new inference project (then its network, then videos). */
   onNewProject?: () => void;
 };
 
 /**
- * "I want to…": measure, train (not yet), resume one of the recent projects, or open a
+ * "I want to…": measure, train, resume one of the recent projects, or open a
  * project folder. Up and Down move through every entry, Enter takes it.
  */
 export function Welcome({ onChooseProject, onNewProject }: WelcomeProps) {
@@ -146,22 +146,12 @@ export function Welcome({ onChooseProject, onNewProject }: WelcomeProps) {
               onClick={onNewProject}
             />
           )}
-          <Tooltip
-            content={
-              <>
-                Coming soon: use <code className="mono">zephyr gui</code> for now
-              </>
-            }
-          >
-            <span className="block rounded-lg" tabIndex={0} data-entry="">
-              <Choice
-                disabled
-                icon={<Icon d="M2 17 9 10l5 4 10-11" stroke="var(--dim)" />}
-                title="Train a network on my setup"
-                sub="Needs recordings with a breathing sensor"
-              />
-            </span>
-          </Tooltip>
+          <Choice
+            icon={<Icon d="M2 17 9 10l5 4 10-11" stroke="var(--dim)" />}
+            title="Train a network on my setup"
+            sub="Needs recordings with a breathing sensor"
+            onClick={() => (project ? enterTrain() : onChooseProject("train"))}
+          />
           {recent.length > 0 && (
             <div
               role="group"
@@ -181,7 +171,7 @@ export function Welcome({ onChooseProject, onNewProject }: WelcomeProps) {
             icon={<Icon d="M3 6h7l2 2h11v9H3z" stroke="var(--dim)" />}
             title="Open a project…"
             sub="Choose its folder"
-            onClick={onChooseProject}
+            onClick={() => onChooseProject()}
           />
         </div>
       </section>

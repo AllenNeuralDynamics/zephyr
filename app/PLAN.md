@@ -718,6 +718,25 @@ is shared by the three routers.
   curves, a clip's saved trace against its sensor, Score its test groups / Score on
   another list, **Use this network**.
 
+### Navigation and who owns what (front end)
+
+The step rail shows the path the user is on (`pathOf(screen)`): Measure's three steps,
+or Train's six (`train-videos`, `train-snout`, `labels`, `split`, `run`, `results`). A
+quiet Measure / Train switch sits above the rail (and in View); switching picks the
+other path up where it was left (Measure: `resumeStep`; Train: the open list's first
+step not done). On the Train path the menu bar's set picker becomes the clip-list
+picker (the open list, remembered per project; "New clip list…"). A Train step opens
+once its input exists: Snout a list with clips, Labels one with a sensor, Split crops
+and a sensor, Train an experiment (`ProjectInfo.experiments`), Results a run (`GET
+/train/runs`, read on entering the path). Welcome's "Train a network on my setup" opens
+(or chooses) a project, then its list on Videos, or the new-list flow when it has none.
+
+Three screen areas, each in its own files: **lists** (Videos, Snout:
+`lib/api/lists.ts`, `stores/lists.ts`, `components/train-lists/`), **labels**
+(`lib/api/labels.ts`, `stores/labels.ts`, `components/labels/`) and **train** (Split,
+Train, Results: `lib/api/train.ts`, `stores/train.ts`, `components/train/`), with the
+screens in `screens/train/`. Navigation is `lib/trainNav.ts` and the shell.
+
 ### Contract (types in `app/src/lib/types.ts` must match)
 
 ```ts

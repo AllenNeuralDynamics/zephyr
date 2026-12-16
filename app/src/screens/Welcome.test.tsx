@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { AppShell } from "@/components/shell/AppShell";
 import { mockState } from "@/test/setup";
 import { useApp } from "@/store";
+import { useLists } from "@/stores/lists";
 
 describe("Welcome", () => {
   it("opens a folder, asks to make it a project, then opens it", async () => {
@@ -95,5 +96,31 @@ describe("Welcome", () => {
     setToken("wrong");
     render(<AppShell />);
     expect(await screen.findByText(/printed/)).toBeTruthy();
+  });
+
+  it("Train a network: chooses a project, then opens its clip list on the Train path's Videos", async () => {
+    render(<AppShell />);
+    fireEvent.click(await screen.findByText("Train a network on my setup"));
+    const field = await screen.findByLabelText("Path");
+    fireEvent.change(field, { target: { value: "/home/ana/projects/df-side-camera" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await screen.findByText("predictions");
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    await waitFor(() => expect(useApp.getState().screen).toBe("train-videos"));
+    expect(screen.getByRole("tab", { name: "Train" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { name: "Videos" })).toBeTruthy();
+    expect(screen.getByText("/ sessions-2024-05")).toBeTruthy();
+  });
+
+  it("Train a network in a project without a clip list: the new-list flow", async () => {
+    render(<AppShell />);
+    fireEvent.click(await screen.findByText("Train a network on my setup"));
+    const field = await screen.findByLabelText("Path");
+    fireEvent.change(field, { target: { value: "/home/ana/projects/mouse-breathing" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await screen.findByText("experiments");
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    await waitFor(() => expect(useApp.getState().screen).toBe("train-videos"));
+    expect(useLists.getState().newList).toBe(true);
   });
 });

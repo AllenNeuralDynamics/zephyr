@@ -4,6 +4,7 @@ import { openListEditor } from "@/lib/listDraft";
 import { startNewSet } from "@/lib/measureNav";
 import { openChangeNetwork } from "@/lib/network";
 import { checkpointLabel } from "@/lib/paths";
+import { openList, startNewList, switchPath } from "@/lib/trainNav";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
@@ -14,7 +15,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { currentSet, resumeStep, useApp } from "@/store";
+import { useLists } from "@/stores/lists";
+import { currentSet, pathOf, resumeStep, useApp } from "@/store";
 
 export function Logo({ size = 24 }: { size?: number }) {
   return (
@@ -96,6 +98,43 @@ function SetPicker() {
   );
 }
 
+/** On the Train path, in the set picker's place: the project's name and its open clip list. */
+function ListPicker() {
+  const project = useApp((s) => s.project);
+  const listName = useLists((s) => s.listName);
+  if (!project) return null;
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="none"
+          title={project.root}
+          className="h-auto max-w-[40%] min-w-0 gap-1 rounded-md border-0 px-2.5 py-1.5 text-[13.5px] data-[state=open]:bg-raise data-[state=open]:text-text"
+        >
+          <span className="truncate font-medium text-text">{project.name}</span>
+          {listName && <span className="truncate">/ {listName}</span>}
+          <ChevronDown size={13} className="flex-none" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-[230px]">
+        {[...project.lists].reverse().map((l) => (
+          <DropdownMenuItem key={l.name} onSelect={() => openList(l.name)}>
+            <span className="flex items-center gap-3">
+              <span className={cn("min-w-0 flex-1 truncate", l.name === listName && "text-accent")}>{l.name}</span>
+              <span className={cn("mono text-[11px]", l.error ? "text-poor" : "text-faint")} title={l.error ?? undefined}>
+                {l.error ? "does not load" : `${l.clips} clips, ${l.boxed} boxed`}
+              </span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+        {project.lists.length > 0 && <DropdownMenuSeparator />}
+        <DropdownMenuItem onSelect={startNewList}>New clip list…</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** The open set's network, whole on hover; opens Change network…. */
 function NetworkChip() {
   const set = useApp(currentSet);
@@ -137,6 +176,8 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
   const setLogOpen = useApp((s) => s.setLogOpen);
   const [about, setAbout] = useState(false);
   const hasVideos = useApp((s) => (currentSet(s)?.videos ?? 0) > 0);
+  const path = useApp((s) => pathOf(s.screen));
+  const train = path === "train";
 
   return (
     <header className="chrome flex items-center gap-1 border-b border-line bg-panel px-3.5 text-[13.5px]">
@@ -146,12 +187,16 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
       </span>
       <Menu label="File">
         <DropdownMenuItem onSelect={onOpenProject}>Open project…</DropdownMenuItem>
-        <DropdownMenuItem disabled={!hasVideos} onSelect={openListEditor}>
-          Edit the set's list as text…
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={!hasVideos} onSelect={openChangeNetwork}>
-          Change network…
-        </DropdownMenuItem>
+        {!train && (
+          <>
+            <DropdownMenuItem disabled={!hasVideos} onSelect={openListEditor}>
+              Edit the set's list as text…
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!hasVideos} onSelect={openChangeNetwork}>
+              Change network…
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => go("welcome")}>Start page</DropdownMenuItem>
       </Menu>
@@ -159,13 +204,24 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
         <DropdownMenuItem onSelect={() => setLogOpen(!logOpen)} shortcut="L">
           {logOpen ? "Hide log" : "Log"}
         </DropdownMenuItem>
+        {project && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={path === "measure"} onSelect={() => switchPath("measure")}>
+              Measure path
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={train} onSelect={() => switchPath("train")}>
+              Train path
+            </DropdownMenuItem>
+          </>
+        )}
       </Menu>
       <Menu label="Help">
         <DropdownMenuItem onSelect={() => setAbout(true)}>About zephyr</DropdownMenuItem>
       </Menu>
       <span className="flex-1" />
-      {project && <NetworkChip />}
-      {project && <SetPicker />}
+      {project && !train && <NetworkChip />}
+      {project && (train ? <ListPicker /> : <SetPicker />)}
 
       <Dialog open={about} onOpenChange={setAbout}>
         <DialogContent>
