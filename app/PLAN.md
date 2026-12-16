@@ -162,7 +162,7 @@ type Windows = { good_range: [number, number] | null;   // start, end: seconds f
 | `GET /files?path=` | `Listing` of a server folder; no `path`: the user's home. Hidden entries skipped; dirs first, natural order. `video`: `.mp4 .avi .mov .mkv`; `checkpoint`: `.pt` |
 | `POST /project/open {path, create?}` | `ProjectInfo`. Not a project and no `create: true`: `409 reason: "not_a_project"` |
 | `GET /jobs` | `Job[]`, newest first |
-| `GET /jobs/{id}/log?start=0` | `{lines: string[], next: number}` |
+| `GET /jobs/{id}/log?start=0` | `{lines: string[], next: number}`. A job keeps its first 2000 lines and its last 20000; `start` and `next` count every line logged, dropped ones included, and a `start` before a dropped stretch gets one `… N lines dropped …` line in its place (the events replay the same kept log) |
 | `GET /jobs/{id}/events` | `text/event-stream`: `event: log` (`{line}`), `event: progress` (`{progress}`), `event: state` (`Job`); on connect it first replays the log so far as `log` events, then the current `state`; closes after the final state (at once for a job already ended) |
 | `POST /jobs/{id}/cancel` | `Job` |
 | `POST /measure/preview {folder, glob?}` | `{videos: {path, name, has_timestamps}[]}`; `glob` defaults to `*.mp4` |

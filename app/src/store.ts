@@ -16,6 +16,24 @@ export const isFinished = (job: Job) => FINISHED.includes(job.state);
 
 const SET_KEY = "zephyr.set:";
 
+/** Log lines kept per job, as the server: the first ones and the most recent. */
+export const LOG_HEAD = 2000;
+export const LOG_TAIL = 20000;
+const DROPPED = /^… (\d+) lines dropped …$/;
+
+/**
+ * *lines* within the cap: the first *head*, one "… N lines dropped …" marker (adding
+ * up with one already at *head*), then the last *tail*.
+ */
+export function capLog(lines: string[], head = LOG_HEAD, tail = LOG_TAIL): string[] {
+  const marked = DROPPED.exec(lines[head] ?? "");
+  const before = marked ? Number(marked[1]) : 0;
+  const rest = lines.length - head - (marked ? 1 : 0);
+  if (rest <= tail) return lines;
+  const gap = before + rest - tail;
+  return [...lines.slice(0, head), `… ${gap} lines dropped …`, ...lines.slice(lines.length - tail)];
+}
+
 /** The set last used in this project (kept in localStorage), else the project's last set. */
 export function rememberedSet(project: ProjectInfo | null): string | null {
   if (!project) return null;
@@ -66,6 +84,7 @@ export type AppState = {
   go: (screen: Screen) => void;
   upsertJob: (job: Job) => void;
   setJobs: (jobs: Job[]) => void;
+  /** Add lines to a job's log (in batches: it copies the log), kept within `capLog`. */
   appendLog: (id: string, lines: string[]) => void;
   /** Replace a job's log (the event stream replays it from the start on each connect). */
   setLog: (id: string, lines: string[]) => void;
@@ -133,8 +152,9 @@ export const useApp = create<AppState>()((set) => ({
       };
     }),
   setJobs: (jobs) => set((s) => ({ jobs, jobId: s.jobId ?? jobs[0]?.id ?? null })),
-  appendLog: (id, lines) => set((s) => ({ logs: { ...s.logs, [id]: [...(s.logs[id] ?? []), ...lines] } })),
-  setLog: (id, lines) => set((s) => ({ logs: { ...s.logs, [id]: lines } })),
+  appendLog: (id, lines) =>
+    set((s) => ({ logs: { ...s.logs, [id]: capLog([...(s.logs[id] ?? []), ...lines]) } })),
+  setLog: (id, lines) => set((s) => ({ logs: { ...s.logs, [id]: capLog(lines) } })),
   showJob: (jobId) => set({ jobId }),
   setLogOpen: (logOpen) => set({ logOpen }),
   setHints: (hints) => set({ hints }),

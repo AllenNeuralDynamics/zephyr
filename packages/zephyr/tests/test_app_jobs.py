@@ -162,6 +162,31 @@ def test_a_cancel_that_does_not_reap_the_process_reports_the_truth(manager, tmp_
     assert queued.state == "done"
 
 
+def test_a_long_log_keeps_its_first_and_last_lines_with_one_marker(tmp_path):
+    jobs = JobManager(interval=0.05, keep_head=3, keep_tail=4)
+    try:
+        code = "for k in range(20): print(f'line {k}')"
+        record = jobs.submit([Script(code, tmp_path)], "Long")
+        jobs.wait(record.id, 30)
+        first = [f"line {k}" for k in range(3)]
+        last = [f"line {k}" for k in range(16, 20)]
+        assert record.lines == [*first, "… 13 lines dropped …", *last]
+        assert jobs.log(record.id, 0) == (record.lines, 20)
+        assert jobs.log(record.id, 2) == (["line 2", *record.lines[3:]], 20)
+        # a start inside the dropped stretch: the marker, then the kept rest
+        assert jobs.log(record.id, 10) == (["… 6 lines dropped …", *last], 20)
+        assert jobs.log(record.id, 17) == (last[1:], 20)
+        assert jobs.log(record.id, 20) == ([], 20)
+
+        async def backlog():
+            _queue, lines = jobs.subscribe(record.id)
+            return [data["line"] for kind, data in lines if kind == "log"]
+
+        assert asyncio.run(backlog()) == record.lines
+    finally:
+        jobs.close()
+
+
 def test_a_progress_line_sets_progress(manager, tmp_path):
     progress = Progress("decoding", 10, "frames", stream=io.StringIO())
     progress.done = 4

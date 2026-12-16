@@ -11,6 +11,7 @@ import itertools
 import re
 import threading
 import time
+from collections import deque
 
 from ..gui.jobs import Job
 
@@ -32,11 +33,28 @@ def parse_progress(line: str) -> float | None:
     return None if found is None else min(int(found.group(1)), 100) / 100
 
 
-class JobRecord:
-    """A chain of *jobs* under *label*: its state, the log of every job in it, and
-    the progress of the running one."""
+KEEP_HEAD, KEEP_TAIL = 2_000, 20_000
+"""Log lines a record keeps: its first and its most recent (the rest are dropped)."""
 
-    def __init__(self, id: str, jobs: list[Job], label: str) -> None:
+
+def dropped(count: int) -> str:
+    """The line standing for *count* dropped log lines."""
+    return f"… {count} lines dropped …"
+
+
+class JobRecord:
+    """A chain of *jobs* under *label*: its state, the log of every job in it (the
+    first *keep_head* lines and the last *keep_tail*), and the progress of the
+    running one."""
+
+    def __init__(
+        self,
+        id: str,
+        jobs: list[Job],
+        label: str,
+        keep_head: int = KEEP_HEAD,
+        keep_tail: int = KEEP_TAIL,
+    ) -> None:
         if not jobs:
             raise ValueError("a chain needs at least one job")
         self.id, self.jobs, self.label = id, list(jobs), label
@@ -44,11 +62,39 @@ class JobRecord:
         self.current = 0
         self.progress: float | None = None
         self.returncode: int | None = None
-        self.lines: list[str] = []
+        self._keep_head = keep_head
+        self._head: list[str] = []
+        self._tail: deque[str] = deque(maxlen=keep_tail)
+        self.total = 0
+        """Lines logged, the dropped ones included (``next`` of the log route)."""
         self.cancelling = False
         """Cancel was asked: no later step starts (set under the manager's lock)."""
         self.created = time.time()
         self._states = [QUEUED] * len(self.jobs)
+
+    def add_line(self, line: str) -> None:
+        if len(self._head) < self._keep_head:
+            self._head.append(line)
+        else:
+            self._tail.append(line)
+        self.total += 1
+
+    @property
+    def lines(self) -> list[str]:
+        """The kept log: the first lines, one :func:`dropped` marker if any were,
+        then the most recent."""
+        return self.log_from(0)
+
+    def log_from(self, start: int) -> list[str]:
+        """The kept log from line *start* (counting the dropped lines): a *start*
+        among the dropped gets a marker for those from it, then the kept rest."""
+        start = max(start, 0)
+        tail_start = self.total - len(self._tail)
+        head = self._head[start:]
+        gap = tail_start - max(start, len(self._head))
+        marker = [dropped(gap)] if gap > 0 else []
+        tail = list(self._tail)[max(start - tail_start, 0) :]
+        return [*head, *marker, *tail]
 
     @property
     def job(self) -> Job:
@@ -75,8 +121,14 @@ class JobRecord:
 class JobManager:
     """Every :class:`JobRecord` of the server, the poll thread and the subscribers."""
 
-    def __init__(self, interval: float = 0.2) -> None:
+    def __init__(
+        self,
+        interval: float = 0.2,
+        keep_head: int = KEEP_HEAD,
+        keep_tail: int = KEEP_TAIL,
+    ) -> None:
         self.interval = interval
+        self._keep = (keep_head, keep_tail)
         self._records: dict[str, JobRecord] = {}
         self._ids = itertools.count(1)
         self._lock = threading.RLock()
@@ -89,7 +141,7 @@ class JobManager:
     def submit(self, jobs: list[Job], label: str) -> JobRecord:
         """Queue *jobs* to run in order under *label*; the record, at once."""
         with self._lock:
-            record = JobRecord(f"j{next(self._ids)}", jobs, label)
+            record = JobRecord(f"j{next(self._ids)}", jobs, label, *self._keep)
             self._records[record.id] = record
             if self._thread is None:
                 self._thread = threading.Thread(target=self._loop, daemon=True)
@@ -106,10 +158,11 @@ class JobManager:
             return sorted(self._records.values(), key=lambda r: -int(r.id[1:]))
 
     def log(self, id: str, start: int = 0) -> tuple[list[str], int]:
-        """The record's log lines from *start*, and the index after the last."""
+        """The record's kept log lines from *start* (:meth:`JobRecord.log_from`),
+        and the number of lines logged, dropped ones included (the next *start*)."""
         with self._lock:
-            lines = self._records[id].lines
-            return lines[max(start, 0) :], len(lines)
+            record = self._records[id]
+            return record.log_from(start), record.total
 
     def cancel(self, id: str, timeout: float = 15) -> JobRecord:
         """Stop the record: a queued one never starts, a running one's process tree
@@ -228,7 +281,7 @@ class JobManager:
                 return
 
     def _line(self, record: JobRecord, line: str) -> None:
-        record.lines.append(line)
+        record.add_line(line)
         self._emit(record, "log", {"line": line})
         progress = parse_progress(line)
         if progress is not None and progress != record.progress:

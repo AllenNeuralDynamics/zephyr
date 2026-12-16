@@ -11,9 +11,14 @@ function settle(job: Job) {
   waiters.delete(job.id);
 }
 
+/** Milliseconds log lines wait to reach the store together (a timer, not an animation
+ * frame, so a hidden tab still flushes and its buffer stays small). */
+export const LOG_FLUSH_MS = 50;
+
 /**
  * Follow a job's log, progress and state through `GET /jobs/{id}/events`. The stream
  * replays the log from the start on each connect, so the stored log is replaced then.
+ * Lines reach the store in batches (each copies the log), at the latest with the state.
  */
 export function followJob(job: Job): void {
   const app = useApp.getState();
@@ -22,11 +27,27 @@ export function followJob(job: Job): void {
   following.add(job.id);
   let current = job;
   let fresh = true;
-  const lines = (line: string) => {
+  let pending: string[] = [];
+  let replace = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const flush = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    if (!pending.length) return;
     const s = useApp.getState();
-    if (fresh) s.setLog(job.id, [line]);
-    else s.appendLog(job.id, [line]);
+    if (replace) s.setLog(job.id, pending);
+    else s.appendLog(job.id, pending);
+    pending = [];
+    replace = false;
+  };
+  const lines = (line: string) => {
+    if (fresh) {
+      pending = [];
+      replace = true;
+    }
     fresh = false;
+    pending.push(line);
+    timer ??= setTimeout(flush, LOG_FLUSH_MS);
   };
   jobEvents(job.id, {
     log: lines,
@@ -35,6 +56,7 @@ export function followJob(job: Job): void {
       useApp.getState().upsertJob(current);
     },
     state: (next) => {
+      flush();
       fresh = false;
       current = next;
       useApp.getState().upsertJob(next);
@@ -44,6 +66,7 @@ export function followJob(job: Job): void {
       }
     },
     error: () => {
+      flush();
       following.delete(job.id);
       recover(job.id);
     },

@@ -75,7 +75,7 @@ describe("job log", () => {
     expect(screen.getByLabelText("Job log").textContent).toContain("RuntimeError: out of memory");
   });
 
-  it("replaces the log when the stream replays it on reconnect", () => {
+  it("replaces the log when the stream replays it on reconnect", async () => {
     vi.stubGlobal("EventSource", FakeSource);
     useApp.getState().setLog("j7", ["old 1", "old 2"]);
     act(() => followJob(job()));
@@ -84,7 +84,28 @@ describe("job log", () => {
       FakeSource.last!.emit("log", { line: "old 2" });
       FakeSource.last!.emit("log", { line: "new 3" });
     });
-    expect(useApp.getState().logs.j7).toEqual(["old 1", "old 2", "new 3"]);
+    await waitFor(() => expect(useApp.getState().logs.j7).toEqual(["old 1", "old 2", "new 3"]));
+  });
+
+  it("puts a replayed log in the store in one batch, not one copy per line", async () => {
+    vi.stubGlobal("EventSource", FakeSource);
+    act(() => followJob(job()));
+    let updates = 0;
+    const stop = useApp.subscribe((s, before) => {
+      if (s.logs !== before.logs) updates += 1;
+    });
+    const lines = Array.from({ length: 5000 }, (_, k) => `line ${k}`);
+    act(() => {
+      for (const line of lines) FakeSource.last!.emit("log", { line });
+    });
+    await waitFor(() => expect(useApp.getState().logs.j7?.length).toBe(5000));
+    act(() => {
+      FakeSource.last!.emit("log", { line: "last" });
+      FakeSource.last!.emit("state", job({ state: "done", returncode: 0 }));
+    });
+    expect(useApp.getState().logs.j7?.at(-1)).toBe("last"); // flushed with the state
+    stop();
+    expect(updates).toBe(2);
   });
 
   it("after the stream drops, keeps trying until the server answers, then shows the job's end", async () => {
