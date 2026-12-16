@@ -23,6 +23,9 @@ const DEBOUNCE = 80;
 const EASE = 180;
 
 const ACCENT = "#6CC4FF";
+const POOR = "#F0706A";
+/** Height of the strip marking flagged windows (CSS px). */
+const STRIP = 4;
 const INCRS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
 
 export type TraceViewProps = {
@@ -68,18 +71,20 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
 
     const pr = () => uPlot.pxRatio || 1;
 
+    // Flagged windows: a thin `poor` strip along the plot's bottom edge.
     const shade = (u: uPlot) => {
       const ws = windowsRef.current?.windows;
       if (!ws?.length) return;
       const { left, top, width, height } = u.bbox;
+      const h = STRIP * pr();
       const ctx = u.ctx;
       ctx.save();
-      ctx.fillStyle = "rgba(240,112,106,0.10)";
+      ctx.fillStyle = POOR;
       for (const w of ws) {
         if (!w.outside) continue;
         const a = Math.max(left, u.valToPos(w.start, "x", true));
         const b = Math.min(left + width, u.valToPos(w.end, "x", true));
-        if (b > a) ctx.fillRect(a, top, b - a, height);
+        if (b > a) ctx.fillRect(a, top + height - h, b - a, h);
       }
       ctx.restore();
     };
@@ -149,7 +154,7 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
       ],
       series: [{}, { ...series }, { ...series }],
       bands: [{ series: [2, 1], fill: "rgba(108,196,255,0.32)" }],
-      hooks: { drawClear: [shade], draw: [ticks] },
+      hooks: { draw: [shade, ticks] },
     };
 
     const u = new uPlot(opts, [overview.t, overview.lo, overview.hi], el);

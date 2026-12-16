@@ -109,7 +109,8 @@ and calibration error. The header counts the video's windows that lie beyond the
 range (the 5–95% range of the well-predicted validation windows) of the first measure,
 on its worse side only: below it for a measure that scores higher when the prediction
 is better, above it for one that scores lower. A window scoring better than the
-reference is never counted. The trace shades the counted windows.
+reference is never counted. A thin strip along the bottom of the trace, and under the
+bar of the whole video, marks the counted windows.
 
 It shows scores, never a verdict. What to make of them is your call
 ([Quality control](../guides/quality-control.md)). A network without a reference

@@ -3,8 +3,8 @@ import { centreOn, type TraceModel } from "@/lib/trace";
 import type { Trace, Windows } from "@/lib/types";
 
 /**
- * The whole video at a glance: its envelope, the windows outside the good range in
- * `poor`, the visible span as a handle to drag, and the playhead. Clicking outside
+ * The whole video at a glance: its envelope, a thin `poor` strip under it for the
+ * flagged windows, the visible span as a handle to drag, and the playhead. Clicking outside
  * the handle moves the view (and the playhead) there.
  */
 export function SeekBar({ model, overview, windows }: { model: TraceModel; overview: Trace; windows: Windows | null }) {
@@ -50,7 +50,7 @@ export function SeekBar({ model, overview, windows }: { model: TraceModel; overv
           if (overview.hi[i]! > cmax[c]!) cmax[c] = overview.hi[i]!;
         }
         const top = 6;
-        const span = h - 12;
+        const span = h - 16; // leaves room for the strip below
         const y = (v: number) => top + span - ((v - lo) / (hi - lo)) * span;
         g.strokeStyle = "#3A4048";
         g.lineWidth = 1;
@@ -62,12 +62,12 @@ export function SeekBar({ model, overview, windows }: { model: TraceModel; overv
         }
         g.stroke();
       }
-      g.fillStyle = "rgba(240,112,106,0.55)";
+      g.fillStyle = "#F0706A";
       for (const win of windows?.windows ?? []) {
         if (!win.outside) continue;
         const x0 = (win.start / d) * w;
         const x1 = (win.end / d) * w;
-        g.fillRect(x0, 3, Math.max(1.5, x1 - x0), h - 6);
+        g.fillRect(x0, h - 7, Math.max(1.5, x1 - x0), 2.5);
       }
     };
     draw();

@@ -382,10 +382,10 @@ the reader, `predict.SETTINGS` / `SUFFIX`, `quality_control.reference.Reference`
   (toggles the side panel); Export (downloads `export.zip` and shows the server
   folder). Body: `CropView` (image from `/crop?t=` at the playhead; hidden when `404`)
   and `TraceView`. Bottom: play, `SeekBar` (whole-video envelope, windows `outside`
-  shaded `poor`, the visible span as a handle), time.
+  as a thin `poor` strip under it, the visible span as a handle), time.
 - [ ] `TraceView` on uPlot: envelope as a band while a bucket spans more than one
   sample, a line when zoomed in; inhales as ticks along the top; windows `outside`
-  shaded; a playhead. Wheel zooms about the cursor, drag pans, double-click resets.
+  as a 4px `poor` strip along the bottom edge; a playhead. Wheel zooms about the cursor, drag pans, double-click resets.
   It refetches `/trace` for the visible span (debounced 80 ms, stale replies dropped)
   and keeps the last data on screen meanwhile. Play advances the playhead in real
   time and scrolls the view.
