@@ -39,7 +39,9 @@ from ..clips import EACH_VIDEO
 from ..config import Derive
 from ..gui.jobs import Job
 from ..gui.project import Project, cache_need, preview_scan
-from .decimate import envelope
+from ..rates import breath_rates
+from ..signal import trace_events
+from .decimate import envelope, means
 from .files import checked_path
 from .state import PREDICTION_SUFFIX, VIDEO_LIST, ApiError, AppState, posix
 
@@ -105,7 +107,30 @@ def checked_stem(stem: str) -> str:
 
 def _finite(values) -> list:
     """Numbers as JSON can carry them: NaN and infinities become null."""
-    return [float(v) if math.isfinite(v) else None for v in np.asarray(values, float)]
+    values = np.asarray(values, float)
+    if np.isfinite(values).all():
+        return values.tolist()
+    return [float(v) if math.isfinite(v) else None for v in values]
+
+
+def _dsp(time: np.ndarray, signal: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The times of the trace's DSP peaks and troughs, found as quality control finds
+    them (:func:`zephyr.signal.trace_events`); empty when they cannot be (too short,
+    a gap in the clock, a non-finite value)."""
+    empty = np.empty(0)
+    if len(time) < 3 or not np.isfinite(signal).all():
+        return empty, empty
+    if not np.median(np.diff(time)) > 0:
+        return empty, empty
+    try:
+        peaks, troughs = trace_events(time, signal)
+    except ValueError:
+        return empty, empty
+    return time[peaks], time[troughs]
+
+
+def _within(times: np.ndarray, t0: float, t1: float) -> np.ndarray:
+    return times[(times >= t0) & (times <= t1)]
 
 
 def _number(value) -> float | None:
@@ -401,13 +426,21 @@ class Sets:
             return cached[1]
         frame = pd.read_parquet(path)
         time = frame["time"].to_numpy(float)
+        signal = frame["signal"].to_numpy(float)
+        inhale = (
+            time[frame["inhale"].to_numpy(bool)] if "inhale" in frame else np.empty(0)
+        )
+        peaks, troughs = _dsp(time, signal)
         columns = {
             "time": time,
-            "signal": frame["signal"].to_numpy(float),
+            "signal": signal,
             "onset": frame["onset"].to_numpy(float) if "onset" in frame else None,
-            "inhale": time[frame["inhale"].to_numpy(bool)]
-            if "inhale" in frame
-            else np.empty(0),
+            "inhale": inhale,
+            "frame": frame["frame"].to_numpy(np.int64) if "frame" in frame else None,
+            "peaks": peaks,
+            "troughs": troughs,
+            "rate_t": inhale[:-1],
+            "rate_hz": breath_rates(inhale) if len(inhale) > 1 else np.empty(0),
         }
         return self._remember(self._tables, path, (stamp, columns))[1]
 
@@ -691,8 +724,10 @@ def measure_router(state: AppState) -> APIRouter:
             if table["onset"] is not None
             else np.empty(0)
         )
-        inhales = table["inhale"] - origin
-        inhales = inhales[(inhales >= lo_t) & (inhales <= hi_t)]
+        inhales = _within(table["inhale"] - origin, lo_t, hi_t)
+        rate_t, rate_hz = means(
+            table["rate_t"] - origin, table["rate_hz"], lo_t, hi_t, px
+        )
         return {
             "origin": origin,
             "duration": duration,
@@ -702,6 +737,9 @@ def measure_router(state: AppState) -> APIRouter:
             "onset": _finite(onset),
             "inhales": _finite(inhales),
             "threshold": _number(_threshold(files.folder)),
+            "peaks": _finite(_within(table["peaks"] - origin, lo_t, hi_t)),
+            "troughs": _finite(_within(table["troughs"] - origin, lo_t, hi_t)),
+            "rate": {"t": _finite(rate_t), "hz": _finite(rate_hz)},
         }
 
     @router.get("/sets/{name}/videos/{stem}/crop")

@@ -269,6 +269,9 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     assert 0 <= trace["t"][0] <= trace["duration"] / 50
     assert all(0 <= t <= trace["duration"] for t in trace["inhales"])
     assert trace["threshold"] in (0.05, 0.3, 0.6)
+    assert trace["peaks"] and trace["troughs"]  # a 3 Hz breath, found by the DSP
+    assert len(trace["rate"]["t"]) == len(trace["rate"]["hz"]) <= 50
+    assert all(0 <= t <= trace["duration"] for t in trace["peaks"] + trace["troughs"])
     span = client.get(
         f"/api/measure/sets/mice/videos/{STEMS[0]}/trace?t0=5&t1=6&px=1200"
     ).json()

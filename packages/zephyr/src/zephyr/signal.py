@@ -45,6 +45,15 @@ def detect_inhalation_events(
     return inhale.astype(int), exhale.astype(int)
 
 
+def trace_events(
+    times: np.ndarray, signal: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """:func:`detect_inhalation_events` on a predicted trace sampled at *times*, at
+    the rate of its median step: the DSP peaks and troughs quality control reads."""
+    fs = 1.0 / float(np.median(np.diff(times)))
+    return detect_inhalation_events(signal, fs)
+
+
 def resample_uniform(
     thermistor: pd.DataFrame,
     *,

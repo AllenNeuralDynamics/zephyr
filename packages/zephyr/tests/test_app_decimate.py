@@ -43,3 +43,16 @@ def test_an_empty_span_returns_empty_arrays():
         assert len(centres) == len(lo) == len(hi) == 0
     centres, lo, hi = envelope(np.empty(0), np.empty(0), 0.0, 1.0, 10)
     assert len(centres) == 0
+
+
+def test_means_keep_few_points_and_average_many_per_bucket():
+    from zephyr.app.decimate import means
+
+    t = np.array([0.5, 1.0, 2.0, 9.0])
+    y = np.array([1.0, 2.0, 3.0, 4.0])
+    assert [list(a) for a in means(t, y, 0.8, 9.0, 10)] == [[1, 2, 9], [2, 3, 4]]
+    t = np.arange(1000) / 10
+    found_t, found_y = means(t, 2 * t, 0, 100, 7)
+    assert len(found_t) == len(found_y) <= 7
+    assert np.allclose(found_y, 2 * found_t)  # a mean of a line stays on it
+    assert all(len(a) == 0 for a in means(t, t, 50, 40, 7))

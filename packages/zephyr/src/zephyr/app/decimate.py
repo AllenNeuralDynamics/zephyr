@@ -37,3 +37,25 @@ def envelope(
     hi = np.maximum.reduceat(y, starts)
     centres = t0 + (bucket[starts] + 0.5) * width
     return centres, lo, hi
+
+
+def means(
+    t: np.ndarray, y: np.ndarray, t0: float, t1: float, px: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """``(t, y)`` of the points at sorted times *t* inside ``[t0, t1]``, cut to at
+    most *px*: with more, each non-empty one of *px* equal-width buckets gives the
+    mean time and the mean value of its points (for sparse series: a rate per breath).
+    """
+    t, y = np.asarray(t, float), np.asarray(y, float)
+    empty = np.empty(0)
+    if px < 1 or not t1 >= t0 or not len(t):
+        return empty, empty
+    rows = _span(t, t0, t1)
+    t, y = t[rows], y[rows]
+    if len(t) <= px:
+        return t.copy(), y.copy()
+    width = (t1 - t0) / px
+    bucket = np.minimum(((t - t0) / width).astype(np.int64), px - 1)
+    starts = np.flatnonzero(np.r_[True, bucket[1:] != bucket[:-1]])
+    counts = np.diff(np.r_[starts, len(t)])
+    return np.add.reduceat(t, starts) / counts, np.add.reduceat(y, starts) / counts
