@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckpointPicker } from "@/components/CheckpointPicker";
 import { confirm } from "@/components/ConfirmDialog";
-import { FolderView } from "@/components/FileBrowser";
+import { FolderView, MAX_ROWS } from "@/components/FileBrowser";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -238,7 +238,7 @@ export function Videos() {
           </label>
           {n > 0 && (
             <ul aria-label="Videos" className="m-0 min-h-0 flex-1 list-none overflow-y-auto border-t border-line p-0 pt-2">
-              {videos!.map((v) => (
+              {videos!.slice(0, MAX_ROWS).map((v) => (
                 <li key={v.path} className="flex h-[22px] items-center gap-2 text-dim" title={v.path}>
                   <i
                     className={cn(
@@ -250,6 +250,11 @@ export function Videos() {
                   <Name text={v.name} />
                 </li>
               ))}
+              {n > MAX_ROWS && (
+                <li className="flex h-[22px] items-center text-faint">
+                  and <span className="mono mx-1">{formatCount(n - MAX_ROWS)}</span> more
+                </li>
+              )}
             </ul>
           )}
         </aside>
