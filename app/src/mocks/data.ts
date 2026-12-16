@@ -9,6 +9,8 @@ const dir = (children: Record<string, Node> = {}): Node => ({ kind: "dir", child
 const video = (mb: number): Node => ({ kind: "video", size: mb * 1e6 });
 
 const stems = ["806527_span1", "806527_span2", "808728_span1", "808728_span2", "811302_span1"];
+/** The predicted set also holds a video noisy throughout: every quality window flagged. */
+const doneStems = [...stems, "809114_span1_noisy"];
 
 export function makeTree(): Node {
   return dir({
@@ -37,7 +39,7 @@ export function makeProject(root: string, name: string, withSet: boolean): Proje
     checkpoints: withSet ? [{ path: `${root}/experiments/side-v3/runs/0/best.pt`, label: "side-v3" }] : [],
     sets: withSet
       ? [
-          { name: "2024-05", videos: 5, placed: 5, predicted: 5 },
+          { name: "2024-05", videos: doneStems.length, placed: doneStems.length, predicted: doneStems.length },
           { name: "2024-06", videos: 5, placed: 3, predicted: 0 },
         ]
       : [],
@@ -47,7 +49,7 @@ export function makeProject(root: string, name: string, withSet: boolean): Proje
 /** A set of the five 2024-06 videos; "2024-05" is the one already predicted. */
 export function makeSet(project: ProjectInfo, name = "2024-06"): MeasureSet {
   const done = name === "2024-05";
-  const videos: VideoRow[] = stems.map((stem, i) => ({
+  const videos: VideoRow[] = (done ? doneStems : stems).map((stem, i) => ({
     key: btoa(`${HOME}/videos/2024-06/${stem}.mp4`).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_"),
     stem,
     video: `${HOME}/videos/2024-06/${stem}.mp4`,

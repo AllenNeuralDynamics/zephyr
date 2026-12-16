@@ -41,7 +41,8 @@ export type Trace = {
 };
 export type Quality = {
   has_reference: boolean; split: boolean; good_f1: number;
-  measures: { name: string; label: string }[];      // SHOWN first
+  measures: { name: string; label: string;          // SHOWN first
+              better: "higher" | "lower" | null }[];  // which way a better prediction scores (MEASURES); null: a description
   rows: Record<string, QRow[]>;                      // by measure name
   calibration: null | { precision: number; ece_raw: number; ece: number; events: number;
                         reliability: { predicted: number; observed: number; n: number }[] };

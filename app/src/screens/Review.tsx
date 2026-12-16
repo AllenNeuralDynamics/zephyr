@@ -59,7 +59,8 @@ export function Review() {
     };
   }, [setName, goodF1]);
 
-  const measure = quality && quality !== "none" ? quality.measures[0]?.name : undefined;
+  const counted = quality && quality !== "none" ? quality.measures[0] : undefined;
+  const measure = counted?.name;
   useEffect(() => {
     if (!setName || !stem || !measure) return;
     let live = true;
@@ -129,7 +130,7 @@ export function Review() {
         >
           <ChevronRight size={15} />
         </Button>
-        <CountLine windows={shownWindows} className="truncate text-dim" />
+        <CountLine windows={shownWindows} measure={counted} className="truncate text-dim" />
         <span className="flex-1" />
         <Button aria-pressed={panel} title="Quality (Q)" onClick={() => setPanel(!panel)} disabled={!stem}>
           Quality

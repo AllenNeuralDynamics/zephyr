@@ -112,6 +112,23 @@ def _number(value) -> float | None:
     return None if value is None or not math.isfinite(value) else float(value)
 
 
+def beyond(
+    value: float | None, good: tuple[float, float] | None, better: str | None
+) -> bool:
+    """Whether a window's *value* lies beyond the *good* range on its worse side.
+
+    *better* is the measure's direction (``MEASURES``' third item): ``"higher"`` counts
+    a value below the range, ``"lower"`` one above it, ``None`` (a description) none.
+    """
+    if good is None or value is None:
+        return False
+    if better == "higher":
+        return value < good[0]
+    if better == "lower":
+        return value > good[1]
+    return False
+
+
 def _png(image: np.ndarray) -> Response:
     if image.ndim == 3:  # frames are cached gray; anything else is shown so
         image = image.mean(axis=2)
@@ -722,7 +739,10 @@ def measure_router(state: AppState) -> APIRouter:
             "has_reference": found.reference is not None,
             "split": found.split,
             "good_f1": found.good_f1,
-            "measures": [{"name": m, "label": MEASURES[m][1]} for m in measures],
+            "measures": [
+                {"name": m, "label": MEASURES[m][1], "better": MEASURES[m][2]}
+                for m in measures
+            ],
             "rows": rows,
             "calibration": calibration,
         }
@@ -734,6 +754,8 @@ def measure_router(state: AppState) -> APIRouter:
         measure: str | None = None,
         good_f1: float | None = Query(None, ge=0, le=1),
     ) -> dict:
+        from ..quality_control.metrics import MEASURES
+
         files = sets.files(name, listed=False)
         checked_stem(stem)
         found = quality_state(files, good_f1)
@@ -748,6 +770,7 @@ def measure_router(state: AppState) -> APIRouter:
             raise ApiError(404, f"no quality-control windows of {stem}")
         good = found.good_range(measure)
         good = None if good is None else (float(good[0]), float(good[1]))
+        better = MEASURES[measure][2] if measure in MEASURES else None
         origin = sets.origin(files, stem) or 0.0
         out = []
         for row in over.to_dict("records"):
@@ -758,9 +781,7 @@ def measure_router(state: AppState) -> APIRouter:
                     "end": float(row["end"]) - origin,
                     "value": value,
                     "percentile": _number(row.get("percentile")),
-                    "outside": good is not None
-                    and value is not None
-                    and not good[0] <= value <= good[1],
+                    "outside": beyond(value, good, better),
                 }
             )
         return {"good_range": None if good is None else list(good), "windows": out}

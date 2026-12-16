@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/shell/AppShell";
-import { QualityPanel, type QualityPanelProps } from "@/components/QualityPanel";
+import { countTip, QualityPanel, type QualityPanelProps } from "@/components/QualityPanel";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { qualityOf, traceOf, windowsOf } from "@/mocks/signal";
 import { mockState, server } from "@/test/setup";
@@ -158,7 +158,7 @@ describe("QualityPanel", () => {
   const stems = ["a", "b"];
   it("shows three measures, then all, and the calibration", () => {
     panel({ quality: qualityOf(stems, 0.8, true), stem: "a", windows: windowsOf("a", "peak_confidence", true), onGoodF1: () => {} });
-    expect(screen.getByText("windows outside the good range", { exact: false })).toBeTruthy();
+    expect(screen.getByText("windows beyond the good range", { exact: false })).toBeTruthy();
     expect(document.querySelectorAll("[data-measure]")).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: "All 9 measures" }));
     expect(document.querySelectorAll("[data-measure]")).toHaveLength(9);
@@ -178,8 +178,29 @@ describe("QualityPanel", () => {
   it("says so when the network has no reference", () => {
     panel({ quality: qualityOf(stems, 0.8, false), stem: "a", windows: windowsOf("a", "peak_confidence", false), onGoodF1: () => {} });
     expect(screen.getByText("This network has no reference; videos are shown against each other.")).toBeTruthy();
-    expect(screen.queryByText("windows outside the good range", { exact: false })).toBeNull();
+    expect(screen.queryByText("windows beyond the good range", { exact: false })).toBeNull();
     expect(screen.queryByText("Network calibration")).toBeNull();
+  });
+});
+
+describe("count line", () => {
+  const m = (better: "higher" | "lower" | null) => ({ name: "x", label: "Head vs trace F1", better });
+  it("names the measure and its worse side, and is absent for a description", () => {
+    expect(countTip(m("higher"))).toBe("Head vs trace F1 below what this network's well-predicted validation windows scored");
+    expect(countTip(m("lower"))).toContain("above");
+    expect(countTip(m(null))).toBeNull();
+  });
+
+  it("flags only windows on the measure's worse side", () => {
+    for (const name of ["peak_confidence", "inhale_spread", "rate_variability"]) {
+      const w = windowsOf("806527_span1", name, true);
+      const [lo, hi] = w.good_range!;
+      for (const win of w.windows) {
+        if (win.outside) expect(name === "peak_confidence" ? win.value! < lo : win.value! > hi).toBe(true);
+      }
+      if (name === "rate_variability") expect(w.windows.some((x) => x.outside)).toBe(false);
+    }
+    expect(windowsOf("809114_span1_noisy", "peak_confidence", true).windows.every((x) => x.outside)).toBe(true);
   });
 });
 

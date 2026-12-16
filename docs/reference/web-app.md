@@ -105,8 +105,11 @@ The panel shows each video's quality-control scores beside the network's own
 validation windows: those with a true F1 at or above the split you set (**Split at
 true F1 ≥**) and those below. **Network calibration**, from the reference, plots the onset
 head's predicted probability against how often an inhale was there, with its precision
-and calibration error. The header counts
-the video's windows that lie outside the good range, and the trace shades them.
+and calibration error. The header counts the video's windows that lie beyond the good
+range (the 5–95% range of the well-predicted validation windows) of the first measure,
+on its worse side only: below it for a measure that scores higher when the prediction
+is better, above it for one that scores lower. A window scoring better than the
+reference is never counted. The trace shades the counted windows.
 
 It shows scores, never a verdict. What to make of them is your call
 ([Quality control](../guides/quality-control.md)). A network without a reference

@@ -285,6 +285,7 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     assert quality["good_f1"] == measure.GOOD_F1
     names = [m["name"] for m in quality["measures"]]
     assert names[0] == "head_trace_f1" and set(quality["rows"]) == set(names)
+    assert quality["measures"][0]["better"] == "higher"
     videos_rows = [r for r in quality["rows"][names[0]] if r["kind"] == "video"]
     assert [r["stem"] for r in videos_rows] == list(STEMS)
     assert all(r["n"] >= 0 for r in videos_rows)
@@ -300,8 +301,8 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
         if windows["good_range"] is None or window["value"] is None:
             assert window["outside"] is False
         else:
-            lo, hi = windows["good_range"]
-            assert window["outside"] == (not lo <= window["value"] <= hi)
+            # peak_prob scores higher when better: only a value below the range counts.
+            assert window["outside"] == (window["value"] < windows["good_range"][0])
     wrong = f"/api/measure/sets/mice/videos/{STEMS[0]}/windows?measure=nope"
     assert client.get(wrong).status_code == 400
 
@@ -325,3 +326,14 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     }
     assert on_disk[STEMS[1]] is None
     assert json.loads((out / "crops.json").read_text())["crops"] == {}
+
+
+def test_beyond_counts_only_the_worse_side():
+    good = (0.4, 0.8)
+    assert measure.beyond(0.3, good, "higher") and not measure.beyond(
+        0.9, good, "higher"
+    )
+    assert measure.beyond(0.9, good, "lower") and not measure.beyond(0.3, good, "lower")
+    assert not measure.beyond(0.3, good, None) and not measure.beyond(0.9, good, None)
+    assert not measure.beyond(None, good, "higher")
+    assert not measure.beyond(0.3, None, "higher")

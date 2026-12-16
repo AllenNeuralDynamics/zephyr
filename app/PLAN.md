@@ -39,7 +39,8 @@ approved look and layout; its data is made up.
 - Quality control shows scores and where they sit among the checkpoint's validation
   windows. **It never shows a verdict** ("reliable", "pass", "fail"): that is zephyr's
   rule (`docs/guides/quality-control.md`, `gui/quality.py`). The mock's "Reliable" tag
-  is replaced by the count of windows outside the reference's good range.
+  is replaced by the count of windows beyond the reference's good range, on the
+  measure's worse side only (a window scoring better than the reference is not counted).
 
 ## Global constraints
 
@@ -143,7 +144,8 @@ type Trace = {
 };
 type Quality = {
   has_reference: boolean; split: boolean; good_f1: number;
-  measures: { name: string; label: string }[];      // SHOWN first
+  measures: { name: string; label: string;          // SHOWN first
+              better: "higher" | "lower" | null }[];  // which way a better prediction scores (MEASURES); null: a description
   rows: Record<string, QRow[]>;                      // by measure name
   calibration: null | { precision: number; ece_raw: number; ece: number; events: number;
                         reliability: { predicted: number; observed: number; n: number }[] };
@@ -174,7 +176,7 @@ type Windows = { good_range: [number, number] | null;   // start, end: seconds f
 | `GET /measure/sets/{name}/videos/{stem}/trace?t0=&t1=&px=` | `Trace` for that span (default: all), `px` buckets (default 1200) |
 | `GET /measure/sets/{name}/videos/{stem}/crop?t=` | the cropped gray frame nearest `t` (seconds from origin) from the feature cache, PNG; `404` when not cached |
 | `GET /measure/sets/{name}/quality?good_f1=` | `Quality`; `404` when the set has no reports |
-| `GET /measure/sets/{name}/videos/{stem}/windows?measure=&good_f1=` | `Windows`; `outside` is true when the value lies outside `good_range` |
+| `GET /measure/sets/{name}/videos/{stem}/windows?measure=&good_f1=` | `Windows`; `outside` is true when the value lies beyond `good_range` on the measure's worse side: below it for `better: "higher"`, above it for `"lower"`, never for `null` |
 | `GET /measure/sets/{name}/export.zip` | the set's `*.prediction.parquet` and `*.qc.json`, zipped |
 
 Measure details (Task 3):
@@ -375,7 +377,8 @@ the reader, `predict.SETTINGS` / `SUFFIX`, `quality_control.reference.Reference`
   `POST predict`, handling both `409`s with `ConfirmDialog` ("Predict all again" /
   "Only the new ones"; "Keeping frames needs 1.2 GB; 212 GB free. Continue?").
 - [ ] **Review.** As the mock, without a verdict tag. Bar: previous, video name, next;
-  "N of M windows outside the good range" in `dim` when there is a reference; Quality
+  "N of M windows beyond the good range" in `dim` when there is a reference (tooltip: the
+  measure counted and its side); Quality
   (toggles the side panel); Export (downloads `export.zip` and shows the server
   folder). Body: `CropView` (image from `/crop?t=` at the playhead; hidden when `404`)
   and `TraceView`. Bottom: play, `SeekBar` (whole-video envelope, windows `outside`

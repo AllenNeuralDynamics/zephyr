@@ -1,6 +1,7 @@
 // A made-up but breathing-like recording for the mock server: a 60 Hz signal whose
 // rate wanders between about 2 and 10 Hz, its inhales, an onset probability, and a few
-// noisy stretches that the quality windows mark as outside the good range.
+// noisy stretches that the quality windows mark as beyond the good range. A stem
+// ending in `_noisy` is noisy throughout, so every one of its windows is flagged.
 import type { QRow, Quality, Trace, Windows } from "@/lib/types";
 
 export const FS = 60;
@@ -40,7 +41,8 @@ export function recording(stem: string): Recording {
   const n = Math.round(duration * FS);
   const windows = Math.ceil(duration / WINDOW);
   const noisy = new Set<number>();
-  while (noisy.size < 3) noisy.add(1 + Math.floor(r() * (windows - 2)));
+  if (stem.endsWith("_noisy")) for (let i = 0; i < windows; i++) noisy.add(i);
+  else while (noisy.size < 3) noisy.add(1 + Math.floor(r() * (windows - 2)));
 
   const y = new Float32Array(n);
   const onset = new Float32Array(n);
@@ -139,15 +141,15 @@ export function signalAt(stem: string, t: number): number {
 }
 
 const MEASURES = [
-  { name: "peak_confidence", label: "Peak confidence", good: [0.72, 0.97], poor: [0.3, 0.75] },
-  { name: "inhale_spread", label: "Inhale timing spread", good: [0.05, 0.3], poor: [0.25, 0.9] },
-  { name: "flat_breaths", label: "Flat breaths", good: [0.0, 0.12], poor: [0.08, 0.6] },
-  { name: "rate_jumps", label: "Rate jumps", good: [0.0, 0.2], poor: [0.15, 0.7] },
-  { name: "missed_onsets", label: "Missed onsets", good: [0.0, 0.08], poor: [0.05, 0.45] },
-  { name: "onset_sharpness", label: "Onset sharpness", good: [0.6, 0.95], poor: [0.2, 0.7] },
-  { name: "signal_noise", label: "Signal noise", good: [0.02, 0.15], poor: [0.12, 0.5] },
-  { name: "rate_variability", label: "Rate variability", good: [0.1, 0.35], poor: [0.3, 0.85] },
-  { name: "amplitude_drift", label: "Amplitude drift", good: [0.0, 0.25], poor: [0.2, 0.75] },
+  { name: "peak_confidence", label: "Peak confidence", better: "higher", good: [0.72, 0.97], poor: [0.3, 0.75] },
+  { name: "inhale_spread", label: "Inhale timing spread", better: "lower", good: [0.05, 0.3], poor: [0.25, 0.9] },
+  { name: "flat_breaths", label: "Flat breaths", better: "lower", good: [0.0, 0.12], poor: [0.08, 0.6] },
+  { name: "rate_jumps", label: "Rate jumps", better: "lower", good: [0.0, 0.2], poor: [0.15, 0.7] },
+  { name: "missed_onsets", label: "Missed onsets", better: "lower", good: [0.0, 0.08], poor: [0.05, 0.45] },
+  { name: "onset_sharpness", label: "Onset sharpness", better: "higher", good: [0.6, 0.95], poor: [0.2, 0.7] },
+  { name: "signal_noise", label: "Signal noise", better: "lower", good: [0.02, 0.15], poor: [0.12, 0.5] },
+  { name: "rate_variability", label: "Rate variability", better: null, good: [0.1, 0.35], poor: [0.3, 0.85] },
+  { name: "amplitude_drift", label: "Amplitude drift", better: "lower", good: [0.0, 0.25], poor: [0.2, 0.75] },
 ] as const;
 
 function spread(lo: number, hi: number, shift = 0): [number, number, number, number, number] {
@@ -179,7 +181,7 @@ export function qualityOf(stems: string[], goodF1: number, reference: boolean): 
     has_reference: reference,
     split: reference,
     good_f1: goodF1,
-    measures: MEASURES.map(({ name, label }) => ({ name, label })),
+    measures: MEASURES.map(({ name, label, better }) => ({ name, label, better })),
     rows,
     calibration: reference
       ? {
@@ -200,7 +202,7 @@ export function qualityOf(stems: string[], goodF1: number, reference: boolean): 
   };
 }
 
-/** `/windows`: one 10 s window after another, the noisy ones outside the good range. */
+/** `/windows`: one 10 s window after another, the noisy ones beyond the good range on the measure's worse side. */
 export function windowsOf(stem: string, measure: string, reference: boolean): Windows {
   const rec = recording(stem);
   const m = MEASURES.find((x) => x.name === measure) ?? MEASURES[0];
@@ -210,13 +212,18 @@ export function windowsOf(stem: string, measure: string, reference: boolean): Wi
   const windows: Windows["windows"] = Array.from({ length: count }, (_, i) => {
     const bad = rec.noisy.has(i);
     const w = range[1] - range[0];
-    const value = bad ? (m.good[0] > 0.4 ? range[0] - w * (0.2 + r() * 0.5) : range[1] + w * (0.2 + r() * 0.8)) : range[0] + w * (0.1 + r() * 0.8);
+    const worse = m.better === "higher" ? -1 : 1;
+    const value = bad
+      ? worse < 0
+        ? range[0] - w * (0.2 + r() * 0.5)
+        : range[1] + w * (0.2 + r() * 0.8)
+      : range[0] + w * (0.1 + r() * 0.8);
     return {
       start: i * WINDOW,
       end: Math.min(rec.duration, (i + 1) * WINDOW),
       value: +value.toFixed(3),
       percentile: bad ? Math.round(r() * 4) : Math.round(10 + r() * 80),
-      outside: reference && bad,
+      outside: reference && bad && m.better !== null,
     };
   });
   return { good_range: reference ? range : null, windows };

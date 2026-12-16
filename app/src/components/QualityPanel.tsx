@@ -7,20 +7,40 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Tooltip } from "./ui/tooltip";
 
-/** How many windows lie outside the reference's good range; null without a reference. */
+/** How many windows lie beyond the reference's good range; null without a reference. */
 export function outsideCount(windows: Windows | null): { outside: number; total: number } | null {
   if (!windows?.good_range) return null;
   return { outside: windows.windows.filter((w) => w.outside).length, total: windows.windows.length };
 }
 
-/** "2 of 30 windows outside the good range" */
-export function CountLine({ windows, className }: { windows: Windows | null; className?: string }) {
+export type Measure = Quality["measures"][number];
+
+/** What the count line counts, for its tooltip; null for a measure with no worse side. */
+export function countTip(measure: Measure): string | null {
+  if (measure.better === null) return null;
+  const side = measure.better === "higher" ? "below" : "above";
+  return `${measure.label} ${side} what this network's well-predicted validation windows scored`;
+}
+
+/** "2 of 30 windows beyond the good range", for the measure the windows were scored on. */
+export function CountLine({
+  windows,
+  measure,
+  className,
+}: {
+  windows: Windows | null;
+  measure: Measure | undefined;
+  className?: string;
+}) {
   const c = outsideCount(windows);
-  if (!c) return null;
+  const tip = measure ? countTip(measure) : null;
+  if (!c || !tip) return null;
   return (
-    <span className={className}>
-      <span className="mono">{c.outside}</span> of <span className="mono">{c.total}</span> windows outside the good range
-    </span>
+    <Tooltip content={tip} side="bottom">
+      <span className={className}>
+        <span className="mono">{c.outside}</span> of <span className="mono">{c.total}</span> windows beyond the good range
+      </span>
+    </Tooltip>
   );
 }
 
@@ -72,12 +92,13 @@ export function QualityPanel({ quality, stem, windows, onGoodF1 }: QualityPanelP
   const measures = all ? quality.measures : quality.measures.slice(0, SHOWN);
   const more = quality.measures.length > SHOWN;
   const cal = quality.calibration;
+  const counted = quality.measures[0];
 
   return (
     <>
-      {outsideCount(windows) && (
+      {outsideCount(windows) && counted && countTip(counted) && (
         <>
-          <CountLine windows={windows} className="text-text" />
+          <CountLine windows={windows} measure={counted} className="w-fit text-text" />
           <hr className="m-0 w-full border-0 border-t border-line" />
         </>
       )}
