@@ -52,10 +52,30 @@ def free_port(host: str, port: int) -> int:
     raise SystemExit(f"ports {port} to {port + TRIES} are all taken; give --port")
 
 
+def listening(host: str, port: int) -> list[socket.socket]:
+    """Sockets bound to *host*:*port*; for ``127.0.0.1`` also ``::1`` when this
+    machine has it, so ``ssh -L 8000:localhost:8000`` reaches the server where
+    ``localhost`` is IPv6 first (Windows' OpenSSH server)."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    first = socket.socket(family)
+    first.bind((host, port))
+    sockets = [first]
+    if host == "127.0.0.1" and socket.has_ipv6:
+        extra = socket.socket(socket.AF_INET6)
+        try:
+            extra.bind(("::1", port))
+        except OSError:
+            extra.close()
+        else:
+            sockets.append(extra)
+    return sockets
+
+
 def _serve(app, host: str, port: int) -> None:
     import uvicorn
 
-    uvicorn.run(app, host=host, port=port, log_level="warning")
+    server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+    server.run(sockets=listening(host, port))
 
 
 def main(argv: list[str] | None = None) -> None:

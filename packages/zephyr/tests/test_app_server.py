@@ -319,3 +319,26 @@ def test_a_busy_port_moves_to_the_next_and_says_so(monkeypatch, tmp_path, capsys
         app_main(["--port", str(port), "--no-browser"])
     assert ran["port"] != port
     assert f"port {port} is taken" in capsys.readouterr().out
+
+
+def test_the_default_host_also_listens_on_ipv6_loopback():
+    import socket
+
+    from zephyr.app import free_port, listening
+
+    port = free_port("127.0.0.1", 18765)
+    sockets = listening("127.0.0.1", port)
+    try:
+        addresses = {s.getsockname()[0] for s in sockets}
+        assert "127.0.0.1" in addresses
+        probe = socket.socket(socket.AF_INET6)
+        try:
+            probe.bind(("::1", 0))
+        except OSError:
+            return  # no IPv6 loopback on this machine
+        finally:
+            probe.close()
+        assert "::1" in addresses
+    finally:
+        for s in sockets:
+            s.close()
