@@ -14,6 +14,30 @@ export const STEPS: { id: Step; label: string }[] = [
 const FINISHED: Job["state"][] = ["done", "failed", "cancelled"];
 export const isFinished = (job: Job) => FINISHED.includes(job.state);
 
+const SET_KEY = "zephyr.set:";
+
+/** The set last used in this project (kept in localStorage), else the project's last set. */
+export function rememberedSet(project: ProjectInfo | null): string | null {
+  if (!project) return null;
+  let kept: string | null = null;
+  try {
+    kept = localStorage.getItem(SET_KEY + project.root);
+  } catch {
+    kept = null;
+  }
+  if (kept && project.sets.some((s) => s.name === kept)) return kept;
+  return project.sets.at(-1)?.name ?? null;
+}
+
+function rememberSet(project: ProjectInfo | null, name: string | null) {
+  if (!project || !name) return;
+  try {
+    localStorage.setItem(SET_KEY + project.root, name);
+  } catch {
+    // Storage may be unavailable (private window); the default is the last set.
+  }
+}
+
 export type AppState = {
   session: Session | null;
   /** "token": the server refused the token (or there is none); "offline": no answer. */
@@ -35,7 +59,10 @@ export type AppState = {
   setSession: (session: Session) => void;
   setBoot: (boot: AppState["boot"]) => void;
   setProject: (project: ProjectInfo | null) => void;
+  /** Choose the current set (remembered for this project). */
   setSetName: (name: string | null) => void;
+  /** Replace (or add) one set's counts in the project, after a change the server confirmed. */
+  patchSet: (summary: SetSummary) => void;
   go: (screen: Screen) => void;
   upsertJob: (job: Job) => void;
   setJobs: (jobs: Job[]) => void;
@@ -61,7 +88,16 @@ export const useApp = create<AppState>()((set) => ({
   hints: [],
   notice: null,
 
-  setSession: (session) => set({ session, project: session.project, boot: "ready" }),
+  setSession: (session) =>
+    set((s) => ({
+      session,
+      project: session.project,
+      boot: "ready",
+      setName:
+        session.project && session.project.root === s.project?.root && s.setName
+          ? s.setName
+          : rememberedSet(session.project),
+    })),
   setBoot: (boot) => set({ boot }),
   setProject: (project) =>
     set((s) => ({
@@ -69,7 +105,21 @@ export const useApp = create<AppState>()((set) => ({
       session: s.session ? { ...s.session, project } : s.session,
       setName: project && project.root === s.project?.root ? s.setName : null,
     })),
-  setSetName: (setName) => set({ setName }),
+  setSetName: (setName) =>
+    set((s) => {
+      rememberSet(s.project, setName);
+      return { setName };
+    }),
+  patchSet: (summary) =>
+    set((s) => {
+      if (!s.project) return {};
+      const has = s.project.sets.some((x) => x.name === summary.name);
+      const sets = has
+        ? s.project.sets.map((x) => (x.name === summary.name ? summary : x))
+        : [...s.project.sets, summary];
+      const project = { ...s.project, sets };
+      return { project, session: s.session ? { ...s.session, project } : s.session };
+    }),
   go: (screen) => set({ screen, hints: [], notice: null }),
   upsertJob: (job) =>
     set((s) => {

@@ -1,4 +1,6 @@
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import {
@@ -8,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { useApp } from "@/store";
+import { resumeStep, useApp } from "@/store";
 
 export function Logo({ size = 20 }: { size?: number }) {
   return (
@@ -37,6 +39,48 @@ function Menu({ label, children }: { label: string; children: React.ReactNode })
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>{children}</DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The project's name; opens the list of its sets and "New set of videos…". */
+function SetPicker() {
+  const project = useApp((s) => s.project);
+  const setName = useApp((s) => s.setName);
+  if (!project) return null;
+  const choose = (name: string) => {
+    const app = useApp.getState();
+    app.setSetName(name);
+    app.go(resumeStep(project.sets.find((s) => s.name === name) ?? null));
+  };
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="none"
+          title={project.root}
+          className="h-auto max-w-[40%] min-w-0 gap-1 rounded-[5px] border-0 px-[9px] py-1 data-[state=open]:bg-raise data-[state=open]:text-text"
+        >
+          <span className="truncate">{project.name}</span>
+          {setName && <span className="truncate text-faint">/ {setName}</span>}
+          <ChevronDown size={13} className="flex-none" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-[230px]">
+        {[...project.sets].reverse().map((s) => (
+          <DropdownMenuItem key={s.name} onSelect={() => choose(s.name)}>
+            <span className="flex items-center gap-3">
+              <span className={cn("min-w-0 flex-1 truncate", s.name === setName && "text-accent")}>{s.name}</span>
+              <span className="mono text-[11px] text-faint">
+                {s.predicted} of {s.videos} predicted
+              </span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+        {project.sets.length > 0 && <DropdownMenuSeparator />}
+        <DropdownMenuItem onSelect={() => useApp.getState().go("videos")}>New set of videos…</DropdownMenuItem>
+      </DropdownMenuContent>
     </DropdownMenu>
   );
 }
@@ -73,9 +117,8 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
       <Menu label="Help">
         <DropdownMenuItem onSelect={() => setAbout(true)}>About zephyr</DropdownMenuItem>
       </Menu>
-      <span className="ml-auto truncate text-dim" title={project?.root}>
-        {project?.name}
-      </span>
+      <span className="flex-1" />
+      {project && <SetPicker />}
 
       <Dialog open={about} onOpenChange={setAbout}>
         <DialogContent>

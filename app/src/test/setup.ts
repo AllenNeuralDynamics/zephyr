@@ -16,6 +16,7 @@ beforeEach(() => {
   mockState = new MockState();
   server.resetHandlers(...createHandlers(mockState));
   setToken(mockState.token);
+  localStorage.clear();
   useApp.setState(initial, true);
 });
 
@@ -33,4 +34,16 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 Element.prototype.scrollIntoView ??= function () {};
+// uPlot reads the pixel ratio through matchMedia when it is imported.
+window.matchMedia ??= (query: string) =>
+  ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent: () => false,
+  }) as MediaQueryList;
 Element.prototype.hasPointerCapture ??= () => false;

@@ -1,0 +1,102 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  bucketCount,
+  centreOn,
+  clampView,
+  covers,
+  fetchSpan,
+  follow,
+  lowerBound,
+  panBy,
+  rateAt,
+  TraceModel,
+  zoomAbout,
+} from "./trace";
+
+describe("view maths", () => {
+  it("zooms about a point, keeping it where it is on screen", () => {
+    const v = zoomAbout({ t0: 10, t1: 30 }, 15, 0.5, 300);
+    expect(v.t1 - v.t0).toBeCloseTo(10);
+    // 15 s was a quarter of the way across; it still is.
+    expect((15 - v.t0) / (v.t1 - v.t0)).toBeCloseTo(0.25);
+  });
+
+  it("stops zooming in at the shortest span and out at the whole video", () => {
+    const tight = zoomAbout({ t0: 10, t1: 11 }, 10.5, 0.01, 300);
+    expect(tight.t1 - tight.t0).toBeCloseTo(0.5);
+    expect(zoomAbout({ t0: 10, t1: 200 }, 100, 10, 300)).toEqual({ t0: 0, t1: 300 });
+  });
+
+  it("clamps to the video", () => {
+    expect(clampView({ t0: -5, t1: 15 }, 300)).toEqual({ t0: 0, t1: 20 });
+    expect(clampView({ t0: 290, t1: 310 }, 300)).toEqual({ t0: 280, t1: 300 });
+    expect(clampView({ t0: 0, t1: 50 }, 30)).toEqual({ t0: 0, t1: 30 });
+    expect(panBy({ t0: 0, t1: 20 }, -10, 300)).toEqual({ t0: 0, t1: 20 });
+    expect(panBy({ t0: 0, t1: 20 }, 10, 300)).toEqual({ t0: 10, t1: 30 });
+    expect(centreOn(299, 20, 300)).toEqual({ t0: 280, t1: 300 });
+  });
+
+  it("asks for one bucket per pixel", () => {
+    expect(bucketCount(812.4)).toBe(812);
+    expect(bucketCount(0)).toBe(2);
+    expect(bucketCount(Number.NaN)).toBe(2);
+  });
+
+  it("fetches a view's width each side at the same resolution", () => {
+    const f = fetchSpan({ t0: 100, t1: 110 }, 1000, 300);
+    expect(f).toEqual({ t0: 90, t1: 120, px: 3000 });
+    const start = fetchSpan({ t0: 0, t1: 10 }, 1000, 300);
+    expect(start).toEqual({ t0: 0, t1: 20, px: 2000 });
+  });
+
+  it("knows when the data on screen still serves the view", () => {
+    const f = fetchSpan({ t0: 100, t1: 110 }, 1000, 300);
+    expect(covers(f, { t0: 100, t1: 110 }, 1000, 300)).toBe(true);
+    expect(covers(f, { t0: 105, t1: 115 }, 1000, 300)).toBe(true); // panned a little
+    expect(covers(f, { t0: 112, t1: 122 }, 1000, 300)).toBe(false); // panned off the margin
+    expect(covers(f, { t0: 102, t1: 106 }, 1000, 300)).toBe(false); // zoomed in: too coarse
+    expect(covers(null, { t0: 0, t1: 1 }, 1000, 300)).toBe(false);
+  });
+
+  it("pages the view along while playing", () => {
+    expect(follow({ t0: 0, t1: 20 }, 10, 300)).toEqual({ t0: 0, t1: 20 });
+    const next = follow({ t0: 0, t1: 20 }, 19.5, 300);
+    expect(next.t0).toBeCloseTo(18.5);
+    expect(next.t1 - next.t0).toBeCloseTo(20);
+    expect(follow({ t0: 0, t1: 20 }, 299.9, 300)).toEqual({ t0: 280, t1: 300 });
+  });
+});
+
+describe("rate", () => {
+  it("is one over the median interval between nearby inhales", () => {
+    const inhales = Array.from({ length: 50 }, (_, i) => i * 0.2); // 5 Hz
+    expect(rateAt(inhales, 5)).toBeCloseTo(5);
+    expect(rateAt(inhales, 100)).toBeNull();
+    expect(lowerBound(inhales, 0.3)).toBe(2);
+  });
+});
+
+describe("TraceModel", () => {
+  it("tells subscribers about view and playhead changes, once each", () => {
+    const m = new TraceModel(300, [], 20);
+    const seen = vi.fn();
+    m.subscribe(seen);
+    m.zoom(10, 0.5);
+    m.setView(m.view); // unchanged: no call
+    m.setPlayhead(4);
+    expect(seen.mock.calls).toEqual([["view"], ["playhead"]]);
+    m.reset();
+    expect(m.view).toEqual({ t0: 0, t1: 300 });
+  });
+
+  it("follows the playhead only when asked", () => {
+    const m = new TraceModel(300, [], 20);
+    m.setPlayhead(50);
+    expect(m.view).toEqual({ t0: 0, t1: 20 });
+    m.setPlayhead(50, true);
+    expect(m.view.t0).toBeLessThan(50);
+    expect(m.view.t1).toBeGreaterThan(50);
+    m.setPlayhead(400);
+    expect(m.playhead).toBe(300);
+  });
+});

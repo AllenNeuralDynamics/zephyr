@@ -3,6 +3,7 @@
 import { http, HttpResponse, type PathParams, sse } from "msw";
 import type { FileEntry, Job, MeasureSet, ProjectInfo, Quality, Trace, VideoRow, Windows } from "@/lib/types";
 import { HOME, makeJob, makeProject, makeSession, makeSet, makeTree, type Node } from "./data";
+import { qualityOf, signalAt, traceOf, windowsOf } from "./signal";
 
 const API = "*/api";
 
@@ -86,6 +87,10 @@ export class MockState {
   sets = new Map<string, MeasureSet>();
   jobs: MockJob[] = [];
   seq = 0;
+  /** False: the checkpoint has no quality reference (videos against each other). */
+  reference = true;
+  /** Stems whose frames were not kept: `/crop` answers 404. */
+  uncached = new Set(["811302_span1"]);
 
   node(path: string): Node | null {
     let at: Node | undefined = this.tree;
@@ -110,7 +115,7 @@ export class MockState {
 
   set(name: string): MeasureSet | null {
     if (!this.project) return null;
-    if (!this.sets.has(name) && this.project.sets.some((s) => s.name === name)) this.sets.set(name, makeSet(this.project));
+    if (!this.sets.has(name) && this.project.sets.some((s) => s.name === name)) this.sets.set(name, makeSet(this.project, name));
     return this.sets.get(name) ?? null;
   }
 
@@ -128,13 +133,14 @@ export class MockState {
   }
 }
 
-/** A small gray PNG with a bright blob (frames and crops). */
-async function png(w: number, h: number, seed: number): Promise<ArrayBuffer | null> {
+/** A small gray PNG with a bright blob (frames); `pulse` (about -1..1) swells it (crops). */
+async function png(w: number, h: number, seed: number, pulse = 0): Promise<ArrayBuffer | null> {
   if (typeof OffscreenCanvas === "undefined") return null;
   const c = new OffscreenCanvas(w, h);
   const g = c.getContext("2d");
   if (!g) return null;
-  const grad = g.createRadialGradient(w * (0.6 + 0.05 * (seed % 3)), h * 0.6, 0, w * 0.6, h * 0.6, Math.max(w, h) * 0.7);
+  const cx = w * (0.6 + 0.05 * (seed % 3));
+  const grad = g.createRadialGradient(cx, h * 0.6, 0, w * 0.6, h * 0.6, Math.max(w, h) * (0.7 + 0.08 * pulse));
   grad.addColorStop(0, "#cfd4d5");
   grad.addColorStop(0.2, "#9aa2a4");
   grad.addColorStop(0.5, "#4a5355");
@@ -144,56 +150,10 @@ async function png(w: number, h: number, seed: number): Promise<ArrayBuffer | nu
   return (await c.convertToBlob({ type: "image/png" })).arrayBuffer();
 }
 
-function trace(t0: number, t1: number, px: number, duration: number, stem: string): Trace {
-  const seed = [...stem].reduce((a, c) => a + c.charCodeAt(0), 0);
-  const n = Math.max(1, Math.min(px, Math.round((t1 - t0) * 100)));
-  const dt = (t1 - t0) / n;
-  const t: number[] = [];
-  const lo: number[] = [];
-  const hi: number[] = [];
-  const onset: number[] = [];
-  const f = (x: number) => 4 + 2 * Math.sin(x / 23 + seed);
-  for (let i = 0; i < n; i++) {
-    const a = t0 + i * dt;
-    const ph = 2 * Math.PI * f(a) * a;
-    const y = Math.sin(ph) + 0.3 * Math.sin(2 * ph + 0.6);
-    const spread = dt > 0.02 ? 1.2 : 0.02;
-    t.push(a + dt / 2);
-    lo.push(y - spread);
-    hi.push(y + spread);
-    onset.push(Math.max(0, Math.cos(ph)) ** 8);
-  }
-  const inhales: number[] = [];
-  for (let s = Math.max(0, t0); s < t1; s += 1 / f(s)) inhales.push(s);
-  return { origin: 0, duration, t, lo, hi, onset, inhales, threshold: 0.5 };
-}
-
-const QUALITY: Quality = {
-  has_reference: true,
-  split: true,
-  good_f1: 0.8,
-  measures: [
-    { name: "peak_confidence", label: "Peak confidence" },
-    { name: "inhale_spread", label: "Inhale timing spread" },
-    { name: "flat_breaths", label: "Flat breaths" },
-    { name: "rate_jumps", label: "Rate jumps" },
-  ],
-  rows: {},
-  calibration: {
-    precision: 0.88,
-    ece_raw: 0.07,
-    ece: 0.03,
-    events: 5210,
-    reliability: [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((p, i) => ({ predicted: p, observed: p - 0.02, n: 40 * (i + 1) })),
-  },
+const notPredicted = (set: MeasureSet, stem: string) => {
+  const v = set.videos.find((x) => x.stem === stem);
+  return !v ? err(404, "No such video") : !v.predicted ? err(404, "Not predicted yet") : null;
 };
-for (const m of QUALITY.measures) {
-  QUALITY.rows[m.name] = [
-    { label: "Network right", kind: "good", stem: null, spread: [0.55, 0.72, 0.82, 0.9, 0.97], n: 812 },
-    { label: "Wrong", kind: "poor", stem: null, spread: [0.12, 0.3, 0.45, 0.6, 0.8], n: 97 },
-    { label: "This video", kind: "video", stem: "808728_span1", spread: [0.6, 0.76, 0.84, 0.9, 0.96], n: 30 },
-  ];
-}
 
 export function createHandlers(state = new MockState()) {
   const authed = (request: Request) => {
@@ -434,39 +394,52 @@ export function createHandlers(state = new MockState()) {
     http.get(
       `${API}/measure/sets/:name/videos/:stem/trace`,
       guard(({ params, request }) => {
+        const set = needSet(String(params.name));
+        if (!set) return err(404, "No such set");
+        const stem = String(params.stem);
+        const missing = notPredicted(set, stem);
+        if (missing) return missing;
         const q = new URL(request.url).searchParams;
-        const duration = 300;
-        const t0 = Math.max(0, Number(q.get("t0") ?? 0));
-        const t1 = Math.min(duration, Number(q.get("t1") ?? duration));
-        const px = Number(q.get("px") ?? 1200);
-        return HttpResponse.json(trace(t0, t1, px, duration, String(params.stem)));
+        const num = (k: string) => (q.get(k) === null || q.get(k) === "" ? null : Number(q.get(k)));
+        return HttpResponse.json(traceOf(stem, num("t0"), num("t1"), num("px")) satisfies Trace);
       }),
     ),
 
     http.get(
       `${API}/measure/sets/:name/videos/:stem/crop`,
-      guard(async ({ params }) => {
-        const body = await png(96, 96, String(params.stem).length);
+      guard(async ({ params, request }) => {
+        const set = needSet(String(params.name));
+        if (!set) return err(404, "No such set");
+        const stem = String(params.stem);
+        if (notPredicted(set, stem) || state.uncached.has(stem)) return err(404, "Frames not kept");
+        const t = Number(new URL(request.url).searchParams.get("t") ?? 0);
+        const body = await png(96, 96, stem.length, signalAt(stem, t));
         return body ? HttpResponse.arrayBuffer(body, { headers: { "Content-Type": "image/png" } }) : err(404, "Not cached");
       }),
     ),
 
     http.get(
       `${API}/measure/sets/:name/quality`,
-      guard(({ request }) => {
+      guard(({ params, request }) => {
+        const set = needSet(String(params.name));
+        if (!set) return err(404, "No such set");
+        const stems = set.videos.filter((v) => v.has_qc).map((v) => v.stem);
+        if (!stems.length) return err(404, "No quality reports in this set");
         const g = new URL(request.url).searchParams.get("good_f1");
-        return HttpResponse.json({ ...QUALITY, good_f1: g ? Number(g) : QUALITY.good_f1 });
+        return HttpResponse.json(qualityOf(stems, g ? Number(g) : 0.8, state.reference) satisfies Quality);
       }),
     ),
 
     http.get(
       `${API}/measure/sets/:name/videos/:stem/windows`,
-      guard(() => {
-        const windows: Windows["windows"] = Array.from({ length: 30 }, (_, i) => {
-          const outside = i === 12 || i === 21;
-          return { start: i * 10, end: i * 10 + 10, value: outside ? 0.3 : 0.85, percentile: outside ? 4 : 55, outside };
-        });
-        return HttpResponse.json({ good_range: [0.6, 0.98], windows } satisfies Windows);
+      guard(({ params, request }) => {
+        const set = needSet(String(params.name));
+        if (!set) return err(404, "No such set");
+        const stem = String(params.stem);
+        const missing = notPredicted(set, stem);
+        if (missing) return missing;
+        const measure = new URL(request.url).searchParams.get("measure") ?? "";
+        return HttpResponse.json(windowsOf(stem, measure, state.reference) satisfies Windows);
       }),
     ),
 

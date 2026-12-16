@@ -35,24 +35,31 @@ export function makeProject(root: string, name: string, withSet: boolean): Proje
     root,
     name,
     checkpoints: withSet ? [{ path: `${root}/experiments/side-v3/runs/0/best.pt`, label: "side-v3" }] : [],
-    sets: withSet ? [{ name: "2024-06", videos: 5, placed: 3, predicted: 0 }] : [],
+    sets: withSet
+      ? [
+          { name: "2024-05", videos: 5, placed: 5, predicted: 5 },
+          { name: "2024-06", videos: 5, placed: 3, predicted: 0 },
+        ]
+      : [],
   };
 }
 
-export function makeSet(project: ProjectInfo): MeasureSet {
+/** A set of the five 2024-06 videos; "2024-05" is the one already predicted. */
+export function makeSet(project: ProjectInfo, name = "2024-06"): MeasureSet {
+  const done = name === "2024-05";
   const videos: VideoRow[] = stems.map((stem, i) => ({
     key: btoa(`${HOME}/videos/2024-06/${stem}.mp4`).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_"),
     stem,
     video: `${HOME}/videos/2024-06/${stem}.mp4`,
-    placed: i < 3,
-    by: i < 2 ? "user" : i === 2 ? "auto" : null,
-    score: i === 2 ? 0.81 : null,
-    box: i < 3 ? [330 + i * 6, 210 - i * 4, 160, 160] : null,
-    predicted: false,
-    has_qc: false,
+    placed: done || i < 3,
+    by: done ? (i === 3 ? "auto" : "user") : i < 2 ? "user" : i === 2 ? "auto" : null,
+    score: (done && i === 3) || (!done && i === 2) ? 0.81 : null,
+    box: done || i < 3 ? [330 + i * 6, 210 - i * 4, 160, 160] : null,
+    predicted: done,
+    has_qc: done,
   }));
   return {
-    name: "2024-06",
+    name,
     checkpoint: project.checkpoints[0]?.path ?? `${HOME}/models/side-camera-v3.pt`,
     frame: [640, 480],
     box_size: 160,

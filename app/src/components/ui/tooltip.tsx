@@ -4,7 +4,11 @@ import { cn } from "@/lib/utils";
 
 export const TooltipProvider = TooltipPrimitive.Provider;
 
-/** A short tooltip on any element. Wrap disabled buttons in a span so they still get one. */
+/**
+ * A short tooltip on any element. Wrap disabled buttons in a span so they still get one.
+ * Without `content` it never opens, but keeps the same element tree, so a child whose
+ * tooltip comes and goes is not remounted.
+ */
 export function Tooltip({
   content,
   children,
@@ -16,9 +20,8 @@ export function Tooltip({
   side?: "top" | "right" | "bottom" | "left";
   className?: string;
 }) {
-  if (!content) return <>{children}</>;
   return (
-    <TooltipPrimitive.Root>
+    <TooltipPrimitive.Root {...(content ? {} : { open: false })}>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content

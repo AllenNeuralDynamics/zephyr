@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, getSession } from "@/lib/api";
 import { loadJobs } from "@/lib/jobs";
 import { openProjectFolder } from "@/lib/project";
+import { isTyping } from "@/lib/utils";
 import { Review } from "@/screens/Review";
 import { Snout } from "@/screens/Snout";
 import { Videos } from "@/screens/Videos";
@@ -80,9 +81,7 @@ export function AppShell() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (t && (t.closest("input, textarea, select, [contenteditable=true]") || t.closest("[role=dialog]"))) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
       if (e.key === "l" || e.key === "L") {
         const app = useApp.getState();
         app.setLogOpen(!app.logOpen);

@@ -1,0 +1,170 @@
+// View maths for the Review screen's trace, and the shared model the plot, the seek
+// bar, the crop and the clock follow without React re-rendering (they subscribe).
+
+/** A visible span of the video, in seconds from the trace's origin. */
+export type View = { t0: number; t1: number };
+
+/** The shortest span the view zooms to, in seconds. */
+export const MIN_SPAN = 0.5;
+
+/** Keep a view inside `[0, duration]`, at least `minSpan` long (or the whole video when shorter). */
+export function clampView(view: View, duration: number, minSpan = MIN_SPAN): View {
+  const d = Math.max(0, duration);
+  let span = Math.min(Math.max(view.t1 - view.t0, Math.min(minSpan, d)), d);
+  if (!Number.isFinite(span)) span = d;
+  let t0 = Number.isFinite(view.t0) ? view.t0 : 0;
+  t0 = Math.min(Math.max(t0, 0), d - span);
+  return { t0, t1: t0 + span };
+}
+
+/** Zoom by `factor` (> 1 out, < 1 in) keeping the time `at` where it is on screen. */
+export function zoomAbout(view: View, at: number, factor: number, duration: number, minSpan = MIN_SPAN): View {
+  const span = view.t1 - view.t0;
+  const target = Math.min(Math.max(span * factor, Math.min(minSpan, duration)), duration);
+  const k = span > 0 ? (at - view.t0) / span : 0.5;
+  const t0 = at - k * target;
+  return clampView({ t0, t1: t0 + target }, duration, minSpan);
+}
+
+/** Move the view by `dt` seconds, stopping at either end. */
+export function panBy(view: View, dt: number, duration: number, minSpan = MIN_SPAN): View {
+  return clampView({ t0: view.t0 + dt, t1: view.t1 + dt }, duration, minSpan);
+}
+
+/** A view of `span` seconds centred on `t`. */
+export function centreOn(t: number, span: number, duration: number, minSpan = MIN_SPAN): View {
+  return clampView({ t0: t - span / 2, t1: t + span / 2 }, duration, minSpan);
+}
+
+/**
+ * Where the view goes while playing: unchanged while `t` is inside it (short of the
+ * last 5%), else the next page, with `t` near its left edge.
+ */
+export function follow(view: View, t: number, duration: number): View {
+  const span = view.t1 - view.t0;
+  if (t >= view.t0 && t <= view.t1 - span * 0.05) return view;
+  return clampView({ t0: t - span * 0.05, t1: t - span * 0.05 + span }, duration);
+}
+
+/** How many buckets to ask `/trace` for: one per CSS pixel of the plot, at least 2. */
+export function bucketCount(widthPx: number): number {
+  return Math.max(2, Math.round(Number.isFinite(widthPx) ? widthPx : 0));
+}
+
+/** A span fetched from `/trace`, and the bucket count asked for. */
+export type Fetched = { t0: number; t1: number; px: number };
+
+/** The span (and bucket count) to fetch for a view: the view and one view's width each side. */
+export function fetchSpan(view: View, widthPx: number, duration: number): Fetched {
+  const span = view.t1 - view.t0;
+  const t0 = Math.max(0, view.t0 - span);
+  const t1 = Math.min(duration, view.t1 + span);
+  const perSecond = bucketCount(widthPx) / Math.max(span, 1e-9);
+  return { t0, t1, px: bucketCount((t1 - t0) * perSecond) };
+}
+
+/**
+ * Whether the data fetched still serves a view: it covers the view and a quarter of it
+ * each side (or the video's end), and its buckets are neither twice too coarse nor
+ * twice too fine for the plot's width.
+ */
+export function covers(fetched: Fetched | null, view: View, widthPx: number, duration: number): boolean {
+  if (!fetched) return false;
+  const span = view.t1 - view.t0;
+  const margin = span * 0.25;
+  const need0 = Math.max(0, view.t0 - margin);
+  const need1 = Math.min(duration, view.t1 + margin);
+  const eps = 1e-6 * Math.max(1, duration);
+  if (fetched.t0 > need0 + eps || fetched.t1 < need1 - eps) return false;
+  const have = (fetched.t1 - fetched.t0) / fetched.px; // seconds per bucket
+  const want = span / bucketCount(widthPx);
+  return have <= want * 2 && have >= want / 2;
+}
+
+/** Index of the first value in sorted `xs` that is >= `x`. */
+export function lowerBound(xs: ArrayLike<number>, x: number): number {
+  let lo = 0;
+  let hi = xs.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (xs[mid]! < x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * The breathing rate around `t`, in Hz: one over the median interval between the
+ * inhales within `half` seconds of it. Null with fewer than three inhales there.
+ */
+export function rateAt(inhales: ArrayLike<number>, t: number, half = 3): number | null {
+  const a = lowerBound(inhales, t - half);
+  const b = lowerBound(inhales, t + half);
+  if (b - a < 3) return null;
+  const gaps: number[] = [];
+  for (let i = a + 1; i < b; i++) gaps.push(inhales[i]! - inhales[i - 1]!);
+  gaps.sort((x, y) => x - y);
+  const m = gaps.length;
+  const median = m % 2 ? gaps[(m - 1) / 2]! : (gaps[m / 2 - 1]! + gaps[m / 2]!) / 2;
+  return median > 0 ? 1 / median : null;
+}
+
+type Change = "view" | "playhead";
+type Listener = (change: Change) => void;
+
+/**
+ * One video's view and playhead. The plot, seek bar, crop and clock subscribe and
+ * update themselves imperatively, so panning and playing never re-render React.
+ */
+export class TraceModel {
+  readonly duration: number;
+  /** Every inhale of the video (from the whole-video trace), seconds from origin. */
+  readonly inhales: readonly number[];
+  view: View;
+  playhead = 0;
+  private listeners = new Set<Listener>();
+
+  constructor(duration: number, inhales: readonly number[] = [], initialSpan = 20) {
+    this.duration = Math.max(0, duration);
+    this.inhales = inhales;
+    this.view = clampView({ t0: 0, t1: Math.min(initialSpan, this.duration) }, this.duration);
+  }
+
+  subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private emit(change: Change) {
+    for (const fn of this.listeners) fn(change);
+  }
+
+  setView(view: View) {
+    const next = clampView(view, this.duration);
+    if (next.t0 === this.view.t0 && next.t1 === this.view.t1) return;
+    this.view = next;
+    this.emit("view");
+  }
+
+  zoom(at: number, factor: number) {
+    this.setView(zoomAbout(this.view, at, factor, this.duration));
+  }
+
+  pan(dt: number) {
+    this.setView(panBy(this.view, dt, this.duration));
+  }
+
+  /** The whole video. */
+  reset() {
+    this.setView({ t0: 0, t1: this.duration });
+  }
+
+  /** Move the playhead; with `followView`, page the view along as playing does. */
+  setPlayhead(t: number, followView = false) {
+    const next = Math.min(Math.max(t, 0), this.duration);
+    if (followView) this.setView(follow(this.view, next, this.duration));
+    if (next === this.playhead) return;
+    this.playhead = next;
+    this.emit("playhead");
+  }
+}

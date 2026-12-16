@@ -1,0 +1,68 @@
+// Short value texts for the Measure screens. Numbers are shown in IBM Plex Mono.
+
+/** "1:12", "1:02:03"; seconds are floored. Negative or non-finite values read "0:00". */
+export function formatTime(seconds: number): string {
+  const s = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+/**
+ * A time-axis tick: "1:12" when ticks are a second or more apart, else with as many
+ * decimals as the spacing needs ("1:12.25").
+ */
+export function formatTick(seconds: number, step: number): string {
+  if (step >= 1 || !Number.isFinite(step) || step <= 0) return formatTime(Math.round(seconds));
+  const decimals = Math.min(3, Math.max(1, Math.ceil(-Math.log10(step) - 1e-9)));
+  const whole = Math.floor(seconds + 1e-9);
+  const frac = (seconds - whole).toFixed(decimals).slice(1); // ".25"
+  return `${formatTime(whole)}${frac.startsWith(".") ? frac : ""}`;
+}
+
+/** A value with about three significant digits: 0.96, 0.142, 12.3, 1234. */
+export function formatValue(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "–";
+  const a = Math.abs(v);
+  if (a === 0) return "0";
+  if (a >= 100) return String(Math.round(v));
+  if (a >= 10) return v.toFixed(1);
+  if (a >= 0.1) return v.toFixed(2);
+  return v.toPrecision(2);
+}
+
+/** "5.2 Hz", or "– Hz" when unknown. */
+export function formatHz(rate: number | null): string {
+  return rate === null || !Number.isFinite(rate) ? "– Hz" : `${rate.toFixed(1)} Hz`;
+}
+
+/** 0.9 → "90%" */
+export function formatPercent(p: number): string {
+  return `${Math.round(p * 100)}%`;
+}
+
+const SET_NAME = /^[A-Za-z0-9._-]{1,64}$/;
+
+/** True when the server accepts this as a set name. */
+export function isSetName(name: string): boolean {
+  return SET_NAME.test(name) && name !== "." && name !== "..";
+}
+
+/**
+ * A set name from a folder's name: characters the server refuses become "-", and a
+ * suffix ("-2", "-3"…) keeps it apart from the names already taken.
+ */
+export function uniqueSetName(base: string, taken: readonly string[]): string {
+  let clean = base
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^[-.]+|-+$/g, "")
+    .slice(0, 60);
+  if (!clean) clean = "videos";
+  const used = new Set(taken);
+  if (!used.has(clean)) return clean;
+  for (let i = 2; ; i++) {
+    const name = `${clean}-${i}`;
+    if (!used.has(name)) return name;
+  }
+}
