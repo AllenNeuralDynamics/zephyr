@@ -95,6 +95,17 @@ export type ListSaved = ListText & {
   job: Job | null;       // `annotate --prepare` when a video of the list has no cached frame yet
 };
 
+export type OutputFile = {
+  name: string;
+  kind: "prediction" | "report" | "settings" | "list" | "other";  // .prediction.parquet | .qc.json, .qc.parquet | predictions.json | videos.toml, crops.json, .clip.toml | anything else
+  size: number;            // bytes
+  modified: string;        // ISO, server clock
+  stem: string | null;     // the video it belongs to, when its name says so
+  listed: boolean | null;  // that video is in the set's list; null: no video, or the list does not load
+};
+export type Outputs = { folder: string;      // the set's folder on the server
+                        files: OutputFile[] };  // files only, no subfolder: predictions, reports, settings, lists, other; each by name
+
 // Shapes the contract gives inline in its route table.
 export type LogChunk = { lines: string[]; next: number };
 export type LogPage = { entries: LogEntry[]; next: number };

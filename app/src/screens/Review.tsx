@@ -2,6 +2,7 @@ import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chips } from "@/components/Chips";
 import { Name } from "@/components/Name";
+import { OutputsDialog } from "@/components/OutputsDialog";
 import { Player } from "@/components/Player";
 import { QualityPanel } from "@/components/QualityPanel";
 import { SeekBar } from "@/components/SeekBar";
@@ -85,6 +86,7 @@ export function Review() {
   const [marks, setMarks] = useState<Marks>(loadMarks);
   const [playing, setPlaying] = useState(false);
   const [driven, setDriven] = useState(false);
+  const [outputsOpen, setOutputsOpen] = useState(false);
 
   useEffect(() => {
     if (!setName) return;
@@ -168,7 +170,7 @@ export function Review() {
   const step = useCallback((d: number) => setIndex((i) => Math.min(Math.max(0, i + d), Math.max(0, videos.length - 1))), [videos.length]);
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keys.current = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e) || outputsOpen) return;
     const k = e.key.toLowerCase();
     if (k === "n") step(1);
     else if (k === "p") step(-1);
@@ -261,6 +263,9 @@ export function Review() {
         <Button aria-pressed={panel} title="Compare with videos with a known answer (Q)" onClick={() => setPanel(!panel)} disabled={!stem}>
           Compare
         </Button>
+        <Button onClick={() => setOutputsOpen(true)} disabled={!setName} title="The files written for this set, on the server">
+          See output folder
+        </Button>
         <Button variant="primary" onClick={exportZip} disabled={!current || videos.length === 0} title="Download the predictions">
           Export
         </Button>
@@ -336,6 +341,7 @@ export function Review() {
           </div>
         </div>
       )}
+      {setName && <OutputsDialog setName={setName} open={outputsOpen} onOpenChange={setOutputsOpen} onDownload={exportZip} />}
       {stem && (
         <SidePanel open={panel}>
           <QualityPanel

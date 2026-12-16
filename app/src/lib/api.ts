@@ -1,5 +1,5 @@
 // One typed function per route of the API contract (app/PLAN.md).
-import type { Clock, CopyMade, CopyPlan, Fragments, Outside } from "./types";
+import type { Clock, CopyMade, CopyPlan, Fragments, Outputs, Outside } from "./types";
 import type {
   ApiErrorBody,
   Job,
@@ -260,6 +260,9 @@ export const getOutside = (name: string, measure: string, goodF1?: number) =>
   request<Outside>("GET", `${setPath(name)}/outside`, { query: { measure, good_f1: goodF1 } });
 
 export const exportUrl = (name: string) => apiUrl(`${setPath(name)}/export.zip`);
+
+/** The files of the set's folder on the server (read-only). */
+export const getOutputs = (name: string) => request<Outputs>("GET", `${setPath(name)}/outputs`);
 
 /** The original video file, for a `<video>` element (the server answers `Range` requests). */
 export const mediaUrl = (name: string, stem: string) => apiUrl(`${setPath(name)}/videos/${enc(stem)}/media`);

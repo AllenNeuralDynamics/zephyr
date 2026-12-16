@@ -124,6 +124,8 @@ export class MockState {
   seq = 0;
   /** False: the checkpoint has no quality reference (videos against each other). */
   reference = true;
+  /** By set: videos taken out of its list whose prediction files stay in its folder. */
+  leftovers = new Map<string, string[]>([["2024-05", ["806527_span3"]]]);
   /** Stems whose frames were not kept: `/crop` answers 404. */
   uncached = new Set(["811302_span1"]);
 

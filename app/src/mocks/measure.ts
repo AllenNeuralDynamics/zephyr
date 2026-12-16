@@ -2,7 +2,7 @@
 // its `clock`, and adding or removing videos of a set; and round 3's clip list as text
 // (read, save, check files). Spread into `createHandlers`.
 import { http, HttpResponse } from "msw";
-import type { Clock, CopyMade, CopyPlan, Job, ListSaved, MeasureSet, VideoRow } from "@/lib/types";
+import type { Clock, CopyMade, CopyPlan, Job, ListSaved, MeasureSet, OutputFile, Outputs, VideoRow } from "@/lib/types";
 import type { MockState } from "./handlers";
 import faceUrl from "./face.mp4?url";
 import { rowTiming } from "./data";
@@ -158,6 +158,31 @@ export function parseList(text: string): Parsed {
   const bare = clips.findIndex((c) => !c.video);
   if (bare >= 0) return { error: `1 validation error for ClipList\nclip.${bare}\n  Value error, a clip needs a video or a thermistor` };
   return { clips };
+}
+
+/**
+ * The files the mock server's set folder holds: each predicted video's prediction and
+ * report, those of videos taken out of the list (`left`, still there), then
+ * `predictions.json` once anything is predicted, and the lists.
+ */
+export function outputsOf(root: string, set: MeasureSet, left: readonly string[] = []): Outputs {
+  const now = Date.now();
+  const at = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  const files: OutputFile[] = [];
+  const perVideo = (stem: string, i: number, listed: boolean, qc: boolean) => {
+    const length = recording(stem).duration;
+    files.push({ name: `${stem}.prediction.parquet`, kind: "prediction", size: Math.round(length * 60 * 19), modified: at(42 + i * 3), stem, listed });
+    if (qc) files.push({ name: `${stem}.qc.json`, kind: "report", size: 18_000 + Math.round(length * 31), modified: at(41 + i * 3), stem, listed });
+  };
+  const done = set.videos.filter((v) => v.predicted);
+  done.forEach((v, i) => perVideo(v.stem, i, true, v.has_qc));
+  left.forEach((stem, i) => perVideo(stem, done.length + i + 30, false, true));
+  if (done.length || left.length) files.push({ name: "predictions.json", kind: "settings", size: 1_204, modified: at(40), stem: null, listed: null });
+  files.push({ name: "crops.json", kind: "list", size: 2_310, modified: at(50), stem: null, listed: null });
+  files.push({ name: "videos.toml", kind: "list", size: listOf(set).length, modified: at(50), stem: null, listed: null });
+  const rank = { prediction: 0, report: 1, settings: 2, list: 3, other: 4 };
+  files.sort((a, b) => rank[a.kind] - rank[b.kind] || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  return { folder: `${root}/predictions/${set.name}`, files };
 }
 
 export function measureHandlers(state: MockState) {
@@ -363,6 +388,13 @@ export function measureHandlers(state: MockState) {
       return HttpResponse.json(made);
     }),
 
+    http.get(`${API}/measure/sets/:name/outputs`, ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      const set = state.set(String(params.name));
+      if (!set || !state.project) return err(404, `no set ${String(params.name)} in predictions/`);
+      return HttpResponse.json(outputsOf(state.project.root, set, state.leftovers.get(set.name)));
+    }),
+
     http.post(`${API}/measure/sets/:name/videos/remove`, async ({ request, params }) => {
       if (!authed(request)) return err(401, "Open the link zephyr app printed");
       const set = state.set(String(params.name));
@@ -374,6 +406,8 @@ export function measureHandlers(state: MockState) {
       if (set.videos.every((v) => gone.has(v.key)))
         return err(400, "the list is unchanged: 1 validation error for ClipList\nclip\n  List should have at least 1 item after validation, not 0");
       const names = set.videos.filter((v) => gone.has(v.key)).map((v) => `${v.stem}.mp4`);
+      const kept = set.videos.filter((v) => gone.has(v.key) && v.predicted).map((v) => v.stem);
+      state.leftovers.set(set.name, [...(state.leftovers.get(set.name) ?? []), ...kept]);
       set.videos = set.videos.filter((v) => !gone.has(v.key));
       state.summarise(set);
       state.addLog("app", "info", `Took ${names.join(", ")} out of ${set.name} (the files are kept)`);

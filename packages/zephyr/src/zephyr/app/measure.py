@@ -1738,4 +1738,67 @@ def measure_router(state: AppState) -> APIRouter:
             headers={"Content-Disposition": f'attachment; filename="{name}.zip"'},
         )
 
+    @router.get("/sets/{name}/outputs")
+    def outputs(name: str) -> dict:
+        """The files of the set's folder (``predict --out``), read-only: predictions
+        first, then the rest; each with the video it belongs to where its name says
+        so, and whether that video is still in the set's list."""
+        files = sets.files(name, listed=False)
+        try:
+            current = listed(files)
+        except ApiError:  # a list that does not load: membership unknown
+            current = None
+        return {
+            "folder": posix(files.folder),
+            "files": output_files(files.folder, current),
+        }
+
     return router
+
+
+OUTPUT_KINDS = (
+    (PREDICTION_SUFFIX, "prediction"),
+    (QC_SUFFIX, "report"),
+    (".qc.parquet", "report"),
+    (".clip.toml", "list"),
+)
+"""Per-video files of a set's folder, by suffix: what ``predict`` writes (with
+``--quality-control``, and ``--video``'s one-clip list)."""
+
+
+def output_files(folder: Path, current: set[str] | None) -> list[dict]:
+    """The contract's ``OutputFile`` for each file of *folder* (not hidden, not a
+    folder, no recursion): predictions, reports, ``predictions.json``, the lists,
+    then anything else, each by name. *current*
+    is the stems of the set's list (None: unknown)."""
+    from datetime import UTC, datetime
+
+    found = []
+    for path in folder.iterdir():
+        if path.name.startswith(".") or not path.is_file():
+            continue
+        try:
+            stat = path.stat()
+        except OSError:
+            continue
+        kind, stem = "other", None
+        for suffix, named in OUTPUT_KINDS:
+            if path.name.endswith(suffix) and len(path.name) > len(suffix):
+                kind, stem = named, path.name[: -len(suffix)]
+                break
+        else:
+            if path.name in (SETTINGS, VIDEO_LIST, CROPS):
+                kind = "settings" if path.name == SETTINGS else "list"
+        found.append(
+            {
+                "name": path.name,
+                "kind": kind,
+                "size": stat.st_size,
+                "modified": datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(),
+                "stem": stem,
+                "listed": None if stem is None or current is None else stem in current,
+            }
+        )
+    rank = {"prediction": 0, "report": 1, "settings": 2, "list": 3, "other": 4}
+    found.sort(key=lambda f: (rank[f["kind"]], f["name"].lower()))
+    return found

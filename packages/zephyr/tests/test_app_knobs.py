@@ -2,6 +2,8 @@
 set, editing a set's clip list as text and checking its files, and the bounds of the
 predict request's advanced fields."""
 
+import re
+
 import pytest
 
 pytest_plugins = ["_app"]
@@ -172,6 +174,20 @@ def test_an_invalid_list_is_refused_with_the_loaders_message(client, tmp_path):
         assert path.read_bytes() == before  # unchanged
     load(ClipList, path, check_files=False)  # and still loads
     assert not path.with_name("videos.toml.part").exists()
+
+
+def test_a_toml_error_names_its_line_as_the_editor_reads_it(client, tmp_path):
+    # The editor marks the line of "(at line N, column M)"; a field error names none.
+    path = make_list(client, tmp_path)
+    version = measure.list_version(path.read_bytes())
+    url = "/api/measure/sets/mice/list"
+    text = path.read_text().replace("[derive]", "[derive")
+    bad = client.put(url, json={"text": text, "version": version}).json()["detail"]
+    line = text.splitlines().index("[derive") + 1
+    assert re.search(rf"\(at line {line}, column \d+\)", bad), bad
+    text = path.read_text().replace("target_size = [64, 48]", "target_size = 3")
+    field = client.put(url, json={"text": text, "version": version}).json()["detail"]
+    assert "at line" not in field, field
 
 
 def test_a_valid_list_is_saved_and_a_changed_file_is_not_overwritten(

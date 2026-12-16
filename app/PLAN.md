@@ -603,3 +603,29 @@ open set's network (full path on hover) with **Change network…** (also in File
 switcher shows each set's network. Change network states the new set's name
 (`<set>-<network>`, editable, checked), how many videos, and whether the crops come
 along, then lands on Snout.
+
+## Round 6: TOML highlighting, choosing the visible window, the output folder
+
+The owner's words: "I want highlight in the text files since they are tomls"; on the
+Breathing step "to be able to select with drag and drop the window I want to see and
+set the window size I want to see at any given time"; and "a button that is called 'see
+output folder' that shows all the output parquet files that were created".
+
+### Contract additions (types in `app/src/lib/types.ts` must match)
+
+```ts
+type OutputFile = {
+  name: string;
+  kind: "prediction" | "report" | "settings" | "list" | "other";  // .prediction.parquet | .qc.json, .qc.parquet | predictions.json | videos.toml, crops.json, .clip.toml | anything else
+  size: number;            // bytes
+  modified: string;        // ISO, server clock
+  stem: string | null;     // the video it belongs to, when its name says so
+  listed: boolean | null;  // that video is in the set's list; null: no video, or the list does not load
+};
+type Outputs = { folder: string;      // the set's folder on the server
+                 files: OutputFile[] };  // files only, no subfolder: predictions, reports, settings, lists, other; each by name
+```
+
+| Route | Does |
+| --- | --- |
+| `GET /measure/sets/{name}/outputs` | `Outputs`: the set's folder (`predictions/<name>/`, found by the set's name, never a client path), its files only (hidden ones and subfolders skipped). Read-only: nothing is moved, deleted or sent; the files themselves download only through `export.zip`. A file of a video taken out of the list stays, `listed: false` |

@@ -120,7 +120,22 @@ that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes t
 4. **Breathing.** One video at a time: the crop at the playhead, the breathing trace,
    the inhales marked along the top, and a bar of the whole video. **Quality** opens
    the quality-control panel. **Export** downloads the set's predictions and reports
-   as a zip.
+   as a zip. **See output folder** lists the files of the set's folder on the server
+   (below).
+
+## The output folder
+
+**See output folder** on the Breathing step lists what is in the set's folder,
+`predictions/<name>/`, on the server: the `.prediction.parquet` files first, then the
+quality-control reports, `predictions.json` and the set's lists, each with its size and
+when it was written, and the video it belongs to. The folder's full path is above the
+list, with **Copy**.
+
+- It only lists: nothing is opened, moved or deleted, and the server may be another
+  machine, so no file manager is opened. **Download zip** is **Export**'s zip.
+- A video taken out of the set keeps its files in the folder; they are listed, marked
+  **not in the set**.
+- A set not predicted yet says so; predict it from Snout.
 
 ## A set's videos
 
