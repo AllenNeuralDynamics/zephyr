@@ -4,6 +4,7 @@ jobs routes and the built front end."""
 import json
 import sys
 import time
+from datetime import datetime
 
 import pytest
 
@@ -160,8 +161,32 @@ def test_opening_a_folder_that_is_not_a_project_asks_first(client, tmp_path):
     assert (empty / "experiments").is_dir()
     session = client.get("/api/session").json()
     assert session["project"]["root"] == empty.resolve().as_posix()
-    assert session["recent"][0] == {"path": empty.resolve().as_posix(), "name": "empty"}
+    recent = session["recent"][0]
+    assert recent | {"opened": None} == {
+        "path": empty.resolve().as_posix(),
+        "name": "empty",
+        "opened": None,
+    }
+    assert datetime.fromisoformat(recent["opened"]).tzinfo is not None
     assert client.post("/api/project/open", json={"path": "../x"}).status_code == 400
+
+
+def test_recent_projects_are_at_most_five_newest_first_with_when_opened(tmp_path):
+    recent = tmp_path / "config" / "app.json"
+    old = tmp_path / "old"
+    old.mkdir()
+    recent.parent.mkdir(parents=True)
+    recent.write_text(  # saved before `opened` was recorded
+        json.dumps({"recent": [{"path": old.as_posix(), "name": "old"}]})
+    )
+    state = AppState(project=None, token="t", recent_file=recent)
+    assert state.recent() == [{"path": old.as_posix(), "name": "old", "opened": None}]
+    for k in range(7):
+        state.open_project(tmp_path / f"p{k}", create=True)
+    shown = state.recent()
+    assert [r["name"] for r in shown] == ["p6", "p5", "p4", "p3", "p2"]
+    opened = [datetime.fromisoformat(r["opened"]) for r in shown]
+    assert opened == sorted(opened, reverse=True)
 
 
 def test_recent_projects_persist_in_the_config_file_not_the_project(tmp_path):

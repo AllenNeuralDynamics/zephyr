@@ -9,6 +9,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ..config import ClipList, load
@@ -23,6 +24,8 @@ PREDICTION_SUFFIX = ".prediction.parquet"
 imports torch)."""
 RECENT = 10
 """Recent projects remembered."""
+SHOWN = 5
+"""Recent projects the session lists."""
 
 
 class ApiError(Exception):
@@ -116,20 +119,33 @@ class AppState:
         return self.project
 
     def recent(self) -> list[dict]:
-        """Recent projects, newest first, those whose folder is gone left out."""
+        """The contract's ``Recent`` entries: at most :data:`SHOWN`, newest first,
+        those whose folder is gone left out; ``opened`` is None for an entry saved
+        before it was recorded."""
+        return self._saved()[:SHOWN]
+
+    def _saved(self) -> list[dict]:
         try:
             saved = json.loads(self.recent_file.read_text(encoding="utf-8"))["recent"]
         except (OSError, ValueError, KeyError, TypeError):
             return []
         return [
-            {"path": str(r["path"]), "name": str(r["name"])}
+            {
+                "path": str(r["path"]),
+                "name": str(r["name"]),
+                "opened": r["opened"] if isinstance(r.get("opened"), str) else None,
+            }
             for r in saved
             if isinstance(r, dict) and Path(str(r.get("path"))).is_dir()
         ]
 
     def remember(self, root: Path) -> None:
-        entry = {"path": posix(root), "name": Path(root).name}
-        recent = [entry] + [r for r in self.recent() if r["path"] != entry["path"]]
+        entry = {
+            "path": posix(root),
+            "name": Path(root).name,
+            "opened": datetime.now(UTC).isoformat(),
+        }
+        recent = [entry] + [r for r in self._saved() if r["path"] != entry["path"]]
         try:
             saved = json.loads(self.recent_file.read_text(encoding="utf-8"))
             if not isinstance(saved, dict):
