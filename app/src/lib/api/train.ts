@@ -5,6 +5,7 @@
 // `restart` (runs_exist), `rescore` (rescore), `confirm_cache` (cache_space).
 import { apiUrl, enc, request } from "../api";
 import type {
+  CacheNeed,
   ExperimentSaved,
   ExperimentSummary,
   ExperimentText,
@@ -48,6 +49,9 @@ export const createExperiment = (body: NewExperiment) =>
 
 export const readExperiment = (name: string) => request<ExperimentText>("GET", `${experimentPath(name)}/text`);
 
+/** What preprocessing the experiment's lists would add to its cache; nothing written. */
+export const getCacheNeed = (name: string) => request<CacheNeed>("GET", `${experimentPath(name)}/cache`);
+
 export type SaveExperiment = { text: string; version: string | null; overwrite?: boolean; replace?: boolean };
 /**
  * Save the experiment's text (`version: null` makes a new one). In this order:
@@ -82,6 +86,14 @@ export const getSnippets = (jobId: string) => request<Snippets>("GET", `/jobs/${
 export const getRuns = (experiment?: string) => request<RunSummary[]>("GET", "/train/runs", { query: { experiment } });
 
 const runPath = (id: string) => `/train/runs/${enc(id)}`;
+
+/** A run folder's id: its path (forward slashes), URL-safe base64 of its UTF-8, no padding. */
+export function runIdOf(path: string): string {
+  const bytes = new TextEncoder().encode(path.replace(/\\/g, "/").replace(/\/+$/, ""));
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
 
 export const getRun = (id: string) => request<RunSummary>("GET", runPath(id));
 

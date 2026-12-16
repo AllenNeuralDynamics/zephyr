@@ -1438,6 +1438,16 @@ export function trainHandlers(state: MockState) {
       }),
     ),
     http.get(
+      `${API}/train/experiments/:name/cache`,
+      guarded(({ params }) => {
+        const e = experiments.get(String(params.name));
+        if (!e) return err(404, `no experiment experiments/${params.name}.toml`);
+        runs.forEach(advance);
+        const cached = runs.some((r) => r.rows.length) && e.name === TRAIN_EXPERIMENT;
+        return ok(cached ? { need_bytes: 0, free_bytes: 182_000_000_000, todo: 0, cached: 5, unknown: 0 } : { need_bytes: 2_140_000_000, free_bytes: 182_000_000_000, todo: 4, cached: 1, unknown: 0 });
+      }),
+    ),
+    http.get(
       `${API}/train/experiments/:name/text`,
       guarded(({ params }) => {
         const e = experiments.get(String(params.name));

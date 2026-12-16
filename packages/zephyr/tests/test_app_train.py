@@ -284,6 +284,10 @@ def test_a_smoke_run_through_the_api(client, data):
     assert need["todo"] == 3 and need["need_bytes"] > 0 and need["free_bytes"] > 0, {
         k: need[k] for k in ("todo", "cached", "unknown")
     }
+    shown = ok(client.get("/api/train/experiments/held-out/cache"))
+    counts = ("need_bytes", "todo", "cached", "unknown")
+    assert {k: shown[k] for k in counts} == {k: need[k] for k in counts}
+    assert shown["free_bytes"] > 0
 
     body = {"experiment": "held-out", "mode": "smoke", "device": "cpu"}
     asked(client.post("/api/train/runs", json=body), "cache_space")
@@ -294,6 +298,8 @@ def test_a_smoke_run_through_the_api(client, data):
     assert queued["queued"] or queued["running"] or queued["trained"]
     record = finished(client, started)
     assert [j.command for j in record.jobs] == ["preprocess", "run"]
+    cached = ok(client.get("/api/train/experiments/held-out/cache"))
+    assert (cached["todo"], cached["cached"]) == (0, 3)
     shown = ok(client.get(f"/api/jobs/{record.id}/snippets"))["snippets"]
     assert (
         shown and {"epoch", "clips"} <= set(shown[0]) and shown[0]["clips"][0]["signal"]
