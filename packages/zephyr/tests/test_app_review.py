@@ -1,6 +1,8 @@
 """The browser app's review routes on a prediction written by hand (no network): the
 trace's DSP peaks, troughs and rate, the original video (``media``) and its clock."""
 
+import itertools
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -190,7 +192,7 @@ def test_fragments_lists_a_fragmented_mp4s_pieces(tmp_path):
     assert len(pieces) == 6  # 3 s, a keyframe each half second
     assert found["init"] == [0, pieces[0][1]]
     assert pieces[-1][2] <= video.stat().st_size  # an mfra may follow
-    for (_, _, end), (_, start, _) in zip(pieces, pieces[1:], strict=False):
+    for (_, _, end), (_, start, _) in itertools.pairwise(pieces):
         assert end == start  # each fragment ends where the next starts
     assert [t for t, _, _ in pieces] == pytest.approx([0, 0.5, 1, 1.5, 2, 2.5])
     data = video.read_bytes()
