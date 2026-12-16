@@ -43,6 +43,8 @@ models; this file only says what must not be done.
   from its editor is loaded by zephyr's own loader first and never replaces a file
   changed since it was read without asking (`409 list_changed`). Change network writes
   a new set's folder only (`409 set_exists` when it exists), never the set it copies.
+  An existing experiment is replaced only from its text editor, when the user says so
+  (`409 experiment_exists` until `replace`); never by a form or another route.
 - It never re-predicts, fills the cache or makes a project without asking: the server
   answers `409` with a `reason`, the UI asks, then repeats the call with the confirming
   field.

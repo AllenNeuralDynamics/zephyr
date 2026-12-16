@@ -283,6 +283,46 @@ It asks before it:
 - makes a set for another network (**Change network…**), saying first what it holds;
 - throws away unsaved edits to a list.
 
+## Training (server side only)
+
+The server already holds the Train path: making a clip list, placing its crops,
+labelling its breathing, the split, training and results. **Its screens are not built
+yet**, so none of this shows in the browser; until they land, train in
+[`zephyr gui`](app.md). The routes are listed in `app/PLAN.md` ("The Train path").
+
+- **Lists.** A Train list is a clip list at the project's root, `<name>.toml`, as the
+  desktop app's Clips page writes it (`zephyr clips scan` without a network). Its crop
+  size and frame ("Downsample to": native, 1/2, 1/3, 1/4 or any size) are free, unlike
+  a Measure set's, which the network fixes. Every crop change is saved to the list at
+  once, as in the desktop Boxes window.
+- **Labels.** The desktop Breathing page's editor: per video its detector and
+  parameters, Include/Exclude, Reviewed, exclude and include spans (with undo), the
+  bulk tools (a detector for all, Auto, suggestions and their thresholds, clearing
+  spans) and the same numbers and distributions. Changes stay on the server until
+  **Save**, which writes the list exactly as the desktop Save does, comments kept.
+- **Split.** An experiment is `experiments/<name>.toml`: written from the form (train,
+  stop-early and test sessions, seeds, epochs, steps per epoch, device, precision, data
+  workers) or from the text editor, which checks it with zephyr's own loader first.
+- **Train.** A smoke run, a run or a resume, as `zephyr run` in a child process, with
+  its traces saved for Results. A run's progress is its `history.json`, sent to the
+  browser as it grows, with the validation snippets a run prints (never saved).
+- **Results.** Each run's scores by session and clip, its curves, a test clip's saved
+  trace against its sensor, and scoring again (its test groups, or another list).
+  **Use this network** hands the run's `best.pt` to the Measure path.
+
+It asks before it:
+
+- makes a list whose file exists (it never does: choose another name);
+- saves labels or a list over a file changed on the server since it was read;
+- replaces an existing experiment: only from the text editor, when you say so. Runs
+  trained from it keep their own `config.json`;
+- trains again where runs (or smoke runs) exist, which deletes them;
+- resumes when that scores finished runs again, or scores a run again, replacing its
+  scores;
+- fills the feature cache, saying how much space it takes and how much the drive has.
+
+It never trains into a folder outside the project's `runs/`.
+
 ## Snout keys
 
 | Key | Does |
