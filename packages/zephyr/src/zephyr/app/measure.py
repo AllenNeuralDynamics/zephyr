@@ -36,9 +36,10 @@ from ..annotate import (
     downsample,
     load_recording_frames,
     open_state,
+    recordings_of,
     save_boxes,
 )
-from ..clips import EACH_VIDEO
+from ..clips import EACH_VIDEO, update_clip_list
 from ..config import Derive
 from ..gui.jobs import Job
 from ..gui.project import Project, cache_need, preview_scan
@@ -48,8 +49,12 @@ from .decimate import envelope, means
 from .files import checked_path
 from .state import PREDICTION_SUFFIX, VIDEO_LIST, ApiError, AppState, posix
 
-NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$")
 """A set's name: its folder under ``predictions/``."""
+DEVICES = {"CON", "PRN", "AUX", "NUL"} | {
+    f"{port}{k}" for port in ("COM", "LPT") for k in range(1, 10)
+}
+"""Names Windows keeps for devices, whatever follows a dot."""
 CROPS = "crops.json"
 QC_SUFFIX = ".qc.json"
 """A video's quality-control report (``quality_control.report.REPORT``)."""
@@ -99,10 +104,14 @@ def recording_of(key: str) -> str:
 
 
 def set_name(name: str) -> str:
-    if not NAME.match(name) or name in (".", ".."):
+    if not NAME.match(name):
         raise ApiError(
-            400, f"set name {name!r}: 1 to 64 letters, digits, '.', '_' or '-'"
+            400,
+            f"set name {name!r}: 1 to 64 letters, digits, '.', '_' or '-', "
+            "starting and ending with a letter or digit",
         )
+    if name.split(".", 1)[0].upper() in DEVICES:
+        raise ApiError(400, f"set name {name!r} is a name Windows keeps for a device")
     return name
 
 
@@ -210,6 +219,11 @@ class NewSet(BaseModel):
     checkpoint: str
     frame_rate: float | None = Field(default=None, allow_inf_nan=False)
     replace: bool = False
+
+
+class NewVideos(BaseModel):
+    paths: list[str]
+    frame_rate: float | None = Field(default=None, allow_inf_nan=False)
 
 
 class Centre(BaseModel):
@@ -464,7 +478,13 @@ class Sets:
     def video(self, files: SetFiles, stem: str) -> Path:
         """The original video of the set's list named *stem* (never a path from the
         client): ``404`` when the list has none."""
-        checked_stem(stem)
+        videos = self.videos(files)
+        if checked_stem(stem) not in videos:
+            raise ApiError(404, f"no video {stem} in predictions/{files.name}")
+        return videos[stem]
+
+    def videos(self, files: SetFiles) -> dict[str, Path]:
+        """The videos of the set's list by stem (cached while the list is unchanged)."""
         key = (files.list, _stamp(files.list))
         videos = self._videos.get(key)
         if videos is None:
@@ -474,9 +494,17 @@ class Sets:
                 raise ApiError(400, f"cannot read predictions/{files.name}: {exc}")
             videos = {c.video.stem: c.video for c in clips if c.video is not None}
             self._remember(self._videos, key, videos)
-        if stem not in videos:
-            raise ApiError(404, f"no video {stem} in predictions/{files.name}")
-        return videos[stem]
+        return videos
+
+    def predicted(self, files: SetFiles, suffix: str = PREDICTION_SUFFIX) -> list[Path]:
+        """The files of the set's folder ending *suffix* that belong to a video of
+        its current list (a video taken out keeps its files, which no longer count)."""
+        stems = self.videos(files)
+        return sorted(
+            path
+            for path in files.folder.glob(f"*{suffix}")
+            if path.name[: -len(suffix)] in stems
+        )
 
     def probe(self, video: Path) -> tuple[int, float]:
         """The container's frame count and duration (ffprobe; cached while the file
@@ -525,6 +553,24 @@ class Sets:
         return self._remember(self._entries, key, found)
 
 
+def _checked_rate(rate: float | None) -> float | None:
+    if rate is not None and rate <= 0:
+        raise ApiError(400, f"{rate:g} is not a frame rate (frames per second)")
+    return rate
+
+
+def _no_timestamps(lacking: list[str]) -> ApiError:
+    """The refusal of videos without a timestamps file when no frame rate is given:
+    a rate is never guessed."""
+    return ApiError(
+        400,
+        f"{len(lacking)} video(s) have no timestamps file (<name>.parquet "
+        f"beside each); give their frames per second: {', '.join(lacking)}",
+        "no_timestamps",
+        videos=lacking,
+    )
+
+
 def _free_bytes(folder: Path) -> int:
     """Free space on the drive that holds *folder* (or would)."""
     drive = folder
@@ -567,21 +613,13 @@ def measure_router(state: AppState) -> APIRouter:
             raise ApiError(404, f"{folder.as_posix()} is not a folder")
         if not checkpoint.is_file():
             raise ApiError(400, f"no checkpoint {checkpoint.as_posix()}")
-        rate = body.frame_rate
-        if rate is not None and rate <= 0:
-            raise ApiError(400, f"{rate:g} is not a frame rate (frames per second)")
+        rate = _checked_rate(body.frame_rate)
         found = preview_scan(folder, glob, SCAN)
         if not found:
             raise ApiError(400, f"no videos match {glob} in {folder.as_posix()}")
         lacking = [f.video.name for f in found if not f.timestamps]
         if lacking and rate is None:
-            raise ApiError(
-                400,
-                f"{len(lacking)} video(s) have no timestamps file (<name>.parquet "
-                f"beside each); give their frames per second: {', '.join(lacking)}",
-                "no_timestamps",
-                videos=lacking,
-            )
+            raise _no_timestamps(lacking)
         files = SetFiles(name, project.predictions_dir / name)
         with sets.lock(files):
             replaced = files.list.exists()
@@ -615,6 +653,87 @@ def measure_router(state: AppState) -> APIRouter:
     def get_set(name: str) -> dict:
         files = sets.files(name)
         with sets.lock(files):
+            return sets.measure_set(files, sets.opened(files))
+
+    @router.post("/sets/{name}/videos")
+    def add_videos(name: str, body: NewVideos) -> dict:
+        """Add videos to the list (as the Qt Videos tab does), then cache a frame of
+        each for its crop (``annotate --prepare``)."""
+        files = sets.files(name)
+        project = sets.project
+        rate = _checked_rate(body.frame_rate)
+        if not body.paths:
+            raise ApiError(400, "no videos to add")
+        paths = [checked_path(p, "video") for p in body.paths]
+        missing = [p.as_posix() for p in paths if not p.is_file()]
+        if missing:
+            raise ApiError(404, f"no video file {', '.join(missing)}")
+        with sets.lock(files):
+            clip_list = project.load_list(files.list)
+            listed = {c.video.resolve() for c in clip_list.resolve() if c.video}
+            new = list(
+                dict.fromkeys(p.resolve() for p in paths if p.resolve() not in listed)
+            )
+            if not new:
+                raise ApiError(
+                    400, f"every video given is in predictions/{name} already"
+                )
+            derive = clip_list.derive
+            lacking = []
+            for video in new:
+                fields = derive.fields(video)
+                stamps = fields and video.parent / derive.timestamps.format(**fields)
+                if not (stamps and stamps.is_file()):
+                    lacking.append(video.name)
+            if lacking and rate is None:
+                raise _no_timestamps(lacking)
+            try:
+                update_clip_list(files.list, add=new, unlabelled=True, frame_rate=rate)
+            except ValueError as exc:
+                raise ApiError(400, f"the list is unchanged: {exc}") from None
+            sets.forget(files)
+            state.log.add(
+                "app",
+                f"Added {len(new)} video(s) to {name}: "
+                + ", ".join(v.name for v in new),
+            )
+            prepare = [str(files.list), "--prepare"]
+            prepare += ["--frame-dir", str(project.frames_dir)]
+            record = state.jobs.submit(
+                [Job("annotate", prepare, project.root)],
+                f"Reading the videos added to {name}",
+            )
+        return {"job": record.to_json()}
+
+    @router.delete("/sets/{name}/videos/{key}")
+    def remove_video(name: str, key: str) -> dict:
+        """Take a recording's videos out of the list; their prediction files stay."""
+        files = sets.files(name)
+        wanted = recording_of(key)
+        with sets.lock(files):
+            clips = sets.project.load_list(files.list).resolve()
+            found = [
+                r
+                for r in recordings_of([c for c in clips if c.video])
+                if r.key == wanted
+            ]
+            if not found:
+                raise ApiError(404, f"no video {key!r} in predictions/{name}")
+            gone = {clip.video for clip in found[0].clips}
+            try:
+                update_clip_list(files.list, remove=gone)
+            except ValueError as exc:
+                raise ApiError(400, f"the list is unchanged: {exc}") from None
+            sets.forget(files)
+            meta = sets.meta(files)
+            if wanted in (meta.get("crops") or {}):
+                del meta["crops"][wanted]
+                sets.write_meta(files, meta)
+            state.log.add(
+                "app",
+                f"Took {', '.join(sorted(v.name for v in gone))} out of {name} "
+                "(its predictions are kept)",
+            )
             return sets.measure_set(files, sets.opened(files))
 
     @router.get("/sets/{name}/frames/{key}.png")
@@ -699,7 +818,7 @@ def measure_router(state: AppState) -> APIRouter:
                     "unplaced",
                     videos=unplaced,
                 )
-            done = list(files.folder.glob(f"*{PREDICTION_SUFFIX}"))
+            done = sets.predicted(files)
             if done and body.restart is None:
                 raise ApiError(
                     409,
@@ -951,9 +1070,8 @@ def measure_router(state: AppState) -> APIRouter:
 
     @router.get("/sets/{name}/export.zip")
     def export(name: str) -> Response:
-        files = sets.files(name, listed=False)
-        found = sorted(files.folder.glob(f"*{PREDICTION_SUFFIX}"))
-        found += sorted(files.folder.glob(f"*{QC_SUFFIX}"))
+        files = sets.files(name)
+        found = sets.predicted(files) + sets.predicted(files, QC_SUFFIX)
         if not found:
             raise ApiError(404, f"no predictions in predictions/{name}")
         buffer = io.BytesIO()

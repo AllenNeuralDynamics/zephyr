@@ -9,6 +9,7 @@ import zipfile
 
 import cv2
 import numpy as np
+import pandas as pd
 import pytest
 from _synthetic import HAS_FFMPEG, make_dataset, write_experiment
 
@@ -145,10 +146,11 @@ def test_measure_needs_an_open_project(tmp_path):
 def test_a_set_name_is_plain(client, trained, tmp_path):
     folder = videos(trained, tmp_path / "videos")
     body = {"folder": folder.as_posix(), "checkpoint": checkpoint(trained)}
-    for name in ("../x", "..", ".", "a/b", "", "x" * 65, "a b"):
+    for name in ("../x", "..", ".", "a/b", "", "x" * 65, "a b", "..x", "x.", "con"):
         response = client.post("/api/measure/sets", json=body | {"name": name})
         assert response.status_code == 400, name
-    assert client.get("/api/measure/sets/..x").status_code == 404  # plain, absent
+    assert client.get("/api/measure/sets/..x").status_code == 400
+    assert client.get("/api/measure/sets/x..y").status_code == 404  # plain, absent
     assert client.zephyr.jobs.all() == []
 
 
@@ -239,12 +241,16 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     rows = client.get("/api/measure/sets/mice").json()["videos"]
     assert [r["by"] for r in rows] == ["user", "auto"]
 
-    (out / f"other{measure.PREDICTION_SUFFIX}").write_bytes(b"")
+    (out / f"other{measure.PREDICTION_SUFFIX}").write_bytes(b"")  # not in the list
+    response = client.post("/api/measure/sets/mice/predict", json={})
+    assert (response.status_code, response.json()["reason"]) == (409, "cache_space")
+    (out / f"{STEMS[0]}{measure.PREDICTION_SUFFIX}").write_bytes(b"")
     response = client.post("/api/measure/sets/mice/predict", json={})
     assert (response.status_code, response.json()["reason"]) == (
         409,
         "predictions_exist",
     )
+    assert response.json()["count"] == 1
     response = client.post("/api/measure/sets/mice/predict", json={"restart": True})
     assert (response.status_code, response.json()["reason"]) == (409, "cache_space")
     assert response.json()["need_bytes"] > 0 and response.json()["free_bytes"] > 0
@@ -269,7 +275,11 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     assert 0 <= trace["t"][0] <= trace["duration"] / 50
     assert all(0 <= t <= trace["duration"] for t in trace["inhales"])
     assert trace["threshold"] in (0.05, 0.3, 0.6)
-    assert trace["peaks"] and trace["troughs"]  # a 3 Hz breath, found by the DSP
+    from zephyr.signal import trace_events  # the tiny network's trace is near flat
+
+    table = pd.read_parquet(out / f"{STEMS[0]}{measure.PREDICTION_SUFFIX}")
+    peaks, troughs = trace_events(table["time"].to_numpy(), table["signal"].to_numpy())
+    assert (len(trace["peaks"]), len(trace["troughs"])) == (len(peaks), len(troughs))
     assert len(trace["rate"]["t"]) == len(trace["rate"]["hz"]) <= 50
     assert all(0 <= t <= trace["duration"] for t in trace["peaks"] + trace["troughs"])
     span = client.get(
@@ -309,6 +319,8 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     wrong = f"/api/measure/sets/mice/videos/{STEMS[0]}/windows?measure=nope"
     assert client.get(wrong).status_code == 400
 
+    (out / f"other{measure.PREDICTION_SUFFIX}").write_bytes(b"")  # not in the list
+    (out / f"other{measure.QC_SUFFIX}").write_text("{}")
     exported = client.get("/api/measure/sets/mice/export.zip")
     assert exported.status_code == 200
     assert exported.headers["content-type"] == "application/zip"
@@ -348,6 +360,32 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     assert any(e["source"] == "output" and e["job"] == record.id for e in logged)
 
 
+def test_set_names_start_and_end_plainly_and_are_no_windows_device():
+    for good in ("a", "mice", "Mice_2.b-c", "x" * 64, "console", "com10"):
+        assert measure.set_name(good) == good
+    for bad in (
+        "-x",
+        "x-",
+        ".x",
+        "x.",
+        "_x",
+        "con",
+        "CON",
+        "nul.txt",
+        "Com1",
+        "lpt9.a",
+    ):
+        with pytest.raises(measure.ApiError):
+            measure.set_name(bad)
+
+
+def test_a_stem_is_a_plain_file_name():
+    assert measure.checked_stem("video_face_1_part_1") == "video_face_1_part_1"
+    for bad in ("", ".", "..", "a/b", "a\\b", "C:x", "a:b", "a\0b"):
+        with pytest.raises(measure.ApiError):
+            measure.checked_stem(bad)
+
+
 def test_beyond_counts_only_the_worse_side():
     good = (0.4, 0.8)
     assert measure.beyond(0.3, good, "higher") and not measure.beyond(
@@ -357,3 +395,52 @@ def test_beyond_counts_only_the_worse_side():
     assert not measure.beyond(0.3, good, None) and not measure.beyond(0.9, good, None)
     assert not measure.beyond(None, good, "higher")
     assert not measure.beyond(0.3, None, "higher")
+
+
+def test_videos_are_added_to_a_set_and_taken_out_of_it(client, trained, tmp_path):
+    folder = videos(trained, tmp_path / "videos")
+    make_set(client, trained, folder, glob=f"{STEMS[0]}.mp4")
+    out = client.zephyr.project.predictions_dir / "mice"
+    more = tmp_path / "more"
+    more.mkdir()
+    bare = more / f"{STEMS[1]}.mp4"
+    shutil.copy(trained / "data" / bare.name, bare)  # no timestamps beside it
+    url = "/api/measure/sets/mice/videos"
+    jobs = len(client.zephyr.jobs.all())
+    refused = client.post(url, json={"paths": [bare.as_posix()]})
+    assert (refused.status_code, refused.json()["reason"]) == (400, "no_timestamps")
+    assert refused.json()["videos"] == [bare.name] and bare.name in refused.text
+    for wrong in (["relative.mp4"], [(more / "gone.mp4").as_posix()], []):
+        assert client.post(url, json={"paths": wrong}).status_code in (400, 404)
+    assert len(client.zephyr.jobs.all()) == jobs  # nothing guessed, nothing started
+
+    added = client.post(url, json={"paths": [bare.as_posix()], "frame_rate": 60})
+    record = finished(client, added)
+    assert record.to_json()["command"] == "annotate"
+    found = client.get("/api/measure/sets/mice").json()
+    assert [v["stem"] for v in found["videos"]] == list(STEMS)
+    new = found["videos"][1]
+    assert (new["placed"], new["video"]) == (False, bare.resolve().as_posix())
+    png(client.get(f"/api/measure/sets/mice/frames/{new['key']}.png"))  # cached
+    rates = {
+        c.video.stem: c.frame_rate
+        for c in load(ClipList, out / "videos.toml").resolve()
+    }
+    assert rates == {STEMS[0]: None, STEMS[1]: 60.0}
+    again = client.post(url, json={"paths": [bare.as_posix()], "frame_rate": 60})
+    assert again.status_code == 400  # in the set already
+
+    kept = out / f"{STEMS[1]}{measure.PREDICTION_SUFFIX}"
+    kept.write_bytes(b"")
+    removed = client.delete(f"/api/measure/sets/mice/videos/{new['key']}")
+    assert removed.status_code == 200, removed.text
+    assert [v["stem"] for v in removed.json()["videos"]] == [STEMS[0]]
+    listed = load(ClipList, out / "videos.toml").resolve()
+    assert [c.video.stem for c in listed] == [STEMS[0]]
+    assert kept.exists()  # its prediction is kept
+    assert (
+        client.delete(f"/api/measure/sets/mice/videos/{new['key']}").status_code == 404
+    )
+    texts = [e["text"] for e in client.zephyr.log.since(0)[0]]
+    assert f"Added 1 video(s) to mice: {bare.name}" in texts
+    assert f"Took {bare.name} out of mice (its predictions are kept)" in texts
