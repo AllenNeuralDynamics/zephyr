@@ -19,6 +19,8 @@ export type ProjectInfo = {
   root: string; name: string;
   checkpoints: { path: string; label: string }[];   // the project's best.pt files
   sets: SetSummary[];                                // predictions/<name>/videos.toml
+  lists: ListSummary[];                              // the Train path's clip lists: <root>/*.toml
+  experiments: string[];                             // experiments/*.toml, by stem
 };
 export type SetSummary = { name: string; videos: number; placed: number; predicted: number;
   checkpoint: string | null };                       // the network the set is for (crops.json), if it says
@@ -113,3 +115,143 @@ export type PreviewVideo = { path: string; name: string; has_timestamps: boolean
 export type Preview = { videos: PreviewVideo[] };
 export type JobStarted = { job: Job };
 export type ApiErrorBody = { detail: string; reason?: string; [key: string]: unknown };
+
+// The Train path (PLAN.md, "The Train path").
+export type StepState = { state: "todo" | "partly" | "done"; detail: string };
+export type ListSummary = {
+  name: string; path: string;            // <project>/<name>.toml
+  clips: number; sensed: number; boxed: number; groups: number;   // clips in use; with a sensor; with a crop; sessions
+  error: string | null;                  // it does not load (or its name is not one the app uses)
+  steps: { clips: StepState; boxes: StepState; labels: StepState };   // the Qt project panel's
+};
+export type FrameChoice = { label: string; divisor: number; size: [number, number] | null };
+export type TrainPreview = {
+  videos: { path: string; name: string; group: string | null; has_timestamps: boolean; has_sensor: boolean }[];
+  groups: number; native: [number, number] | null;   // the first video's size
+  frames: FrameChoice[];                              // native, 1/2, 1/3, 1/4
+};
+export type TrainVideoRow = {                   // one recording (its clips are its parts)
+  key: string; stem: string; label: string; group: string; video: string;
+  sensor: boolean;                       // it has a sensor file
+  placed: boolean; by: "user" | "auto" | null; score: number | null;
+  box: [number, number, number, number] | null;
+  excluded: boolean;                     // marked exclude (Boxes' x): not in use
+  timestamps: boolean | null; frame_rate: number | null; duration: number | null;
+  frame: [number, number] | null; input_scale: number;   // as VideoRow
+  parts: { stem: string; video: string; own: boolean;    // own: a crop of its own
+           box: [number, number, number, number] | null; frame: [number, number] }[];
+};
+export type BoxSet = {
+  name: string; frame: [number, number]; native: [number, number];
+  box_size: number; step: number; min_box: number;       // 8, 16
+  divisors: FrameChoice[];
+  placed: number; total: number;                          // recordings in use
+  missing: string[];                                      // videos without a cached frame
+  videos: TrainVideoRow[];
+};
+export type GroupsInfo = { list: string; groups: { name: string; clips: number; sensed: number; excluded: number }[] };
+
+// Labels. Times are seconds from the clip's first sensor sample (`origin`).
+export type Detector = { method: string; params: Record<string, number> };
+export type DetectorSchema = { name: string; doc: string;
+  params: { name: string; default: number; gt: number | null; ge: number | null; lt: number | null; le: number | null }[] };
+export type ThresholdSchema = { name: string; label: string; default: number };
+export type Selection = "include" | "exclude" | null;
+export type LabelVideo = {
+  key: string; name: string; stem: string; group: string;
+  video: string | null; thermistor: string;
+  method: string; changed: boolean;      // its detector; changed: not the list's
+  custom: boolean;                       // it has a detector of its own
+  selection: Selection; reviewed: boolean;
+  dirty: boolean;                        // changed since the last save
+  spans: { exclude: number; include: number };   // counts
+};
+export type Work = { text: string; done: number; total: number };
+export type Labels = {
+  name: string; path: string;
+  modified: boolean;                     // unsaved changes
+  stale: boolean;                        // the list changed on disk since read (Save asks)
+  list_events: Detector | null;          // the list's [events]
+  pending_events: boolean;               // Auto set a new [events], written on Save
+  default_detector: Detector;            // what Auto gives (clips scan's)
+  band: [number, number];                // 2-15 Hz: "Reset band"
+  added: number; removed: number;        // videos added / removed, unsaved
+  detectors: DetectorSchema[]; thresholds: ThresholdSchema[];
+  videos: LabelVideo[]; work: Work | null;
+};
+export type Spans = { exclude: [number, number][]; include: [number, number][] };
+export type LabelAnalysis = {
+  key: string; origin: number; band: [number, number];
+  counts: { inhales: number; exhales: number; breaths: number; mean_rate: number | null;
+            outside: number; ii_breaks: number; ee_breaks: number };   // the five counts and more
+  rate_hist: { edges: number[]; inside: number[]; outside: number[]; mean: number | null };
+  ie_hist: { edges: number[]; counts: number[]; median: number | null };
+  ei_hist: { edges: number[]; counts: number[]; median: number | null };
+  events: { t: number[]; kind: ("inhale" | "exhale")[]; rate: (number | null)[]; flagged: boolean[] };
+  spans: Spans;
+  detector: Detector & { custom: boolean; changed: boolean };
+  selection: Selection; reviewed: boolean; dirty: boolean; can_undo: boolean; modified: boolean;
+  took_ms?: number;                      // PUT .../detector only: the recompute's time
+};
+export type Envelope = { t: number[]; lo: number[]; hi: number[] };
+export type Marks = { t: number[]; raw: number[]; proc: number[] };
+export type LabelTrace = {
+  key: string; origin: number; duration: number; fs: number;
+  raw: Envelope; proc: Envelope;                         // at most px buckets each
+  rate: { t: number[]; hz: number[]; binned: boolean; width: number };   // binned: bin means at centres; else a step from each breath
+  amplitude: { t: number[]; v: number[] };
+  rate_flags: { t: number[]; hz: number[] };             // breaths outside the band
+  flagged: { t: number[]; proc: number[] };              // their inhales on the processed trace
+  markers: boolean;                                      // the span is at most 60 s
+  inhale: Marks | null; exhale: Marks | null;            // null when !markers
+  spans: Spans;
+};
+export type LabelMetrics = { metrics: string[]; rows: ({ key: string } & Record<string, number | null>)[];
+                      mean: Record<string, number | null>; used: number; excluded: number; took_s: number };
+export type Suggestions = {
+  rows: { key: string; current: Selection; reviewed: boolean; suggested: "include" | "exclude";
+          snr_db: number | null; consistency_z: number | null; good_frac: number | null;
+          artifacts: number; accepted_s: number | null; include_spans: number; reason: string }[];
+  snr_threshold: number | null; include: number; exclude: number; took_s?: number };
+
+// Split, Train, Results
+export type Split = { train: string[]; val: string[]; test: string[]; name: string };
+export type ExperimentSummary = {
+  name: string; path: string; error: string | null;
+  folds: { name: string; train: string[]; val: string[] | null; val_fraction: number | null;
+           test: Record<string, string[]>; epochs: number; steps_per_epoch: number }[];
+  seeds: number[]; lists: string[]; output_dir: string | null;
+  inside: boolean;                       // its runs land under the project's runs/
+  runs: { real: number; smoke: number; trained: number; scored: number };
+  machine: { device: string | null; amp: string | null; num_workers: number | null } | null;
+};
+export type ExperimentText = { text: string; version: string };
+export type ExperimentSaved = ExperimentText & { experiment: ExperimentSummary };
+export type RunSummary = {
+  id: string; label: string; path: string;
+  experiment: string | null; fold: string | null; seed: number | null;   // null: no experiment of the project names it
+  smoke: boolean; inside: boolean;
+  status: string;                        // gui.project.run_status: "12 of 40 epochs, best.pt from epoch 9, not scored" ("" before its first epoch)
+  epochs: number; planned: number | null; best_epoch: number | null; seconds_per_epoch: number | null;
+  trained: boolean; finished: boolean; stopped: boolean; queued: boolean; running: boolean;
+  checkpoint: string | null;             // best.pt: what "Use this network" hands to Measure
+  scores: string[];                      // "test" (evaluation.json) and each scores/<list>.json
+  modified: string;
+};
+export type HistoryRow = { epoch: number; train_loss?: number | null; val_loss?: number | null; xcorr?: number | null;
+                    inhale_f1?: number | null; exhale_f1?: number | null; ema_xcorr?: number | null;
+                    since_best?: number | null; seconds?: number | null; [key: string]: number | boolean | null | undefined };
+export type History = { rows: HistoryRow[]; next: number };
+export type RunStarted = { job: Job; runs: string[] };   // the run ids it trains
+export type RunScores = {
+  source: string; file: string; head_threshold: number | null;
+  measures: { name: string; label: string }[];
+  groups: { name: string; recordings: number; summary: Record<string, number | null> }[];
+  clips: { group: string | null; clip_id: string | null; values: Record<string, number | null> }[];
+  summary: Record<string, number | null>;
+};
+export type ScoredTrace = { clip: string; origin: number; duration: number;
+  prediction: Envelope; truth: Envelope | null; onset: { t: number[]; hi: number[] } | null;
+  threshold: number | null; inhale: number[]; truth_inhale: number[] | null };
+export type Snippet = { epoch: number; clips: { clip_id: string; time: number[]; truth: number[]; signal: number[];
+  onset: number[]; truth_inhale: number[]; inhale: number[]; scores: Record<string, number> }[] };

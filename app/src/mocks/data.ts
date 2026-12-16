@@ -1,5 +1,6 @@
 // Made-up, contract-shaped state for the mock server. Nothing here reaches the real app.
 import type { FileEntry, Job, LogEntry, MeasureSet, ProjectInfo, Recent, Session, VideoRow } from "@/lib/types";
+import { TRAIN_EXPERIMENT, TRAIN_STEMS, trainListSummary } from "./train";
 
 export const HOME = "/home/ana";
 
@@ -53,6 +54,15 @@ export function makeTree(): Node {
             "new-study": dir(),
           }),
           videos: dir({
+            "2024-05-sessions": dir(
+              Object.fromEntries(
+                TRAIN_STEMS.flatMap((s, i) => [
+                  [`${s}_FaceCamera.mp4`, video(260 + i * 21)],
+                  [`${s}_FaceCamera_timestamps.csv`, { kind: "file", size: 64_000 } as Node],
+                  ...(i === 4 ? [] : [[`${s}_thermistor.parquet`, { kind: "file", size: 720_000 } as Node]]),
+                ]),
+              ),
+            ),
             "2024-06": dir(Object.fromEntries(stems.map((s, i) => [`${s}.mp4`, video(180 + i * 37)]))),
             "2024-07": dir({ "812001_span1.mp4": video(240), "812001_span1_timestamps.csv": { kind: "file", size: 91_000 } }),
             "all-sessions": bigFolder(),
@@ -83,6 +93,8 @@ export function makeProject(root: string, name: string, withSet: boolean): Proje
           { name: "2024-06", videos: 5, placed: 3, predicted: 0, checkpoint: net },
         ]
       : [],
+    lists: withSet ? [trainListSummary(root)] : [],
+    experiments: withSet ? [TRAIN_EXPERIMENT] : [],
   };
 }
 

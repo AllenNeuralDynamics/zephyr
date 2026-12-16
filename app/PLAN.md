@@ -668,3 +668,289 @@ Beside the overview, **Window length in seconds**: shows the length on every vie
 change, Enter applies a typed length about the centre, clamped (`trace.spanView`), with
 presets 1 s, 5 s, 10 s, 30 s, 1 min, All. All of it moves the one `TraceModel` view, so
 `/trace` is still asked once the view settles (80 ms debounce), never per mouse move.
+
+## The Train path (server, contract and mocks; screens to come)
+
+The owner's words: after Videos and Snout, the Train path is **Labels**, **Split**,
+**Train** and **Results**; Labels is the Qt Breathing editor with everything visible
+(option B of `app/design/labels-options.html`); "as long as users override the file
+themselves" an existing experiment may be replaced from the text editor; on the Train
+path the Snout step's crop size and "Downsample to" are free; Results ends with "use
+this network".
+
+### How the two paths share a project
+
+One project folder, as the desktop app's: the Train path's **lists** are the clip lists
+at its root (`<project>/<name>.toml`, what the Qt Clips page writes: `clips scan`
+without `--checkpoint`, so nothing is fixed by a network); `experiments/<name>.toml`,
+`frames/`, `cache/` and `runs/<experiment>/[smoke/]<fold>/seed-<n>/` are shared with the
+Qt app, which opens the same folder. The Measure path's sets stay in
+`predictions/<set>/`. `ProjectInfo` gains `lists` and `experiments`; `checkpoints`
+already holds every `best.pt` under `runs/`, so a run trained here is a network the
+Measure path offers at once. **Use this network** is `RunSummary.checkpoint` handed to
+the existing `POST /measure/sets` (New inference project) or
+`POST /measure/sets/{name}/copy` (Change network); no new route.
+
+Routes live in three modules, all under `/api/train`, all behind the token:
+`app/lists.py` (lists, their crops: Videos and Snout), `app/labels.py` (Labels),
+`app/train.py` (Split, Train, Results). `Lists` (one `BoxState` per list, under a lock)
+is shared by the three routers.
+
+### The screens (2-3 lines each; built later)
+
+- **Videos** (Train): a folder, its files' naming (`[derive]`: pattern, timestamps,
+  thermistor), preview (session and sensor per video), the frame ("Downsample to":
+  native, 1/2, 1/3, 1/4 or W×H), a name; makes the list and caches one frame each.
+- **Snout** (Train): the Measure Snout screen on a `BoxSet`, with -/+ (8 px), the frame
+  choices, exclude, copy previous, own crop per part, input scale and frame rate per
+  video enabled (they are disabled on Measure, where the network fixes them).
+- **Labels**: option B. Left: videos with marks and filters; centre: raw, processed,
+  rate+amplitude and overview tracks with spans and markers; right: Events/Spans tabs,
+  counts, three distributions with the band, the detector and its parameters, marks,
+  previous/next; Methods and Selection tabs for the bulk tools; Save.
+- **Split**: the list's sessions into train / stop-early / test (percentages and draw,
+  or by hand), seeds, epochs, steps per epoch, device, precision, data workers, a
+  name; Write experiment. **Edit as text** opens the experiment in the list editor.
+- **Train**: the experiment, Smoke run / Run / Resume, snippets on/off (clips ×
+  seconds), each ask answered in place; the running run's curves (train/val loss,
+  xcorr, F1s) from its history stream, the snippet gallery, the job log, Cancel.
+- **Results**: runs (real, then smoke), per run its scores by group and by clip, the
+  curves, a clip's saved trace against its sensor, Score its test groups / Score on
+  another list, **Use this network**.
+
+### Contract (types in `app/src/lib/types.ts` must match)
+
+```ts
+type ProjectInfo = { …; lists: ListSummary[]; experiments: string[] };   // root *.toml; experiments/*.toml stems
+type StepState = { state: "todo" | "partly" | "done"; detail: string };
+type ListSummary = {
+  name: string; path: string;            // <project>/<name>.toml
+  clips: number; sensed: number; boxed: number; groups: number;   // clips in use; with a sensor; with a crop; sessions
+  error: string | null;                  // it does not load (or its name is not one the app uses)
+  steps: { clips: StepState; boxes: StepState; labels: StepState };   // the Qt project panel's
+};
+type FrameChoice = { label: string; divisor: number; size: [number, number] | null };
+type TrainPreview = {
+  videos: { path: string; name: string; group: string | null; has_timestamps: boolean; has_sensor: boolean }[];
+  groups: number; native: [number, number] | null;   // the first video's size
+  frames: FrameChoice[];                              // native, 1/2, 1/3, 1/4
+};
+type TrainVideoRow = {                   // one recording (its clips are its parts)
+  key: string; stem: string; label: string; group: string; video: string;
+  sensor: boolean;                       // it has a sensor file
+  placed: boolean; by: "user" | "auto" | null; score: number | null;
+  box: [number, number, number, number] | null;
+  excluded: boolean;                     // marked exclude (Boxes' x): not in use
+  timestamps: boolean | null; frame_rate: number | null; duration: number | null;
+  frame: [number, number] | null; input_scale: number;   // as VideoRow
+  parts: { stem: string; video: string; own: boolean;    // own: a crop of its own
+           box: [number, number, number, number] | null; frame: [number, number] }[];
+};
+type BoxSet = {
+  name: string; frame: [number, number]; native: [number, number];
+  box_size: number; step: number; min_box: number;       // 8, 16
+  divisors: FrameChoice[];
+  placed: number; total: number;                          // recordings in use
+  missing: string[];                                      // videos without a cached frame
+  videos: TrainVideoRow[];
+};
+type GroupsInfo = { list: string; groups: { name: string; clips: number; sensed: number; excluded: number }[] };
+
+// Labels. Times are seconds from the clip's first sensor sample (`origin`).
+type Detector = { method: string; params: Record<string, number> };
+type DetectorSchema = { name: string; doc: string;
+  params: { name: string; default: number; gt: number | null; ge: number | null; lt: number | null; le: number | null }[] };
+type ThresholdSchema = { name: string; label: string; default: number };
+type Selection = "include" | "exclude" | null;
+type LabelVideo = {
+  key: string; name: string; stem: string; group: string;
+  video: string | null; thermistor: string;
+  method: string; changed: boolean;      // its detector; changed: not the list's
+  custom: boolean;                       // it has a detector of its own
+  selection: Selection; reviewed: boolean;
+  dirty: boolean;                        // changed since the last save
+  spans: { exclude: number; include: number };   // counts
+};
+type Work = { text: string; done: number; total: number };
+type Labels = {
+  name: string; path: string;
+  modified: boolean;                     // unsaved changes
+  stale: boolean;                        // the list changed on disk since read (Save asks)
+  list_events: Detector | null;          // the list's [events]
+  pending_events: boolean;               // Auto set a new [events], written on Save
+  default_detector: Detector;            // what Auto gives (clips scan's)
+  band: [number, number];                // 2-15 Hz: "Reset band"
+  added: number; removed: number;        // videos added / removed, unsaved
+  detectors: DetectorSchema[]; thresholds: ThresholdSchema[];
+  videos: LabelVideo[]; work: Work | null;
+};
+type Spans = { exclude: [number, number][]; include: [number, number][] };
+type LabelAnalysis = {
+  key: string; origin: number; band: [number, number];
+  counts: { inhales: number; exhales: number; breaths: number; mean_rate: number | null;
+            outside: number; ii_breaks: number; ee_breaks: number };   // the five counts and more
+  rate_hist: { edges: number[]; inside: number[]; outside: number[]; mean: number | null };
+  ie_hist: { edges: number[]; counts: number[]; median: number | null };
+  ei_hist: { edges: number[]; counts: number[]; median: number | null };
+  events: { t: number[]; kind: ("inhale" | "exhale")[]; rate: (number | null)[]; flagged: boolean[] };
+  spans: Spans;
+  detector: Detector & { custom: boolean; changed: boolean };
+  selection: Selection; reviewed: boolean; dirty: boolean; can_undo: boolean; modified: boolean;
+  took_ms?: number;                      // PUT .../detector only: the recompute's time
+};
+type Envelope = { t: number[]; lo: number[]; hi: number[] };
+type Marks = { t: number[]; raw: number[]; proc: number[] };
+type LabelTrace = {
+  key: string; origin: number; duration: number; fs: number;
+  raw: Envelope; proc: Envelope;                         // at most px buckets each
+  rate: { t: number[]; hz: number[]; binned: boolean; width: number };   // binned: bin means at centres; else a step from each breath
+  amplitude: { t: number[]; v: number[] };
+  rate_flags: { t: number[]; hz: number[] };             // breaths outside the band
+  flagged: { t: number[]; proc: number[] };              // their inhales on the processed trace
+  markers: boolean;                                      // the span is at most 60 s
+  inhale: Marks | null; exhale: Marks | null;            // null when !markers
+  spans: Spans;
+};
+type LabelMetrics = { metrics: string[]; rows: ({ key: string } & Record<string, number | null>)[];
+                      mean: Record<string, number | null>; used: number; excluded: number; took_s: number };
+type Suggestions = {
+  rows: { key: string; current: Selection; reviewed: boolean; suggested: "include" | "exclude";
+          snr_db: number | null; consistency_z: number | null; good_frac: number | null;
+          artifacts: number; accepted_s: number | null; include_spans: number; reason: string }[];
+  snr_threshold: number | null; include: number; exclude: number; took_s?: number };
+
+// Split, Train, Results
+type Split = { train: string[]; val: string[]; test: string[]; name: string };
+type ExperimentSummary = {
+  name: string; path: string; error: string | null;
+  folds: { name: string; train: string[]; val: string[] | null; val_fraction: number | null;
+           test: Record<string, string[]>; epochs: number; steps_per_epoch: number }[];
+  seeds: number[]; lists: string[]; output_dir: string | null;
+  inside: boolean;                       // its runs land under the project's runs/
+  runs: { real: number; smoke: number; trained: number; scored: number };
+  machine: { device: string | null; amp: string | null; num_workers: number | null } | null;
+};
+type ExperimentText = { text: string; version: string };
+type ExperimentSaved = ExperimentText & { experiment: ExperimentSummary };
+type RunSummary = {
+  id: string; label: string; path: string;
+  experiment: string | null; fold: string | null; seed: number | null;   // null: no experiment of the project names it
+  smoke: boolean; inside: boolean;
+  status: string;                        // gui.project.run_status: "12 of 40 epochs, best.pt from epoch 9, not scored" ("" before its first epoch)
+  epochs: number; planned: number | null; best_epoch: number | null; seconds_per_epoch: number | null;
+  trained: boolean; finished: boolean; stopped: boolean; queued: boolean; running: boolean;
+  checkpoint: string | null;             // best.pt: what "Use this network" hands to Measure
+  scores: string[];                      // "test" (evaluation.json) and each scores/<list>.json
+  modified: string;
+};
+type HistoryRow = { epoch: number; train_loss?: number | null; val_loss?: number | null; xcorr?: number | null;
+                    inhale_f1?: number | null; exhale_f1?: number | null; ema_xcorr?: number | null;
+                    since_best?: number | null; seconds?: number | null; [key: string]: number | boolean | null | undefined };
+type History = { rows: HistoryRow[]; next: number };
+type RunStarted = { job: Job; runs: string[] };   // the run ids it trains
+type RunScores = {
+  source: string; file: string; head_threshold: number | null;
+  measures: { name: string; label: string }[];
+  groups: { name: string; recordings: number; summary: Record<string, number | null> }[];
+  clips: { group: string | null; clip_id: string | null; values: Record<string, number | null> }[];
+  summary: Record<string, number | null>;
+};
+type ScoredTrace = { clip: string; origin: number; duration: number;
+  prediction: Envelope; truth: Envelope | null; onset: { t: number[]; hi: number[] } | null;
+  threshold: number | null; inhale: number[]; truth_inhale: number[] | null };
+type Snippet = { epoch: number; clips: { clip_id: string; time: number[]; truth: number[]; signal: number[];
+  onset: number[]; truth_inhale: number[]; inhale: number[]; scores: Record<string, number> }[] };
+```
+
+Lists and crops (`/api/train`, `app/lists.py`):
+
+| Route | Does |
+| --- | --- |
+| `GET /train/lists` | `ListSummary[]` |
+| `POST /train/preview {folder, glob?, pattern?, timestamps?, thermistor?}` | `TrainPreview`; a pattern that does not compile: `400 bad_naming` |
+| `POST /train/lists {name, folder, glob?, pattern?, timestamps?, thermistor?, divisor? \| target_size?, frame_rate?}` | `{job}`: `clips scan` (no `--checkpoint`) then `annotate --prepare`, label `Reading the videos of <name>`. A name that is not 1-64 of `[A-Za-z0-9._-]`: `400`; names not matching the pattern: `400 bad_naming` with `videos`; no timestamps and no `frame_rate`: `400 no_timestamps` with `videos`; `<name>.toml` exists: `409 list_exists` |
+| `GET /train/lists/{name}/list`, `PUT … {text, version, overwrite?}` | `ListText` / `ListSaved`, as a set's list: `400 invalid_list`, `409 list_changed` with `version`; `outdated` is always `[]` (nothing is predicted) |
+| `POST /train/lists/{name}/check` | `{job}`: `clips check` |
+| `GET /train/lists/{name}/groups` | `GroupsInfo`: the sessions in use, in file order |
+| `GET /train/lists/{name}/boxes` | `BoxSet`; frames not cached: `400 not_prepared` (then `POST …/frames/prepare`) |
+| `POST /train/lists/{name}/frames/prepare` | `{job}`: `annotate --prepare` |
+| `GET /train/lists/{name}/frames/{key}.png?part=` | that part's cached frame at its frame size |
+| `PUT /train/lists/{name}/boxes/{key} {cx, cy, part?}` | place (Boxes' click), save; `BoxSet` |
+| `DELETE /train/lists/{name}/boxes/{key}?part=` | remove (`r`), save; `BoxSet` |
+| `POST /train/lists/{name}/boxes/{key}/exclude {value}` | `x`; `BoxSet` |
+| `POST /train/lists/{name}/boxes/{key}/copy-previous` | `c`; `BoxSet` |
+| `POST /train/lists/{name}/boxes/{key}/own {value, part}` | `o`: that part's own crop; `BoxSet` |
+| `POST /train/lists/{name}/boxes/auto` | `a`; none placed by hand: `400`; `BoxSet` |
+| `POST /train/lists/{name}/boxes/size {box_size \| delta}` | `[ ]`, -/+: every crop, clamped to 16..the frame; `BoxSet` |
+| `POST /train/lists/{name}/boxes/target {size \| divisor}` | "Downsample to": the list's frame, crops rescaled; `BoxSet` |
+| `POST /train/lists/{name}/videos/settings {keys, input_scale?, frame_rate?, part?}` | as Measure's; `BoxSet` |
+
+Every crop change saves the list at once (as the Qt Boxes window) and logs a line.
+
+Labels (`/api/train/lists/{name}/labels`, `app/labels.py`): the draft (a
+`TuneState`) lives on the server until Save. All but `trace` answer with `Labels` or
+`LabelAnalysis` so the client never computes events. Band: `?band_lo=&band_hi=` (2, 15).
+
+| Route | Does (Qt control or key) |
+| --- | --- |
+| `GET …/labels` | `Labels`; a list without a sensor: `400 no_sensor`; not loading: `400 invalid_list` |
+| `GET …/labels/work` | `Work \| null`: a bulk step's progress (polled while one runs) |
+| `GET …/labels/videos/{key}/trace?t0&t1&px&band_lo&band_hi` | `LabelTrace` for the span (default all) |
+| `GET …/labels/videos/{key}/analysis?band_lo&band_hi` | `LabelAnalysis` |
+| `PUT …/labels/videos/{key}/detector {method, params}` | Apply to this clip (`Ctrl+Return`): `LabelAnalysis` with `took_ms`; `400 bad_params` |
+| `POST …/labels/detector {method, params, keys? \| all?}` | Apply to selected (`Ctrl+Alt+Return`) / all (`Ctrl+Shift+Return`); `Labels` |
+| `POST …/labels/auto` | Auto: the default detector for all, `[events]` set on Save; `Labels` |
+| `POST …/labels/marks {keys, selection?, reviewed?}` | Unset/Include/Exclude (`Ctrl+E` cycles), Reviewed (`Ctrl+R`), Mark selected …; all excluded: `400`; `Labels` |
+| `POST …/labels/videos/{key}/spans {kind?, start, end}` | `X`…`X` / `I`…`I`, Add exclude / include span; `LabelAnalysis` |
+| `PUT …/labels/videos/{key}/spans/{kind}/{index} {start, end}` | double-click to type start/end; `LabelAnalysis` |
+| `POST …/labels/videos/{key}/spans/remove {at, kind?} \| {spans: [{kind, index}]}` | `Shift+X` / right-click at a time; Delete selected; `LabelAnalysis` |
+| `POST …/labels/videos/{key}/spans/undo` | `Ctrl+Z`; `LabelAnalysis` |
+| `POST …/labels/spans/clear {keys} \| {unreviewed: true}` | Clear spans of selected / of all unreviewed (the client asks first: unsaved, in memory); `Labels & {cleared}` |
+| `GET …/labels/metrics` | the Methods table's METRICS per video and their mean; `LabelMetrics` |
+| `POST …/labels/suggestions {thresholds}` | Run suggestions (the nine thresholds, defaults for those left out); `Suggestions` |
+| `GET …/labels/suggestions` | the last ones; none yet (or videos changed since): `404 no_suggestions` |
+| `POST …/labels/suggestions/apply` | Apply suggestions to unreviewed; every clip out: `400`; `Labels & {changed}` |
+| `POST …/labels/videos {paths}` | File, Add videos (`Ctrl+Shift+A`; paths through `checked_path`); `Labels & {added_now}` |
+| `POST …/labels/videos/remove {keys}` | Remove (`Del`); `Labels` |
+| `POST …/labels/save {overwrite?}` | Save (`Ctrl+S`): exactly `TuneState.save` (`update_clip_list` in place: comments kept, validated first). The list changed on disk since read: `409 list_changed`; `Labels & {saved}` |
+| `POST …/labels/reload` | drop the unsaved changes; `Labels` |
+
+Keys with no route are the client's: wheel / Shift+wheel / drag (zoom, pan), arrows
+(pan, Shift a window), up/down (zoom ×1.5), `N`/`P` (next/previous video), `Ctrl+1/2/3`
+(tabs), the y limits and Window (s), Reset band (`band_lo=2&band_hi=15`). File, Open
+(`Ctrl+O`) is the Train path's list switcher.
+
+Split, Train and Results (`/api/train`, `app/train.py`):
+
+| Route | Does |
+| --- | --- |
+| `POST /train/split {list, shares?, draw?}` | `Split` (Auto split, `gui.project.split_groups`): nothing written; too few sessions: `400` |
+| `GET /train/experiments`, `GET /train/experiments/{name}` | `ExperimentSummary[]` / `ExperimentSummary` |
+| `POST /train/experiments {name, list, train, val?, test, seeds?, epochs?, steps_per_epoch?, device?, amp?, num_workers?}` | Write experiment (`Project.new_experiment`, validated first); `test` is a list (one group "test") or `{name: groups}`; epochs and steps only when not `TrainParams`' defaults. Exists: `409 experiment_exists`; does not validate (a clip without a crop, an unknown group…): `400 invalid_experiment`, nothing written |
+| `GET /train/experiments/{name}/text` | `ExperimentText` |
+| `PUT /train/experiments/{name}/text {text, version, overwrite?, replace?}` | `ExperimentSaved`. Checked in this order: does not load: `400 invalid_experiment`; changed on disk since read (`version`): `409 experiment_changed` with `version`; exists and no `replace`: `409 experiment_exists` with `runs` (how many were trained from it: they keep their `config.json`). `version: null` makes a new one |
+| `POST /train/preprocess {experiment \| list, confirm_cache?}` | `{job}`: `preprocess`; `409 cache_space` (`need_bytes`, `free_bytes`, `todo`, `cached`, `unknown`) unless confirmed |
+| `POST /train/runs {experiment, mode, snippets?, device?, amp?, restart?, rescore?, confirm_cache?}` | `RunStarted`. `mode`: `smoke` (`run --smoke --restart`), `run` (`run --restart`), `resume` (`run --resume`); always `--save-traces`. `snippets` (`{clips: 4, seconds: 20}`, `null` for none) as the Qt checkbox. Asks: runs (or smoke runs) there for smoke/run: `409 runs_exist` (`smoke`, `runs: {label, status}[]`) until `restart`; finished runs for resume: `409 rescore` (`runs`) until `rescore`; `409 cache_space` until `confirm_cache` (preprocess then chained first). Runs outside `runs/`: `400 runs_outside` |
+| `POST /jobs/{id}/cancel` | Cancel (existing route) |
+| `GET /jobs/{id}/snippets` | `{snippets: Snippet[]}`: the last 50 a run printed (never saved); live as `event: snippets` on `/jobs/{id}/events` |
+| `GET /train/runs?experiment=` | `RunSummary[]`, real runs first; queued ones of jobs started here included |
+| `GET /train/runs/{id}` | `RunSummary` |
+| `GET /train/runs/{id}/history?after=` | `History` (non-finite as null) |
+| `GET /train/runs/{id}/events?after=` | `text/event-stream`: `history` (`History`, rows since) and `status` (`RunSummary` without `modified`, when it changes), every second; never ends by itself, ends when the server stops |
+| `GET /train/runs/{id}/scores/{source}` | `RunScores`: `test` or a list's stem; `404` without |
+| `GET /train/runs/{id}/trace?clip&px&t0&t1` | `ScoredTrace` (saved `traces/`); `404` without |
+| `POST /train/runs/{id}/evaluate {list?, rescore?, confirm_cache?, device?}` | `{job}`. No `list`: its test groups (`run --evaluate-only --folds --seeds [--smoke] --save-traces`); a `list`: `evaluate --checkpoint best.pt --clips --out scores/<list>.json`. Asks: the file exists: `409 rescore` with `file`; `409 cache_space`. `400 runs_outside`, `no_checkpoint`, `not_an_experiment_run` |
+
+Every ask-first reason is a `409` with `reason`; the UI asks with the numbers it
+carries and repeats the call with the confirming field: `list_exists` (rename),
+`list_changed` (`overwrite`), `experiment_exists` (rename, or `replace` from the text
+editor), `experiment_changed` (`overwrite`), `runs_exist` (`restart`), `rescore`
+(`rescore`), `cache_space` (`confirm_cache`).
+
+The text editor: `ListEditor` is to take a `source` (load, save, the reasons it handles,
+an optional `replace` ask) so the same component edits a set's list, a Train list and
+an experiment; the `invalid_experiment` message marks its line as `invalid_list`'s does.
+
+Measured on the synthetic 20 s clips (500 Hz sensor, this laptop's CPU): `PUT
+…/detector` recomputes one video's events, counts and distributions in the `took_ms`
+it returns (see the report of the round for the numbers).

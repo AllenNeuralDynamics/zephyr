@@ -7,6 +7,8 @@ const project = (videos: number, placed: number, predicted: number): ProjectInfo
   name: "p",
   checkpoints: [],
   sets: [{ name: "s", videos, placed, predicted, checkpoint: null }],
+  lists: [],
+  experiments: [],
 });
 
 const job = (state: Job["state"]): Job => ({

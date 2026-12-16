@@ -1,9 +1,10 @@
 // MSW handlers for every route of the API contract, on made-up in-memory state.
 // Enabled in the browser by `VITE_MOCK=1` (`npm run dev:mock`); reused by the tests.
 import { http, HttpResponse, type PathParams, sse } from "msw";
-import type { FileEntry, Job, LogEntry, MeasureSet, ProjectInfo, Outside, Quality, Recent, Trace, VideoRow, Windows } from "@/lib/types";
+import type { FileEntry, Job, LogEntry, MeasureSet, ProjectInfo, Outside, Quality, Recent, Snippet, Trace, VideoRow, Windows } from "@/lib/types";
 import { HOME, makeHistory, makeJob, makeProject, makeRecent, makeSession, makeSet, makeTree, type Node } from "./data";
 import { measureHandlers } from "./measure";
+import { trainHandlers } from "./train";
 import { qualityOf, signalAt, traceOf, windowsOf } from "./signal";
 
 const API = "*/api";
@@ -11,11 +12,13 @@ const API = "*/api";
 /** Writes one entry of the app's log (`LogEntry` without `seq` and `time`). */
 type Logger = (source: LogEntry["source"], level: LogEntry["level"], text: string, job?: string | null) => void;
 
-type JobListener = { log: (line: string) => void; progress: (p: number | null) => void; state: (job: Job) => void };
+type JobListener = { log: (line: string) => void; progress: (p: number | null) => void; state: (job: Job) => void; snippets?: (s: Snippet) => void };
 
 class MockJob {
   job: Job;
   lines: string[] = [];
+  /** Validation snippets a `run` sent (the last 50), replayed to a new watcher. */
+  snippets: Snippet[] = [];
   listeners = new Set<JobListener>();
   timer: ReturnType<typeof setInterval> | undefined;
   log: Logger;
@@ -31,6 +34,13 @@ class MockJob {
     this.lines.push(line);
     for (const l of this.listeners) l.log(line);
     this.log("output", level, line, this.job.id);
+  }
+
+  /** Snippets a `run` printed after scoring: to the job's watchers as `event: snippets`. */
+  emitSnippets(s: Snippet) {
+    this.snippets.push(s);
+    if (this.snippets.length > 50) this.snippets.shift();
+    for (const l of this.listeners) l.snippets?.(s);
   }
 
   set(patch: Partial<Job>) {
@@ -203,7 +213,7 @@ export class MockState {
 }
 
 /** A small gray PNG with a bright blob (frames); `pulse` (about -1..1) swells it (crops). */
-async function png(w: number, h: number, seed: number, pulse = 0): Promise<ArrayBuffer | null> {
+export async function png(w: number, h: number, seed: number, pulse = 0): Promise<ArrayBuffer | null> {
   if (typeof OffscreenCanvas === "undefined") return null;
   const c = new OffscreenCanvas(w, h);
   const g = c.getContext("2d");
@@ -238,7 +248,7 @@ export function createHandlers(state = new MockState()) {
   const row = (set: MeasureSet, key: string) => set.videos.find((v) => v.key === key) ?? null;
 
   const jobEventsHandler = () =>
-    sse<{ log: string; progress: string; state: string }>(`${API}/jobs/:id/events`, ({ request, params, client }) => {
+    sse<{ log: string; progress: string; state: string; snippets: string }>(`${API}/jobs/:id/events`, ({ request, params, client }) => {
       if (!authed(request)) {
         client.error();
         return;
@@ -248,11 +258,12 @@ export function createHandlers(state = new MockState()) {
         client.close();
         return;
       }
-      const send = (event: "log" | "progress" | "state", data: unknown) => client.send({ event, data: JSON.stringify(data) });
+      const send = (event: "log" | "progress" | "state" | "snippets", data: unknown) => client.send({ event, data: JSON.stringify(data) });
       const finished = () => ["done", "failed", "cancelled"].includes(job.job.state);
       const listener: JobListener = {
         log: (line) => send("log", { line }),
         progress: (progress) => send("progress", { progress }),
+        snippets: (s) => send("snippets", s),
         state: (j) => {
           send("state", j);
           if (finished()) {
@@ -263,6 +274,7 @@ export function createHandlers(state = new MockState()) {
       };
       // As the server: replay the log so far, then the current state.
       for (const line of job.lines) send("log", { line });
+      for (const s of job.snippets) send("snippets", s);
       send("state", job.job);
       if (finished()) {
         setTimeout(() => client.close(), 0);
@@ -293,6 +305,7 @@ export function createHandlers(state = new MockState()) {
 
   return [
     ...measureHandlers(state),
+    ...trainHandlers(state),
     http.get(`${API}/session`, guard(() => HttpResponse.json(makeSession(state.project, state.recent)))),
 
     http.get(
