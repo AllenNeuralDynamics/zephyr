@@ -86,7 +86,8 @@ that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes t
    app lists them and how many have no timestamps file. When some have none, **Frames per second** is
    required: it is given to every video of the folder, and frame *i* is taken at
    *i* / rate seconds (this assumes no dropped frames). Choose the **Network**: a
-   `best.pt` of the project's runs, or any `.pt` file on the server. **Use these N
+   `best.pt` of the project's runs, or any `.pt` file on the server (shown by its last
+   three folders, e.g. `all-cameras / cv_0 / seed-17`). **Use these N
    videos** makes a set (asking first above 50 videos): `zephyr clips scan
    --checkpoint`, then `zephyr annotate --prepare`.
 3. **Snout.** Each video's frame, with the crop at the network's size. Click the snout

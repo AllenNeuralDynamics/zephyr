@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, crumbs, formatBytes } from "./paths";
+import { baseName, checkpointLabel, crumbs, formatBytes } from "./paths";
 
 describe("crumbs", () => {
   it("splits a POSIX path", () => {
@@ -32,5 +32,17 @@ describe("baseName and formatBytes", () => {
     expect(formatBytes(212e9)).toBe("212 GB");
     expect(formatBytes(512)).toBe("512 B");
     expect(formatBytes(null)).toBe("");
+  });
+});
+
+describe("checkpointLabel", () => {
+  it("names a best.pt by its last three folders", () => {
+    expect(checkpointLabel("D:/runs/all-cameras/cv_0/seed-17/best.pt")).toBe("all-cameras / cv_0 / seed-17");
+    expect(checkpointLabel("/data/run/best.pt")).toBe("data / run");
+    expect(checkpointLabel("C:/best.pt")).toBe("best.pt");
+  });
+
+  it("keeps a file's own name after two folders", () => {
+    expect(checkpointLabel("/home/ana/models/side-camera-v3.pt")).toBe("ana / models / side-camera-v3.pt");
   });
 });

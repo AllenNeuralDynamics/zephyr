@@ -1,6 +1,6 @@
 import { Box, ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { baseName } from "@/lib/paths";
+import { checkpointLabel } from "@/lib/paths";
 import { FileBrowser } from "./FileBrowser";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -18,7 +18,7 @@ export type CheckpointPickerProps = {
 export function CheckpointPicker({ checkpoints, value, onChange, start }: CheckpointPickerProps) {
   const [browse, setBrowse] = useState(false);
   const known = checkpoints.find((c) => c.path === value);
-  const label = known?.label ?? (value ? baseName(value) : "Choose a network");
+  const label = known?.label ?? (value ? checkpointLabel(value) : "Choose a network");
 
   return (
     <>

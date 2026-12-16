@@ -23,6 +23,22 @@ export function baseName(path: string): string {
   return parts[parts.length - 1] ?? path;
 }
 
+/**
+ * A checkpoint chosen from the server, named by where it is: its last three folders
+ * ("all-cameras / cv_0 / seed-17" for ".../all-cameras/cv_0/seed-17/best.pt"), since
+ * most are called `best.pt`. A file with its own name keeps it, after two folders.
+ */
+export function checkpointLabel(path: string): string {
+  const parts = crumbs(path)
+    .filter((c) => c.path !== "/" && !/^[A-Za-z]:\/$/.test(c.path))
+    .map((c) => c.label);
+  const file = parts.pop();
+  if (!file) return path;
+  const generic = file === "best.pt" || file === "last.pt";
+  const folders = parts.slice(generic ? -3 : -2);
+  return folders.length ? [...folders, ...(generic ? [] : [file])].join(" / ") : file;
+}
+
 /** "1.2 GB" */
 export function formatBytes(n: number | null): string {
   if (n === null) return "";
