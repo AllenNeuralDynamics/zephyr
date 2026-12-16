@@ -11,7 +11,18 @@ import type { Trace, Windows } from "@/lib/types";
  * a click outside the box centres the window (and the playhead) there. Keyboard: arrows
  * move the window, Home and End go to either end, + and − halve and double it.
  */
-export function SeekBar({ model, overview, windows }: { model: TraceModel; overview: Trace; windows: Windows | null }) {
+export function SeekBar({
+  model,
+  overview,
+  windows,
+  paint,
+}: {
+  model: TraceModel;
+  overview: Pick<Trace, "t" | "lo" | "hi">;
+  windows: Windows | null;
+  /** Draws more on the static layer (the bar is `w` by `h` CSS px, the video `duration` s long). */
+  paint?: (g: CanvasRenderingContext2D, w: number, h: number, duration: number) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<HTMLDivElement>(null);
@@ -73,12 +84,13 @@ export function SeekBar({ model, overview, windows }: { model: TraceModel; overv
         const x1 = (win.end / d) * w;
         g.fillRect(x0, h - 7, Math.max(1.5, x1 - x0), 2.5);
       }
+      paint?.(g, w, h, d);
     };
     draw();
     const ro = new ResizeObserver(draw);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [model, overview, windows]);
+  }, [model, overview, windows, paint]);
 
   // The handle and the playhead follow the model without React.
   useEffect(() => {

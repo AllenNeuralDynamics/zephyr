@@ -1,7 +1,8 @@
 // The Train path's Labels step (`/api/train/lists/{name}/labels`, server `app/labels.py`).
 // The draft lives on the server until Save; every route but `trace` answers with `Labels`
 // or `LabelAnalysis`, so the client never computes events. Times are seconds from the
-// clip's first sensor sample. Save's `409 list_changed` is repeated with `overwrite`.
+// clip's first sensor sample. Save's `409 list_changed` is repeated with `overwrite`. The
+// routes that answer with a `LabelAnalysis` take the rate band (`band_lo`, `band_hi`).
 import { enc, request } from "../api";
 import type {
   Detector,
@@ -42,8 +43,8 @@ export const getLabelAnalysis = (name: string, key: string, band: Band = {}, sig
   request<LabelAnalysis>("GET", `${videoPath(name, key)}/analysis`, { query: band, signal });
 
 /** Apply to this clip: the analysis with `took_ms`; `400 bad_params`. */
-export const setVideoDetector = (name: string, key: string, detector: Detector) =>
-  request<LabelAnalysis>("PUT", `${videoPath(name, key)}/detector`, { body: detector });
+export const setVideoDetector = (name: string, key: string, detector: Detector, band: Band = {}) =>
+  request<LabelAnalysis>("PUT", `${videoPath(name, key)}/detector`, { body: detector, query: band });
 
 /** Apply to the selected clips (`keys`) or to all. */
 export const setDetector = (name: string, body: Detector & ({ keys: string[] } | { all: true })) =>
@@ -56,27 +57,37 @@ export const autoDetector = (name: string) => request<Labels>("POST", `${labelsP
 export const setMarks = (name: string, body: { keys: string[]; selection?: Selection; reviewed?: boolean }) =>
   request<Labels>("POST", `${labelsPath(name)}/marks`, { body });
 
-export const addSpan = (name: string, key: string, span: { kind?: SpanKind; start: number; end: number }) =>
-  request<LabelAnalysis>("POST", `${videoPath(name, key)}/spans`, { body: span });
+export const addSpan = (name: string, key: string, span: { kind?: SpanKind; start: number; end: number }, band: Band = {}) =>
+  request<LabelAnalysis>("POST", `${videoPath(name, key)}/spans`, { body: span, query: band });
 
-export const moveSpan = (name: string, key: string, kind: SpanKind, index: number, start: number, end: number) =>
-  request<LabelAnalysis>("PUT", `${videoPath(name, key)}/spans/${kind}/${index}`, { body: { start, end } });
+export const moveSpan = (
+  name: string,
+  key: string,
+  kind: SpanKind,
+  index: number,
+  start: number,
+  end: number,
+  band: Band = {},
+) => request<LabelAnalysis>("PUT", `${videoPath(name, key)}/spans/${kind}/${index}`, { body: { start, end }, query: band });
 
 /** Remove the span at a time, or the spans chosen. */
 export const removeSpans = (
   name: string,
   key: string,
   body: { at: number; kind?: SpanKind } | { spans: { kind: SpanKind; index: number }[] },
-) => request<LabelAnalysis>("POST", `${videoPath(name, key)}/spans/remove`, { body });
+  band: Band = {},
+) => request<LabelAnalysis>("POST", `${videoPath(name, key)}/spans/remove`, { body, query: band });
 
-export const undoSpan = (name: string, key: string) =>
-  request<LabelAnalysis>("POST", `${videoPath(name, key)}/spans/undo`);
+export const undoSpan = (name: string, key: string, band: Band = {}) =>
+  request<LabelAnalysis>("POST", `${videoPath(name, key)}/spans/undo`, { query: band });
 
 /** Clear the spans of the clips chosen, or of every unreviewed one (ask first: in memory, unsaved). */
 export const clearSpans = (name: string, body: { keys: string[] } | { unreviewed: true }) =>
   request<LabelsCleared>("POST", `${labelsPath(name)}/spans/clear`, { body });
 
-export const getLabelMetrics = (name: string) => request<LabelMetrics>("GET", `${labelsPath(name)}/metrics`);
+/** The Methods table: each video's numbers for the band, and their mean over the videos in use. */
+export const getLabelMetrics = (name: string, band: Band = {}) =>
+  request<LabelMetrics>("GET", `${labelsPath(name)}/metrics`, { query: band });
 
 /** Run the suggestions (the thresholds left out take their defaults). */
 export const runSuggestions = (name: string, thresholds: Record<string, number> = {}) =>
