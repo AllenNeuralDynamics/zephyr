@@ -336,8 +336,8 @@ export function Review() {
               >
                 {playing ? <Pause size={14} /> : <Play size={14} />}
               </Button>
-              {model && overview ? <SeekBar key={stem} model={model} overview={overview} windows={shownWindows} /> : <span />}
-              {model ? <WindowSize key={stem} model={model} /> : <span />}
+              {model && overview ? <SeekBar key={`seek-${stem}`} model={model} overview={overview} windows={shownWindows} /> : <span />}
+              {model ? <WindowSize key={`length-${stem}`} model={model} /> : <span />}
               <ClockText model={model} />
             </div>
           </div>

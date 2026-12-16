@@ -226,6 +226,20 @@ describe("Breathing", () => {
     expect(screen.getByRole("button", { name: "Compare" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Previous video" })).toBeNull();
   });
+
+  it("gives the seek bar and the window size keys of their own (no duplicate-key warning)", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    await openProject();
+    useApp.getState().setSetName("2024-05");
+    useApp.getState().go("review");
+    await screen.findByRole("slider", { name: "Visible window" });
+    await screen.findByLabelText("Window length in seconds");
+    fireEvent.keyDown(window, { key: "n" });
+    await new Promise((r) => setTimeout(r, 50));
+    const dup = errors.mock.calls.filter((c) => String(c[0]).includes("same key"));
+    errors.mockRestore();
+    expect(dup).toEqual([]);
+  });
 });
 
 describe("Snout", () => {
