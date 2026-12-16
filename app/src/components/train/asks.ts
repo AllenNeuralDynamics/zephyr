@@ -18,12 +18,20 @@ export function cacheText(need: CacheSpaceAsk): string {
   return parts.join(", ");
 }
 
+/** " (1 cached already, 2 not measured)" or "". */
+function cacheExtra(need: CacheSpaceAsk): string {
+  const parts = [];
+  if (need.cached) parts.push(`${formatCount(need.cached)} cached already`);
+  if (need.unknown) parts.push(`${formatCount(need.unknown)} not measured`);
+  return parts.length ? ` (${parts.join(", ")})` : "";
+}
+
 /** Fill the cache? (`409 cache_space`) */
 export async function askCache(body: Partial<CacheSpaceAsk>): Promise<boolean> {
   const need = body as CacheSpaceAsk;
   const answer = await confirm({
     title: `Cutting the frames takes ${formatBytes(Number(need.need_bytes))}; ${formatBytes(Number(need.free_bytes))} free`,
-    detail: `Preprocessing writes ${cacheText(need)} into the project's cache first.`,
+    detail: `The frames of ${plural(need.todo, "clip")} are cut into the project's cache first${cacheExtra(need)}.`,
     confirmLabel: "Continue",
   });
   return answer === "confirm";
