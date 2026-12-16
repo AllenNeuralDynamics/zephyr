@@ -13,7 +13,7 @@ import { runJob } from "@/lib/jobs";
 import { endNewSet, useMeasureNav } from "@/lib/measureNav";
 import { baseName } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
-import { DEFAULT_GLOB, rateOk as fpsOk, usePreview } from "@/lib/usePreview";
+import { ASK_ABOVE, DEFAULT_GLOB, rateOk as fpsOk, usePreview } from "@/lib/usePreview";
 import { cn } from "@/lib/utils";
 import { currentSet, useApp } from "@/store";
 import { SetVideos } from "./SetVideos";
@@ -24,7 +24,6 @@ const GLOB_KEY = "zephyr.glob:";
 /** The inline folder view lists folders and videos only; the panel sums up the rest. */
 export const LISTED = ["dir", "video"] as const;
 /** Above this many videos, making the set is asked first. */
-const ASK_ABOVE = 50;
 
 export function stored(key: string): string | null {
   try {

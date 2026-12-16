@@ -162,6 +162,24 @@ describe("Videos of a set", () => {
     vi.unstubAllGlobals();
   });
 
+  it("asks before adding many videos at once", async () => {
+    await openProject();
+    useApp.getState().go("videos");
+    fireEvent.click(await screen.findByRole("button", { name: "Add videos" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add videos to 2024-06" });
+    const field = within(dialog).getByLabelText("Path");
+    fireEvent.change(field, { target: { value: "/home/ana/videos/all-sessions" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    const add = (await within(dialog).findByRole("button", { name: "Add 3,312 videos" }, { timeout: 5000 })) as HTMLButtonElement;
+    await waitFor(() => expect(add.disabled).toBe(false));
+    fireEvent.click(add);
+    const ask = await screen.findByRole("dialog", { name: "Add all 3,312 videos?" }, { timeout: 4000 });
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add all 3,312 videos?" })).toBeNull());
+    expect(mockState.jobs).toHaveLength(0);
+    expect(screen.getByRole("dialog", { name: "Add videos to 2024-06" })).toBeTruthy();
+  });
+
   it("shows the first-time flow for a new set, and goes back to the set's videos", async () => {
     await openProject();
     startNewSet();

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { addVideos, ApiError } from "@/lib/api";
+import { confirm } from "./ConfirmDialog";
 import { formatCount } from "@/lib/format";
-import { DEFAULT_GLOB, rateOk, usePreview } from "@/lib/usePreview";
+import { ASK_ABOVE, DEFAULT_GLOB, rateOk, usePreview } from "@/lib/usePreview";
 import type { MeasureSet } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FolderView, MAX_ROWS } from "./FileBrowser";
@@ -71,6 +72,7 @@ function AddVideosBody({
 
   const add = async () => {
     if (why || !fresh || !preview.folder) return;
+    if (n > ASK_ABOVE && (await confirm({ title: `Add all ${formatCount(n)} videos?`, confirmLabel: "Add all" })) !== "confirm") return;
     setBusy(true);
     setProblem(null);
     try {

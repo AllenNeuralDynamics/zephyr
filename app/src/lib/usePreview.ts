@@ -3,6 +3,8 @@ import { ApiError, measurePreview } from "./api";
 import type { PreviewVideo } from "./types";
 
 export const DEFAULT_GLOB = "*.mp4";
+/** Above this many videos, using them all is asked first (making a set or adding to one). */
+export const ASK_ABOVE = 50;
 
 type Found = { key: string; videos: PreviewVideo[] } | { key: string; error: string };
 
