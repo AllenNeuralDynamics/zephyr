@@ -71,7 +71,7 @@ describe("Videos, large folders", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(useApp.getState().screen).toBe("videos");
-  }, 15000); // its own waits allow 9 s: the default 5 s cut it off under a full run
+  });
 });
 
 /** Give jsdom's elements a size, so the windowed grid draws its cards. */

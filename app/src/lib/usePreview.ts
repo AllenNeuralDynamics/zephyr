@@ -15,20 +15,30 @@ type Found = { key: string; videos: PreviewVideo[] } | { key: string; error: str
  * pattern, which says which videos have their file). A pattern applies after a 250 ms
  * pause in typing; until then `pending` is true and the videos are the old pattern's (so a
  * count shown is never taken for the new one). A new folder starts from the default Files
- * pattern: the last one named another folder's files.
+ * pattern: the last one named another folder's files, and a pattern still waiting to
+ * apply is dropped.
  */
 export function usePreview(initialGlob = DEFAULT_GLOB, initialTimes = DEFAULT_TIMESTAMPS) {
   const [folder, setFolder] = useState<string | null>(null);
-  const [glob, setGlob] = useState(initialGlob);
+  const [glob, setGlobState] = useState(initialGlob);
   const [pattern, setPattern] = useState(initialGlob);
   const [times, setTimes] = useState(initialTimes);
   const [timesPattern, setTimesPattern] = useState(initialTimes);
   const [found, setFound] = useState<Found | null>(null);
   const seq = useRef(0);
   const lastFolder = useRef<string | null>(null);
+  // The Files text as last set, ahead of React's render and effects: a pause that ends
+  // after a new folder reset the text (before the effect cleanup cancelled it) is dropped.
+  const latestGlob = useRef(initialGlob);
+  const setGlob = (text: string) => {
+    latestGlob.current = text;
+    setGlobState(text);
+  };
 
   useEffect(() => {
-    const t = setTimeout(() => setPattern(glob.trim() || DEFAULT_GLOB), 250);
+    const t = setTimeout(() => {
+      if (latestGlob.current === glob) setPattern(glob.trim() || DEFAULT_GLOB);
+    }, 250);
     return () => clearTimeout(t);
   }, [glob]);
 
