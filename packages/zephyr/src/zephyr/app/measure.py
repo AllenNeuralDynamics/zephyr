@@ -446,6 +446,16 @@ class Sets:
                 and isinstance(mark.get("score"), int | float)
             ):
                 state.matched[key] = float(mark["score"])
+        own = self.meta(files).get("own_frames") or {}
+        for recording in state.recordings:  # placed on a frame of its own
+            mark, video = own.get(recording.key), recording.clips[0].video
+            if (
+                isinstance(mark, dict)
+                and video in state.frames
+                and list(state.frames[video]) == mark.get("frame")
+                and list(state.overrides.get(video, ())) == mark.get("box")
+            ):
+                state.placed.add(recording.key)
         opened = Opened(state, stamp, checkpoint)
         self._opened[files.list] = opened
         return opened
@@ -455,7 +465,9 @@ class Sets:
         self._opened.pop(files.list, None)
 
     def save(self, files: SetFiles, opened: Opened) -> None:
-        """Write the crops to the list, and Auto's marks to ``crops.json``."""
+        """Write the crops to the list, and to ``crops.json`` Auto's marks and which
+        crops on a frame of their own were placed (the list keeps such a box placed
+        or not, so it cannot say)."""
         state = opened.state
         save_boxes(files.list, state)
         opened.stamp = _stamp(files.list)
@@ -465,6 +477,16 @@ class Sets:
             key: {"by": "auto", "score": score, "box": list(state.boxes[key])}
             for key, score in state.matched.items()
             if state.is_placed(key)
+        }
+        meta["own_frames"] = {
+            r.key: {
+                "frame": list(state.frames[r.clips[0].video]),
+                "box": list(state.overrides[r.clips[0].video]),
+            }
+            for r in state.recordings
+            if state.is_placed(r.key)
+            and r.clips[0].video in state.frames
+            and r.clips[0].video in state.overrides
         }
         self.write_meta(files, meta)
 
@@ -703,6 +725,33 @@ def _checked_rate(rate: float | None) -> float | None:
     if rate is not None and rate <= 0:
         raise ApiError(400, f"{rate:g} is not a frame rate (frames per second)")
     return rate
+
+
+QC_REFERENCE = "qc-reference.json"
+"""The quality-control reference ``predict`` finds beside a checkpoint
+(``quality_control.report.REFERENCE``)."""
+
+
+def _calibrated_for(checkpoint: Path, threshold: float) -> None:
+    """Refuse at once what ``predict --quality-control`` refuses after loading the
+    network: an onset threshold other than the one the reference beside *checkpoint*
+    was calibrated at (``quality_control.report.load_reference``)."""
+    path = checkpoint.parent / QC_REFERENCE
+    try:
+        calibrated_at = json.loads(path.read_text(encoding="utf-8")).get(
+            "head_threshold"
+        )
+    except (OSError, ValueError, AttributeError):
+        return  # no reference, or one predict reports on itself
+    if calibrated_at is not None and calibrated_at != threshold:
+        raise ApiError(
+            400,
+            f"quality control compares against {path.as_posix()}, calibrated at "
+            f"onset threshold {calibrated_at:g}: predict at {calibrated_at:g}, or "
+            f"build the reference again at {threshold:g} (zephyr quality-control)",
+            "threshold_not_calibrated",
+            calibrated_at=calibrated_at,
+        )
 
 
 def _no_timestamps(lacking: list[str], template: str = DEFAULT_TIMESTAMPS) -> ApiError:
@@ -1168,6 +1217,8 @@ def measure_router(state: AppState) -> APIRouter:
                     "unplaced",
                     videos=unplaced,
                 )
+            if body.quality and body.head_threshold is not None:
+                _calibrated_for(opened.checkpoint, float(body.head_threshold))
             done = sets.predicted(files)
             if done and body.restart is None:
                 raise ApiError(

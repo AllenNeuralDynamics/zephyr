@@ -4,6 +4,7 @@ crops, quality control and export."""
 
 import io
 import json
+import os
 import shutil
 import zipfile
 
@@ -87,6 +88,9 @@ def test_the_constants_match_the_modules_that_import_torch():
 
     assert (measure.SETTINGS, measure.QC_SUFFIX) == (SETTINGS, REPORT)
     assert measure.GOOD_F1 == GOOD_F1
+    from zephyr.quality_control.report import REFERENCE
+
+    assert measure.QC_REFERENCE == REFERENCE
 
 
 def test_keys_are_url_safe_and_round_trip():
@@ -410,9 +414,18 @@ def test_the_advanced_settings_reach_the_predict_command_only_when_set(
 
     today = argv()
     assert "--head-threshold" not in today and "--device" not in today
-    tuned = argv(head_threshold=0.4, device="cpu")
-    assert tuned[: len(today)] == today
-    assert tuned[len(today) :] == ["--head-threshold", "0.4", "--device", "cpu"]
+    # The run's reference is calibrated at 0.6: quality control needs that one.
+    refused = client.post(url, json={"keep_frames": False, "head_threshold": 0.4})
+    assert (refused.status_code, refused.json()["reason"]) == (
+        400,
+        "threshold_not_calibrated",
+    )
+    assert refused.json()["calibrated_at"] == 0.6 and not given
+    tuned = argv(head_threshold=0.4, device="cpu", quality=False)
+    plain = argv(quality=False)
+    assert tuned[: len(plain)] == plain
+    assert tuned[len(plain) :] == ["--head-threshold", "0.4", "--device", "cpu"]
+    assert argv(head_threshold=0.6)[len(today) :] == ["--head-threshold", "0.6"]
     assert argv(device="cuda:1")[len(today) :] == ["--device", "cuda:1"]
     texts = [e["text"] for e in client.zephyr.log.since(0)[0]]
     assert any("onset threshold 0.4, device cpu" in t for t in texts)
@@ -455,6 +468,22 @@ def test_videos_have_settings_of_their_own_and_go_out_together(
     back = client.post(url, json={"keys": [second["key"]], "frame_rate": None})
     assert back.json()["videos"][1]["timestamps"] is True
     assert back.json()["videos"][1]["frame_rate"] is None
+    # Read from disk again (the rate went through the list): a crop placed on a
+    # frame of its own is still placed, one left at its default still is not.
+    assert client.post(
+        url, json={"keys": [second["key"]], "input_scale": 1.5}
+    ).is_success
+    listed_at = (out / "videos.toml").stat()
+    os.utime(
+        out / "videos.toml", ns=(listed_at.st_atime_ns, listed_at.st_mtime_ns + 10**9)
+    )
+    again = client.get("/api/measure/sets/mice").json()["videos"]
+    assert [(v["placed"], v["input_scale"]) for v in again] == [
+        (True, 2.0),
+        (False, 1.5),
+    ]
+    unplaced = client.post("/api/measure/sets/mice/predict", json={})
+    assert unplaced.json()["videos"] == [f"{STEMS[1]}.mp4"]
     both = [first["key"], second["key"]]
     for bad in (
         {"keys": both, "input_scale": 0.01},

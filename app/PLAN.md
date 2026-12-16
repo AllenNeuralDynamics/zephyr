@@ -531,7 +531,7 @@ type ListSaved = ListText & {
 | `GET /measure/sets/{name}/list` | `ListText` |
 | `PUT /measure/sets/{name}/list {text, version, overwrite?}` | `ListSaved`. The text is written beside the list and loaded as `Project.load_list` loads it (and resolved); one that does not load is `400 reason: "invalid_list"` with the loader's message and nothing replaced. A list whose bytes are no longer `version` is `409 reason: "list_changed"` with the current `version` unless `overwrite: true`. Then it replaces the list atomically. Nothing is predicted again or deleted |
 | `POST /measure/sets/{name}/check` | `zephyr clips check <list>` as a job; `{job: Job}`. Label: `Checking the files of <name>` |
-| `POST /measure/sets/{name}/predict {…, head_threshold?, device?}` | as before; `head_threshold` in (0, 1) is `--head-threshold`, `device` (`cpu`, `mps`, `cuda`, `cuda:N`) is `--device`, each only when given. The quality-control window (`QualityParams.window_s`) has no `predict` flag and is not offered |
+| `POST /measure/sets/{name}/predict {…, head_threshold?, device?}` | as before; `head_threshold` in (0, 1) is `--head-threshold`, `device` (`cpu`, `mps`, `cuda`, `cuda:N`) is `--device`, each only when given; with quality control, a `head_threshold` other than the one the checkpoint's `qc-reference.json` was calibrated at is `400 reason: "threshold_not_calibrated"` with `calibrated_at` (what `predict` refuses after loading the network). The quality-control window (`QualityParams.window_s`) has no `predict` flag and is not offered |
 
 UI: the Videos step's Files pattern has **Timestamps** beside it. A set's Videos step
 has **Edit as text** (and **File › Edit the set's list as text…**): the list in a

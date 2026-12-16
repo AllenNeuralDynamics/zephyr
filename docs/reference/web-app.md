@@ -105,7 +105,9 @@ that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes t
    **Device** (`--device`: Auto, CPU or GPU). They last until the page is reloaded and
    are passed only when set. Predicting more videos into a set at another threshold
    than its earlier predictions is refused by `zephyr predict`: choose **Predict all
-   again**. The quality-control window length has no `zephyr predict` flag, so it is
+   again**. Quality control compares against the network's `qc-reference.json`,
+   calibrated at one threshold: another threshold is refused at once, naming it (build
+   the reference again with `zephyr quality-control` to use another). The quality-control window length has no `zephyr predict` flag, so it is
    not offered. **Settings** opens a side panel for the video on screen, or for all
    the videos selected on the Videos step when it is one of them: **Input scale**
    (the video is resized by it before the crop, as in the desktop Boxes window, so
