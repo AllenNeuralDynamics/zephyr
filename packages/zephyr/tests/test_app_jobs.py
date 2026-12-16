@@ -241,3 +241,19 @@ def test_clips_decoding_side_by_side_report_progress_from_the_first_frames():
     assert (
         fractions == sorted(fractions) and fractions[0] < 0.5 and fractions[-1] == 1.0
     )
+
+
+def test_job_ids_differ_between_servers_and_list_newest_first(tmp_path):
+    first, second = JobManager(interval=3600), JobManager(interval=3600)
+    try:
+        records = [
+            first.submit([Script("import time; time.sleep(60)", tmp_path)], f"{k}")
+            for k in range(11)
+        ]
+        other = second.submit([Script("pass", tmp_path)], "other")
+        assert len({r.id for r in records}) == 11
+        assert other.id not in {r.id for r in records}  # a restarted server's ids
+        assert first.all() == records[::-1]
+    finally:
+        first.close()
+        second.close()

@@ -1,6 +1,6 @@
 // Keeps the store's jobs and logs in step with the server.
 import { isFinished, useApp } from "../store";
-import { jobEvents, jobLog, listJobs } from "./api";
+import { ApiError, jobEvents, jobLog, listJobs } from "./api";
 import type { Job } from "./types";
 
 const following = new Set<string>();
@@ -76,10 +76,22 @@ export function followJob(job: Job): void {
 /** Seconds between tries to reach the server again after a stream dropped. */
 export const RETRY_S = [1, 2, 4, 8, 10];
 
+/** End a job the server no longer has (it restarted): shown and settled as cancelled. */
+function lost(id: string): void {
+  const app = useApp.getState();
+  const known = app.jobs.find((j) => j.id === id);
+  if (!known || isFinished(known)) return;
+  const gone: Job = { ...known, state: "cancelled", progress: null };
+  app.upsertJob(gone);
+  settle(gone);
+}
+
 /**
  * The stream dropped before the end (the server or the SSH tunnel went away): read the
  * job again, trying until the server answers, and reconnect if it still runs. Meanwhile
- * the status bar says the server is not reachable.
+ * the status bar says the server is not reachable. A server without the job restarted:
+ * the job ends as cancelled. A `401`: it restarted with a new token, so the page asks
+ * for the new link and stops trying.
  */
 function recover(id: string, attempt = 0): void {
   void listJobs()
@@ -87,14 +99,19 @@ function recover(id: string, attempt = 0): void {
       const app = useApp.getState();
       if (app.boot === "offline") app.setBoot("ready");
       const latest = jobs.find((j) => j.id === id);
-      if (!latest) return;
-      if (isFinished(latest)) {
+      if (!latest) lost(id);
+      else if (isFinished(latest)) {
         app.upsertJob(latest);
         settle(latest);
         void loadLog(latest.id);
       } else followJob(latest);
     })
-    .catch(() => {
+    .catch((e: unknown) => {
+      if (e instanceof ApiError && e.status === 401) {
+        useApp.getState().setBoot("token");
+        lost(id);
+        return;
+      }
       useApp.getState().setBoot("offline");
       const wait = RETRY_S[Math.min(attempt, RETRY_S.length - 1)]!;
       setTimeout(() => recover(id, attempt + 1), wait * 1000);

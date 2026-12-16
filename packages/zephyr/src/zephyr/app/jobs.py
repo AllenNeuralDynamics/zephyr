@@ -9,6 +9,7 @@ feeds each subscriber's asyncio queue (the ``/events`` stream).
 import asyncio
 import itertools
 import re
+import secrets
 import threading
 import time
 from collections import deque
@@ -67,6 +68,8 @@ class JobRecord:
         self._tail: deque[str] = deque(maxlen=keep_tail)
         self.total = 0
         """Lines logged, the dropped ones included (``next`` of the log route)."""
+        self.seq = 0
+        """Its place among the server's records (the manager sets it)."""
         self.cancelling = False
         """Cancel was asked: no later step starts (set under the manager's lock)."""
         self.created = time.time()
@@ -130,6 +133,8 @@ class JobManager:
         self.interval = interval
         self._keep = (keep_head, keep_tail)
         self._records: dict[str, JobRecord] = {}
+        self._prefix = secrets.token_hex(3)
+        """Starts every id, so a restarted server's ids differ from its old ones."""
         self._ids = itertools.count(1)
         self._lock = threading.RLock()
         self._subscribers: dict[
@@ -141,7 +146,9 @@ class JobManager:
     def submit(self, jobs: list[Job], label: str) -> JobRecord:
         """Queue *jobs* to run in order under *label*; the record, at once."""
         with self._lock:
-            record = JobRecord(f"j{next(self._ids)}", jobs, label, *self._keep)
+            seq = next(self._ids)
+            record = JobRecord(f"j{self._prefix}-{seq}", jobs, label, *self._keep)
+            record.seq = seq
             self._records[record.id] = record
             if self._thread is None:
                 self._thread = threading.Thread(target=self._loop, daemon=True)
@@ -155,7 +162,7 @@ class JobManager:
     def all(self) -> list[JobRecord]:
         """Every record, newest first."""
         with self._lock:
-            return sorted(self._records.values(), key=lambda r: -int(r.id[1:]))
+            return sorted(self._records.values(), key=lambda r: -r.seq)
 
     def log(self, id: str, start: int = 0) -> tuple[list[str], int]:
         """The record's kept log lines from *start* (:meth:`JobRecord.log_from`),
@@ -239,7 +246,7 @@ class JobManager:
         if not any(r.state == RUNNING for r in self._records.values()):
             queued = [r for r in self._records.values() if r.state == QUEUED]
             if queued:
-                record = min(queued, key=lambda r: int(r.id[1:]))
+                record = min(queued, key=lambda r: r.seq)
                 self._start(record)
 
     def _start(self, record: JobRecord) -> None:

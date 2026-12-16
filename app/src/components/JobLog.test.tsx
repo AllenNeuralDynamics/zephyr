@@ -1,11 +1,12 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { followJob } from "@/lib/jobs";
+import { followJob, runJob } from "@/lib/jobs";
 import type { Job } from "@/lib/types";
 import { server } from "@/test/setup";
 import { useApp } from "@/store";
 import { JobLog } from "./JobLog";
+import { AppShell } from "./shell/AppShell";
 import { StatusBar } from "./shell/StatusBar";
 
 /** A stand-in for EventSource that the test drives. */
@@ -125,5 +126,42 @@ describe("job log", () => {
     reachable = true;
     await waitFor(() => expect(useApp.getState().jobs.find((j) => j.id === "j7")?.state).toBe("done"), { timeout: 4000 });
     expect(useApp.getState().boot).toBe("ready");
+  });
+  it("settles a followed job as cancelled when the restarted server no longer has it", async () => {
+    vi.stubGlobal("EventSource", FakeSource);
+    useApp.getState().setSession({ version: "1", host: "gpu-box", cuda: true, device: null, ffmpeg: true, project: null, recent: [] });
+    server.use(http.get("*/api/jobs", () => HttpResponse.json([job({ id: "jnew-1", label: "Other" })])));
+    let ended: Job | null = null;
+    act(() => {
+      void runJob(job()).then((j) => (ended = j));
+    });
+    act(() => FakeSource.last!.onerror!());
+    await waitFor(() => expect(ended).not.toBeNull());
+    expect(ended!.state).toBe("cancelled");
+    expect(useApp.getState().jobs.find((j) => j.id === "j7")?.state).toBe("cancelled");
+    expect(useApp.getState().boot).toBe("ready");
+  });
+
+  it("asks for the new link when the server answers 401 after a restart, and stops trying", async () => {
+    vi.stubGlobal("EventSource", FakeSource);
+    render(<AppShell />);
+    await waitFor(() => expect(useApp.getState().boot).toBe("ready"));
+    let asked = 0;
+    server.use(
+      http.get("*/api/jobs", () => {
+        asked += 1;
+        return HttpResponse.json({ detail: "open the link `zephyr app` printed", reason: "token" }, { status: 401 });
+      }),
+    );
+    let ended: Job | null = null;
+    act(() => {
+      void runJob(job()).then((j) => (ended = j));
+    });
+    act(() => FakeSource.last!.onerror!());
+    await waitFor(() => expect(useApp.getState().boot).toBe("token"));
+    expect(screen.getByText(/Open the link/)).toBeTruthy();
+    await waitFor(() => expect(ended?.state).toBe("cancelled"));
+    await new Promise((r) => setTimeout(r, 1500)); // a retry would have come after 1 s
+    expect(asked).toBe(1);
   });
 });
