@@ -1,0 +1,26 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { useApp } from "@/store";
+import { StepRail } from "./StepRail";
+
+const marks = () =>
+  screen.getAllByRole("button").map((b) => [b.textContent, b.getAttribute("data-mark"), (b as HTMLButtonElement).disabled]);
+
+describe("StepRail", () => {
+  it("marks steps from store state and lets you go back to a done step", () => {
+    useApp.setState({
+      project: { root: "/p", name: "p", checkpoints: [], sets: [{ name: "s", videos: 5, placed: 3, predicted: 0 }] },
+      setName: "s",
+      screen: "snout",
+    });
+    render(<StepRail />);
+    expect(marks()).toEqual([
+      ["Videos", "done", false],
+      ["2Snout", "now", true],
+      ["3Breathing", "todo", true],
+    ]);
+    fireEvent.click(screen.getByText("Videos"));
+    expect(useApp.getState().screen).toBe("videos");
+    expect(marks()[0]?.[1]).toBe("now");
+  });
+});

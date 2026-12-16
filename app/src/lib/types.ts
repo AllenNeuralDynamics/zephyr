@@ -1,0 +1,59 @@
+// The API contract's types, verbatim from app/PLAN.md ("The API contract").
+// Change them only together with the contract and the server.
+
+export type Session = {
+  version: string; host: string;           // zephyr version, server hostname
+  cuda: boolean; device: string | null;    // torch.cuda; device name
+  ffmpeg: boolean;                          // ffmpeg and ffprobe found
+  project: ProjectInfo | null;
+  recent: { path: string; name: string }[];
+};
+export type ProjectInfo = {
+  root: string; name: string;
+  checkpoints: { path: string; label: string }[];   // the project's best.pt files
+  sets: SetSummary[];                                // predictions/<name>/videos.toml
+};
+export type SetSummary = { name: string; videos: number; placed: number; predicted: number };
+export type FileEntry = { name: string; path: string; kind: "dir" | "video" | "checkpoint" | "file"; size: number | null };
+export type Listing = { path: string; parent: string | null; entries: FileEntry[] };
+export type Job = {
+  id: string; command: string; command_line: string; label: string;
+  state: "queued" | "running" | "done" | "failed" | "cancelled";
+  progress: number | null;                 // 0..1 when the command prints one
+  returncode: number | null;
+};
+export type VideoRow = {
+  key: string;            // the recording's key in BoxState, URL-safe (see Task 3)
+  stem: string; video: string;
+  placed: boolean; by: "user" | "auto" | null; score: number | null;
+  box: [number, number, number, number] | null;   // x, y, w, h on the list's frame
+  predicted: boolean; has_qc: boolean;
+};
+export type MeasureSet = {
+  name: string; checkpoint: string; frame: [number, number]; box_size: number;
+  videos: VideoRow[];
+};
+export type Trace = {
+  origin: number; duration: number;        // seconds; times below are relative to origin
+  t: number[]; lo: number[]; hi: number[]; // signal envelope per bucket
+  onset: number[];                         // max onset probability per bucket
+  inhales: number[]; threshold: number | null;
+};
+export type Quality = {
+  has_reference: boolean; split: boolean; good_f1: number;
+  measures: { name: string; label: string }[];      // SHOWN first
+  rows: Record<string, QRow[]>;                      // by measure name
+  calibration: null | { precision: number; ece_raw: number; ece: number; events: number;
+                        reliability: { predicted: number; observed: number; n: number }[] };
+};
+export type QRow = { label: string; kind: "good" | "poor" | "video"; stem: string | null;
+              spread: [number, number, number, number, number] | null; n: number };
+export type Windows = { good_range: [number, number] | null;
+                 windows: { start: number; end: number; value: number | null; percentile: number | null; outside: boolean }[] };
+
+// Shapes the contract gives inline in its route table.
+export type LogChunk = { lines: string[]; next: number };
+export type PreviewVideo = { path: string; name: string; has_timestamps: boolean };
+export type Preview = { videos: PreviewVideo[] };
+export type JobStarted = { job: Job };
+export type ApiErrorBody = { detail: string; reason?: string; [key: string]: unknown };

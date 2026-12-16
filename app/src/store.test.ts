@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import type { Job, ProjectInfo } from "./lib/types";
+import { resumeStep, stepMarks, useApp } from "./store";
+
+const project = (videos: number, placed: number, predicted: number): ProjectInfo => ({
+  root: "/p",
+  name: "p",
+  checkpoints: [],
+  sets: [{ name: "s", videos, placed, predicted }],
+});
+
+const job = (state: Job["state"]): Job => ({
+  id: "j1",
+  command: "predict",
+  command_line: "zephyr predict",
+  label: "Predicting",
+  state,
+  progress: null,
+  returncode: state === "failed" ? 1 : null,
+});
+
+describe("stepMarks", () => {
+  it("marks nothing done without a set", () => {
+    expect(stepMarks({ project: project(5, 0, 0), setName: null, screen: "videos" })).toEqual({
+      videos: "now",
+      snout: "todo",
+      review: "todo",
+    });
+  });
+
+  it("marks Videos done once a set exists, the screen as current", () => {
+    expect(stepMarks({ project: project(5, 3, 0), setName: "s", screen: "snout" })).toEqual({
+      videos: "done",
+      snout: "now",
+      review: "todo",
+    });
+  });
+
+  it("marks Snout done when every video is placed, Breathing when every one is predicted", () => {
+    expect(stepMarks({ project: project(5, 5, 0), setName: "s", screen: "videos" })).toEqual({
+      videos: "now",
+      snout: "done",
+      review: "todo",
+    });
+    expect(stepMarks({ project: project(5, 5, 5), setName: "s", screen: "snout" }).review).toBe("done");
+  });
+
+  it("resumes a set where it was left", () => {
+    expect(resumeStep(null)).toBe("videos");
+    expect(resumeStep({ name: "s", videos: 5, placed: 2, predicted: 0 })).toBe("snout");
+    expect(resumeStep({ name: "s", videos: 5, placed: 5, predicted: 5 })).toBe("review");
+  });
+});
+
+describe("jobs", () => {
+  it("a job that fails becomes the shown job and opens the log", () => {
+    const app = useApp.getState();
+    app.upsertJob(job("running"));
+    expect(useApp.getState().logOpen).toBe(false);
+    app.upsertJob(job("failed"));
+    expect(useApp.getState().logOpen).toBe(true);
+    expect(useApp.getState().jobId).toBe("j1");
+  });
+});

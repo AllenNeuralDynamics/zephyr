@@ -1,0 +1,223 @@
+// One typed function per route of the API contract (app/PLAN.md).
+import type {
+  ApiErrorBody,
+  Job,
+  JobStarted,
+  Listing,
+  LogChunk,
+  MeasureSet,
+  Preview,
+  ProjectInfo,
+  Quality,
+  Session,
+  Trace,
+  VideoRow,
+  Windows,
+} from "./types";
+
+const TOKEN_KEY = "zephyr.token";
+let token: string | null | undefined;
+
+/** Read `?token=` once, keep it in sessionStorage and strip it from the address bar. */
+export function initToken(): string | null {
+  const url = new URL(window.location.href);
+  const given = url.searchParams.get("token");
+  if (given) {
+    sessionStorage.setItem(TOKEN_KEY, given);
+    url.searchParams.delete("token");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }
+  token = sessionStorage.getItem(TOKEN_KEY);
+  return token;
+}
+
+export function getToken(): string | null {
+  if (token === undefined) initToken();
+  return token ?? null;
+}
+
+/** For tests and the mock: set (or clear) the token directly. */
+export function setToken(value: string | null): void {
+  token = value;
+  if (value === null) sessionStorage.removeItem(TOKEN_KEY);
+  else sessionStorage.setItem(TOKEN_KEY, value);
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly detail: string;
+  readonly reason: string | undefined;
+  readonly body: ApiErrorBody;
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.detail);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = body.detail;
+    this.reason = body.reason;
+    this.body = body;
+  }
+}
+
+type Query = Record<string, string | number | boolean | null | undefined>;
+
+function query(params: Query | undefined): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params ?? {})) {
+    if (v !== undefined && v !== null) q.set(k, String(v));
+  }
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+/** A URL for `<img>`, `EventSource` and downloads, which cannot send a header. */
+export function apiUrl(path: string, params?: Query): string {
+  return `/api${path}${query({ ...params, token: getToken() })}`;
+}
+
+const enc = encodeURIComponent;
+
+async function request<T>(
+  method: string,
+  path: string,
+  opts: { query?: Query; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  const t = getToken();
+  if (t) headers.Authorization = `Bearer ${t}`;
+  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(new URL(`/api${path}${query(opts.query)}`, window.location.href), {
+    method,
+    headers,
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    signal: opts.signal,
+  });
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+  if (!res.ok) {
+    const body: ApiErrorBody =
+      data && typeof data === "object" && "detail" in data
+        ? { ...(data as ApiErrorBody), detail: String((data as ApiErrorBody).detail) }
+        : { detail: typeof data === "string" && data ? data : res.statusText || `HTTP ${res.status}` };
+    throw new ApiError(res.status, body);
+  }
+  return data as T;
+}
+
+// Session, files, project
+
+export const getSession = () => request<Session>("GET", "/session");
+
+export const listFiles = (path?: string) => request<Listing>("GET", "/files", { query: { path } });
+
+export const openProject = (path: string, create?: boolean) =>
+  request<ProjectInfo>("POST", "/project/open", { body: create ? { path, create } : { path } });
+
+// Jobs
+
+export const listJobs = () => request<Job[]>("GET", "/jobs");
+
+export const jobLog = (id: string, start = 0) =>
+  request<LogChunk>("GET", `/jobs/${enc(id)}/log`, { query: { start } });
+
+export const cancelJob = (id: string) => request<Job>("POST", `/jobs/${enc(id)}/cancel`);
+
+export type JobEventHandlers = {
+  log?: (line: string) => void;
+  progress?: (progress: number | null) => void;
+  state?: (job: Job) => void;
+  error?: () => void;
+};
+
+/** Follow `GET /jobs/{id}/events`. Returns a function that stops following. */
+export function jobEvents(id: string, on: JobEventHandlers): () => void {
+  const source = new EventSource(apiUrl(`/jobs/${enc(id)}/events`));
+  let finished = false;
+  const parse = (e: Event) => JSON.parse((e as MessageEvent<string>).data) as unknown;
+  source.addEventListener("log", (e) => on.log?.((parse(e) as { line: string }).line));
+  source.addEventListener("progress", (e) =>
+    on.progress?.((parse(e) as { progress: number | null }).progress),
+  );
+  source.addEventListener("state", (e) => {
+    const job = parse(e) as Job;
+    on.state?.(job);
+    if (job.state === "done" || job.state === "failed" || job.state === "cancelled") {
+      finished = true;
+      source.close();
+    }
+  });
+  source.onerror = () => {
+    // The server closes the stream after the final state; anything else is an error.
+    if (!finished) on.error?.();
+    source.close();
+  };
+  return () => {
+    finished = true;
+    source.close();
+  };
+}
+
+// Measure
+
+export const measurePreview = (folder: string, glob?: string) =>
+  request<Preview>("POST", "/measure/preview", { body: { folder, glob } });
+
+export type CreateSet = {
+  name: string;
+  folder: string;
+  glob?: string;
+  checkpoint: string;
+  frame_rate?: number;
+  replace?: boolean;
+};
+export const createSet = (body: CreateSet) => request<JobStarted>("POST", "/measure/sets", { body });
+
+const setPath = (name: string) => `/measure/sets/${enc(name)}`;
+
+export const getSet = (name: string) => request<MeasureSet>("GET", setPath(name));
+
+export const frameUrl = (name: string, key: string) => apiUrl(`${setPath(name)}/frames/${enc(key)}.png`);
+
+export const placeBox = (name: string, key: string, cx: number, cy: number) =>
+  request<VideoRow>("PUT", `${setPath(name)}/boxes/${enc(key)}`, { body: { cx, cy } });
+
+export const removeBox = (name: string, key: string) =>
+  request<VideoRow>("DELETE", `${setPath(name)}/boxes/${enc(key)}`);
+
+export const autoBoxes = (name: string) => request<MeasureSet>("POST", `${setPath(name)}/boxes/auto`);
+
+export type PredictOptions = {
+  quality?: boolean;
+  keep_frames?: boolean;
+  restart?: boolean;
+  confirm_cache?: boolean;
+};
+export const predict = (name: string, body: PredictOptions = {}) =>
+  request<JobStarted>("POST", `${setPath(name)}/predict`, { body });
+
+export const getTrace = (
+  name: string,
+  stem: string,
+  span: { t0?: number; t1?: number; px?: number } = {},
+  signal?: AbortSignal,
+) => request<Trace>("GET", `${setPath(name)}/videos/${enc(stem)}/trace`, { query: span, signal });
+
+export const cropUrl = (name: string, stem: string, t: number) =>
+  apiUrl(`${setPath(name)}/videos/${enc(stem)}/crop`, { t });
+
+export const getQuality = (name: string, goodF1?: number) =>
+  request<Quality>("GET", `${setPath(name)}/quality`, { query: { good_f1: goodF1 } });
+
+export const getWindows = (name: string, stem: string, measure: string, goodF1?: number) =>
+  request<Windows>("GET", `${setPath(name)}/videos/${enc(stem)}/windows`, {
+    query: { measure, good_f1: goodF1 },
+  });
+
+export const exportUrl = (name: string) => apiUrl(`${setPath(name)}/export.zip`);

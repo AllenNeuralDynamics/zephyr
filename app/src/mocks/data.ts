@@ -1,0 +1,88 @@
+// Made-up, contract-shaped state for the mock server. Nothing here reaches the real app.
+import type { FileEntry, Job, MeasureSet, ProjectInfo, Session, VideoRow } from "@/lib/types";
+
+export const HOME = "/home/ana";
+
+export type Node = { kind: FileEntry["kind"]; size?: number; children?: Record<string, Node> };
+
+const dir = (children: Record<string, Node> = {}): Node => ({ kind: "dir", children });
+const video = (mb: number): Node => ({ kind: "video", size: mb * 1e6 });
+
+const stems = ["806527_span1", "806527_span2", "808728_span1", "808728_span2", "811302_span1"];
+
+export function makeTree(): Node {
+  return dir({
+      home: dir({
+        ana: dir({
+          projects: dir({
+            "df-side-camera": dir({ experiments: dir(), predictions: dir({ "2024-06": dir() }), "zephyr.toml": { kind: "file", size: 412 } }),
+            "mouse-breathing": dir({ experiments: dir() }),
+            "new-study": dir(),
+          }),
+          videos: dir({
+            "2024-06": dir(Object.fromEntries(stems.map((s, i) => [`${s}.mp4`, video(180 + i * 37)]))),
+            "2024-07": dir({ "812001_span1.mp4": video(240), "812001_span1_timestamps.csv": { kind: "file", size: 91_000 } }),
+          }),
+          models: dir({ "side-camera-v3.pt": { kind: "checkpoint", size: 48e6 }, "README.txt": { kind: "file", size: 1200 } }),
+          "notes.txt": { kind: "file", size: 2300 },
+        }),
+      }),
+  });
+}
+
+export function makeProject(root: string, name: string, withSet: boolean): ProjectInfo {
+  return {
+    root,
+    name,
+    checkpoints: withSet ? [{ path: `${root}/experiments/side-v3/runs/0/best.pt`, label: "side-v3" }] : [],
+    sets: withSet ? [{ name: "2024-06", videos: 5, placed: 3, predicted: 0 }] : [],
+  };
+}
+
+export function makeSet(project: ProjectInfo): MeasureSet {
+  const videos: VideoRow[] = stems.map((stem, i) => ({
+    key: btoa(`${HOME}/videos/2024-06/${stem}.mp4`).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_"),
+    stem,
+    video: `${HOME}/videos/2024-06/${stem}.mp4`,
+    placed: i < 3,
+    by: i < 2 ? "user" : i === 2 ? "auto" : null,
+    score: i === 2 ? 0.81 : null,
+    box: i < 3 ? [330 + i * 6, 210 - i * 4, 160, 160] : null,
+    predicted: false,
+    has_qc: false,
+  }));
+  return {
+    name: "2024-06",
+    checkpoint: project.checkpoints[0]?.path ?? `${HOME}/models/side-camera-v3.pt`,
+    frame: [640, 480],
+    box_size: 160,
+    videos,
+  };
+}
+
+export function makeSession(project: ProjectInfo | null): Session {
+  return {
+    version: "0.9.0",
+    host: "gpu-box",
+    cuda: true,
+    device: "NVIDIA RTX A5000",
+    ffmpeg: true,
+    project,
+    recent: [
+      { path: `${HOME}/projects/df-side-camera`, name: "df-side-camera" },
+      { path: `${HOME}/projects/mouse-breathing`, name: "mouse-breathing" },
+    ],
+  };
+}
+
+export function makeJob(id: string, label: string, command: string, args: string): Job {
+  return {
+    id,
+    command,
+    command_line: `zephyr ${command} ${args}`,
+    label,
+    state: "queued",
+    progress: null,
+    returncode: null,
+  };
+}
