@@ -508,3 +508,36 @@ stream.
   made are kept."
 - `checked_stem` rejects `:`; a set name must start and end with a letter or digit and
   must not be a Windows device name.
+
+---
+
+## Round 3: knobs the desktop app has (timestamps, the list as text, Advanced, the split)
+
+### Contract additions (types in `app/src/lib/types.ts` must match)
+
+```ts
+type ListText = { text: string;      // a set's predictions/<name>/videos.toml
+                  version: string };  // SHA-256 of the file's bytes, named again when saving
+type ListSaved = ListText & {
+  outdated: string[];    // stems predicted already whose clip the saved list predicts otherwise (their files are kept)
+  job: Job | null;       // `annotate --prepare` when a video of the list has no cached frame yet
+};
+```
+
+| Route | Does |
+| --- | --- |
+| `POST /measure/preview {folder, glob?, timestamps?}` | as before; `timestamps` (default `{stem}.parquet`, `Derive().timestamps`) decides `has_timestamps`. A template outside the video's folder (absolute, `..`, starting `-`) or over fields other than `{stem}`/`{group}` is `400` |
+| `POST /measure/sets {…, timestamps?}` | as before; a `timestamps` other than the default is passed as `clips scan --timestamps` unless `frame_rate` is given (then every video is on the rate, as the Qt Predict page does) |
+| `GET /measure/sets/{name}/list` | `ListText` |
+| `PUT /measure/sets/{name}/list {text, version, overwrite?}` | `ListSaved`. The text is written beside the list and loaded as `Project.load_list` loads it (and resolved); one that does not load is `400 reason: "invalid_list"` with the loader's message and nothing replaced. A list whose bytes are no longer `version` is `409 reason: "list_changed"` with the current `version` unless `overwrite: true`. Then it replaces the list atomically. Nothing is predicted again or deleted |
+| `POST /measure/sets/{name}/check` | `zephyr clips check <list>` as a job; `{job: Job}`. Label: `Checking the files of <name>` |
+| `POST /measure/sets/{name}/predict {…, head_threshold?, device?}` | as before; `head_threshold` in (0, 1) is `--head-threshold`, `device` (`cpu`, `mps`, `cuda`, `cuda:N`) is `--device`, each only when given. The quality-control window (`QualityParams.window_s`) has no `predict` flag and is not offered |
+
+UI: the Videos step's Files pattern has **Timestamps** beside it. A set's Videos step
+has **Edit as text** (and **File › Edit the set's list as text…**): the list in a
+monospace textarea with Save, Reload and Check files (on the saved list, disabled while
+there are unsaved edits); the loader's message under it; unsaved text kept in memory
+across steps and asked about before it is dropped or the page closed. Snout has
+**Advanced** beside **Predict breathing** (onset threshold, device), in memory only.
+The quality panel has a **Measure** picker (shared with the quality track) and the
+split field steps by 0.05 with the arrow keys.

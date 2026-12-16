@@ -39,7 +39,9 @@ models; this file only says what must not be done.
 - No Qt import under `zephyr/app/`; it reuses `gui/`'s headless modules.
 - It only runs `zephyr` commands (`gui/worker.py`'s `COMMANDS`) in a local child
   process, as `zephyr.gui` does.
-- It writes only clip lists, a set's `crops.json` and new experiments.
+- It writes only clip lists, a set's `crops.json` and new experiments. A list saved
+  from its editor is loaded by zephyr's own loader first and never replaces a file
+  changed since it was read without asking (`409 list_changed`).
 - It never re-predicts, fills the cache or makes a project without asking: the server
   answers `409` with a `reason`, the UI asks, then repeats the call with the confirming
   field.

@@ -13,7 +13,7 @@ import { runJob } from "@/lib/jobs";
 import { endNewSet, useMeasureNav } from "@/lib/measureNav";
 import { baseName } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
-import { ASK_ABOVE, DEFAULT_GLOB, rateOk as fpsOk, usePreview } from "@/lib/usePreview";
+import { ASK_ABOVE, DEFAULT_GLOB, DEFAULT_TIMESTAMPS, rateOk as fpsOk, usePreview } from "@/lib/usePreview";
 import { cn } from "@/lib/utils";
 import { currentSet, useApp } from "@/store";
 import { SetVideos } from "./SetVideos";
@@ -21,6 +21,7 @@ import { SetVideos } from "./SetVideos";
 const FOLDER_KEY = "zephyr.videos:";
 const CHECKPOINT_KEY = "zephyr.checkpoint:";
 const GLOB_KEY = "zephyr.glob:";
+const TIMES_KEY = "zephyr.timestamps:";
 /** The inline folder view lists folders and videos only; the panel sums up the rest. */
 export const LISTED = ["dir", "video"] as const;
 /** Above this many videos, making the set is asked first. */
@@ -59,8 +60,8 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
   const project = useApp((s) => s.project);
   const root = project?.root ?? "";
   const [start] = useState(() => stored(FOLDER_KEY + root) ?? undefined);
-  const preview = usePreview(stored(GLOB_KEY + root) ?? DEFAULT_GLOB);
-  const { folder, showFolder, glob, setGlob, pattern, pending, videos } = preview;
+  const preview = usePreview(stored(GLOB_KEY + root) ?? DEFAULT_GLOB, stored(TIMES_KEY + root) ?? DEFAULT_TIMESTAMPS);
+  const { folder, showFolder, glob, setGlob, pattern, times, setTimes, timesPattern, pending, videos } = preview;
   const [fps, setFps] = useState("");
   const [checkpoint, setCheckpoint] = useState<string | null>(
     () => stored(CHECKPOINT_KEY + root) ?? project?.checkpoints[0]?.path ?? null,
@@ -101,6 +102,7 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
       folder,
       checkpoint,
       ...(pattern !== DEFAULT_GLOB ? { glob: pattern } : {}),
+      ...(timesPattern !== DEFAULT_TIMESTAMPS ? { timestamps: timesPattern } : {}),
       ...(missing > 0 ? { frame_rate: rate } : {}),
     };
     if (videos.length > ASK_ABOVE) {
@@ -109,6 +111,7 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
     }
     store(FOLDER_KEY + root, folder);
     store(GLOB_KEY + root, pattern);
+    store(TIMES_KEY + root, timesPattern);
     setBusy(true);
     app.setNotice(null);
     try {
@@ -183,19 +186,34 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
               </Tooltip>
             )}
           </div>
-          <label className="grid gap-1">
-            <Tooltip content="Which files of the folder are videos: * matches anything" side="left">
-              <span className="w-fit text-dim">Files</span>
-            </Tooltip>
-            <Input
-              className="mono"
-              aria-label="Files"
-              spellCheck={false}
-              value={glob}
-              placeholder={DEFAULT_GLOB}
-              onChange={(e) => setGlob(e.target.value)}
-            />
-          </label>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2">
+            <label className="grid gap-1">
+              <Tooltip content="Which files of the folder are videos: * matches anything" side="left">
+                <span className="w-fit text-dim">Files</span>
+              </Tooltip>
+              <Input
+                className="mono"
+                aria-label="Files"
+                spellCheck={false}
+                value={glob}
+                placeholder={DEFAULT_GLOB}
+                onChange={(e) => setGlob(e.target.value)}
+              />
+            </label>
+            <label className="grid gap-1">
+              <Tooltip content="Each video's timestamps file beside it: {stem} is the video's name" side="left">
+                <span className="w-fit text-dim">Timestamps</span>
+              </Tooltip>
+              <Input
+                className="mono"
+                aria-label="Timestamps"
+                spellCheck={false}
+                value={times}
+                placeholder={DEFAULT_TIMESTAMPS}
+                onChange={(e) => setTimes(e.target.value)}
+              />
+            </label>
+          </div>
           {missing > 0 && (
             <label className="grid gap-1">
               <span className="text-dim">Frames per second</span>

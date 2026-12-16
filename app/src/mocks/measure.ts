@@ -1,7 +1,8 @@
 // Mock routes of round 2's Measure additions: the original video (`media`, with `Range`),
-// its `clock`, and adding or removing videos of a set. Spread into `createHandlers`.
+// its `clock`, and adding or removing videos of a set; and round 3's clip list as text
+// (read, save, check files). Spread into `createHandlers`.
 import { http, HttpResponse } from "msw";
-import type { Clock, MeasureSet, VideoRow } from "@/lib/types";
+import type { Clock, Job, ListSaved, MeasureSet, VideoRow } from "@/lib/types";
 import type { MockState } from "./handlers";
 import faceUrl from "./face.mp4?url";
 import { mockFlags, recording } from "./signal";
@@ -20,6 +21,8 @@ export const measureMock = {
   flags: mockFlags,
   undecodable: new Set(["808728_span2"]),
   noClock: new Set<string>(),
+  /** Set by `createHandlers`: change a set's list "on disk" (for the editor's `409 list_changed`). */
+  touchList: (_name: string) => undefined as void,
 };
 
 declare global {
@@ -73,7 +76,77 @@ function ranged(request: Request, body: ArrayBuffer): Response {
   });
 }
 
+/** A short stand-in for the server's SHA-256 of the list's bytes. */
+export function versionOf(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+  return h.toString(16).padStart(8, "0");
+}
+
+/** The list `clips scan --checkpoint` would have written for *set*, with its crops. */
+export function listOf(set: MeasureSet): string {
+  const out = [
+    "# Clip list written by `zephyr clips scan`.",
+    "# Only the videos are listed; timestamps, thermistor and group are derived from each file name (see [derive] in zephyr.config).",
+    `# For predicting with ${set.checkpoint}: every box must be ${set.box_size}x${set.box_size}.`,
+    "[preprocess]",
+    `target_size = [${set.frame[0]}, ${set.frame[1]}]`,
+    "",
+    "[derive]",
+    'pattern = "(?P<group>.+)"',
+    'thermistor = "{stem}.thermistor.parquet"',
+  ];
+  for (const v of set.videos) {
+    out.push("", "[[clip]]", `video = "${v.video}"`, "thermistor = false");
+    if (v.box) out.push(`box = [${v.box.join(", ")}]`);
+  }
+  return out.join("\n") + "\n";
+}
+
+type Parsed = { clips: { video: string | null; box: [number, number, number, number] | null }[] } | { error: string };
+
+/** Enough of TOML and of the clip list's checks to show the editor's errors as the server words them. */
+export function parseList(text: string): Parsed {
+  const clips: { video: string | null; box: [number, number, number, number] | null }[] = [];
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (line === "[[clip]]") {
+      clips.push({ video: null, box: null });
+      continue;
+    }
+    if (/^\[[A-Za-z_]+\]$/.test(line)) continue;
+    const m = /^([A-Za-z_]+)\s*=\s*(.+)$/.exec(line);
+    if (!m) {
+      const col = Math.max(1, line.search(/\s|$/) + 1);
+      return { error: `Expected '=' after a key in a key/value pair (at line ${i + 1}, column ${col})` };
+    }
+    const clip = clips.at(-1);
+    if (!clip) continue;
+    const [, key, value] = m;
+    if (key === "video") clip.video = value!.replace(/^"|"$/g, "");
+    else if (key === "box") {
+      const nums = value!.replace(/[[\]\s]/g, "").split(",").map(Number);
+      if (nums.length !== 4 || nums.some((n) => !Number.isInteger(n)))
+        return { error: `1 validation error for ClipList\nclip.${clips.length - 1}.box\n  Value error, box must be four whole numbers [x, y, w, h]` };
+      clip.box = nums as [number, number, number, number];
+    } else if (!["thermistor", "timestamps", "frame_rate", "group", "frame", "excluded"].includes(key!))
+      return { error: `1 validation error for ClipList\nclip.${clips.length - 1}.${key}\n  Extra inputs are not permitted` };
+  }
+  const bare = clips.findIndex((c) => !c.video);
+  if (bare >= 0) return { error: `1 validation error for ClipList\nclip.${bare}\n  Value error, a clip needs a video or a thermistor` };
+  return { clips };
+}
+
 export function measureHandlers(state: MockState) {
+  /** Each set's list as saved, once read or saved (else made from the set). */
+  const lists = new Map<string, string>();
+  const textOf = (set: MeasureSet) => lists.get(set.name) ?? listOf(set);
+  measureMock.touchList = (name) => {
+    const set = state.set(name);
+    if (set) lists.set(name, textOf(set) + "# edited elsewhere\n");
+  };
   const authed = (request: Request) =>
     request.headers.get("authorization") === `Bearer ${state.token}` ||
     new URL(request.url).searchParams.get("token") === state.token;
@@ -130,6 +203,82 @@ export function measureHandlers(state: MockState) {
           }
           state.summarise(set);
         },
+      });
+      return HttpResponse.json({ job: job.job });
+    }),
+
+    http.get(`${API}/measure/sets/:name/list`, ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      const set = state.set(String(params.name));
+      if (!set) return err(404, "No such set");
+      const text = textOf(set);
+      return HttpResponse.json({ text, version: versionOf(text) });
+    }),
+
+    http.put(`${API}/measure/sets/:name/list`, async ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      const set = state.set(String(params.name));
+      if (!set) return err(404, "No such set");
+      const body = (await request.json()) as { text: string; version: string; overwrite?: boolean };
+      const shown = `predictions/${set.name}/videos.toml`;
+      const parsed = parseList(body.text);
+      if ("error" in parsed) return err(400, `${shown} is not saved: ${shown}: ${parsed.error}`, { reason: "invalid_list" });
+      const current = versionOf(textOf(set));
+      if (current !== body.version && !body.overwrite)
+        return err(409, `${shown} changed on disk since it was read`, { reason: "list_changed", version: current });
+      const old = new Map(set.videos.map((v) => [v.video, v]));
+      const outdated: string[] = [];
+      const fresh: string[] = [];
+      set.videos = parsed.clips.map(({ video, box }) => {
+        const path = video!;
+        const was = old.get(path);
+        const stem = path.slice(path.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
+        if (!was) fresh.push(path);
+        const same = !!was && JSON.stringify(was.box) === JSON.stringify(box);
+        if (was?.predicted && !same) outdated.push(stem);
+        return {
+          key: was?.key ?? keyOf(path),
+          stem,
+          video: path,
+          placed: !!box,
+          by: !box ? null : same ? was!.by : "user",
+          score: same ? (was?.score ?? null) : null,
+          box,
+          predicted: was?.predicted ?? false,
+          has_qc: was?.has_qc ?? false,
+        } satisfies VideoRow;
+      });
+      lists.set(set.name, body.text);
+      state.summarise(set);
+      state.addLog(
+        "app",
+        "info",
+        `Saved ${shown} from the editor: ${set.videos.length} video(s)${body.overwrite ? " (over a change on disk)" : ""}${outdated.length ? `; changed since predicted: ${outdated.join(", ")}` : ""}`,
+      );
+      let job: Job | null = null;
+      if (fresh.length)
+        job = state.startJob(`Reading the videos added to ${set.name}`, "annotate", `${shown} --prepare`, { steps: 4, ms: 300 }).job;
+      return HttpResponse.json({ text: body.text, version: versionOf(body.text), outdated: outdated.sort(), job } satisfies ListSaved);
+    }),
+
+    http.post(`${API}/measure/sets/:name/check`, ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      const set = state.set(String(params.name));
+      if (!set) return err(404, "No such set");
+      const output = set.videos.map((v, i) =>
+        i === 1
+          ? `BAD ${v.stem}  [${v.stem}]  camera_hz 60.0  duration_s 300.2\n      - timestamps: no file ${v.stem}.parquet`
+          : `ok  ${v.stem}  [${v.stem}]  camera_hz 60.0  timestamps 18012  duration_s 300.2`,
+      );
+      const bad = set.videos.length > 1 ? 1 : 0;
+      output.push(`${set.videos.length - bad} of ${set.videos.length} clip(s) ok`);
+      const lines = output.flatMap((l) => l.split("\n"));
+      // As `clips check`: it exits 1 when a clip is bad.
+      const job = state.startJob(`Checking the files of ${set.name}`, "clips", `check predictions/${set.name}/videos.toml`, {
+        ms: 150,
+        output: lines,
+        steps: lines.length + (bad ? 1 : 0),
+        failAt: bad ? lines.length + 1 : undefined,
       });
       return HttpResponse.json({ job: job.job });
     }),

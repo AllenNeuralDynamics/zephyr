@@ -1,9 +1,11 @@
+import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatCount, formatValue } from "@/lib/format";
 import type { Quality, Windows } from "@/lib/types";
 import { MeasureRows } from "./MeasureRows";
 import { ReliabilityPlot } from "./ReliabilityPlot";
 import { Button } from "./ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Input } from "./ui/input";
 import { Tooltip } from "./ui/tooltip";
 
@@ -45,6 +47,37 @@ export function CountLine({
 }
 
 const SHOWN = 3;
+/** The split field's step for the arrow keys, as the Qt app's spin box. */
+export const SPLIT_STEP = 0.05;
+
+/** *v* moved *steps* of `SPLIT_STEP`, kept in 0..1, without float dust. */
+export function stepSplit(v: number, steps: number): number {
+  return Math.min(1, Math.max(0, Math.round((v + steps * SPLIT_STEP) * 100) / 100));
+}
+
+/** Which measure the count, the quality track and the list's counts follow. */
+function MeasurePicker({ measures, measure, onMeasure }: { measures: Measure[]; measure: Measure | undefined; onMeasure: (name: string) => void }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-dim">
+      <span>Measure</span>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" className="min-w-0 gap-1" aria-label="Measure">
+            <span className="truncate">{measure?.label ?? "…"}</span>
+            <ChevronDown size={12} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="max-h-[300px] overflow-y-auto">
+          {measures.map((m) => (
+            <DropdownMenuItem key={m.name} onSelect={() => onMeasure(m.name)}>
+              <span className={m.name === measure?.name ? "text-accent" : undefined}>{m.label}</span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
 
 function SplitField({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const [text, setText] = useState(String(value));
@@ -54,6 +87,12 @@ function SplitField({ value, onChange }: { value: number; onChange: (v: number) 
     if (text.trim() !== "" && Number.isFinite(v) && v >= 0 && v <= 1) {
       if (v !== value) onChange(v);
     } else setText(String(value));
+  };
+  const step = (steps: number) => {
+    const v = Number(text);
+    const next = stepSplit(Number.isFinite(v) ? v : value, steps);
+    setText(String(next));
+    if (next !== value) onChange(next);
   };
   return (
     <label className="flex items-center gap-2 text-dim">
@@ -70,6 +109,10 @@ function SplitField({ value, onChange }: { value: number; onChange: (v: number) 
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
           if (e.key === "Escape") setText(String(value));
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            step(e.key === "ArrowUp" ? 1 : -1);
+          }
         }}
       />
     </label>
@@ -82,20 +125,26 @@ export type QualityPanelProps = {
   stem: string;
   windows: Windows | null;
   onGoodF1: (v: number) => void;
+  /** The measure the windows are of (the quality track's); absent: the first. */
+  measure?: Measure;
+  onMeasure?: (name: string) => void;
 };
 
 /** The side panel's quality control: where this video's scores sit, and how honest the network is. */
-export function QualityPanel({ quality, stem, windows, onGoodF1 }: QualityPanelProps) {
+export function QualityPanel({ quality, stem, windows, onGoodF1, measure, onMeasure }: QualityPanelProps) {
   const [all, setAll] = useState(false);
   if (quality === null) return <p className="m-0 text-faint">…</p>;
   if (quality === "none") return <p className="m-0 text-dim">No quality reports for this set.</p>;
   const measures = all ? quality.measures : quality.measures.slice(0, SHOWN);
   const more = quality.measures.length > SHOWN;
   const cal = quality.calibration;
-  const counted = quality.measures[0];
+  const counted = measure ?? quality.measures[0];
 
   return (
     <>
+      {onMeasure && quality.measures.length > 1 && (
+        <MeasurePicker measures={quality.measures} measure={counted} onMeasure={onMeasure} />
+      )}
       {outsideCount(windows) && counted && countTip(counted) && (
         <>
           <CountLine windows={windows} measure={counted} className="w-fit text-text" />

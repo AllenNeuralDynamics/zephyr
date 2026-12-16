@@ -367,6 +367,42 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     assert any(e["source"] == "output" and e["job"] == record.id for e in logged)
 
 
+def test_the_advanced_settings_reach_the_predict_command_only_when_set(
+    client, trained, tmp_path, monkeypatch
+):
+    folder = videos(trained, tmp_path / "videos")
+    make_set(client, trained, folder)
+    for row in client.get("/api/measure/sets/mice").json()["videos"]:
+        url = f"/api/measure/sets/mice/boxes/{row['key']}"
+        assert client.put(url, json={"cx": 32, "cy": 24}).status_code == 200
+    given = []
+
+    class Record:  # what the route answers with; the command is not run
+        def to_json(self):
+            return {"id": "j", "state": "queued"}
+
+    def submit(jobs, label):
+        given.append(jobs[0].argv)
+        return Record()
+
+    monkeypatch.setattr(client.zephyr.jobs, "submit", submit)
+    url = "/api/measure/sets/mice/predict"
+
+    def argv(**extra):
+        response = client.post(url, json={"keep_frames": False} | extra)
+        assert response.status_code == 200, response.text
+        return given.pop()
+
+    today = argv()
+    assert "--head-threshold" not in today and "--device" not in today
+    tuned = argv(head_threshold=0.4, device="cpu")
+    assert tuned[: len(today)] == today
+    assert tuned[len(today) :] == ["--head-threshold", "0.4", "--device", "cpu"]
+    assert argv(device="cuda:1")[len(today) :] == ["--device", "cuda:1"]
+    texts = [e["text"] for e in client.zephyr.log.since(0)[0]]
+    assert any("onset threshold 0.4, device cpu" in t for t in texts)
+
+
 def test_set_names_start_and_end_plainly_and_are_no_windows_device():
     for good in ("a", "mice", "Mice_2.b-c", "x" * 64, "console", "com10"):
         assert measure.set_name(good) == good

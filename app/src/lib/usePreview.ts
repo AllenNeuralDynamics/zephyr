@@ -3,21 +3,26 @@ import { ApiError, measurePreview } from "./api";
 import type { PreviewVideo } from "./types";
 
 export const DEFAULT_GLOB = "*.mp4";
+/** Each video's timestamps file unless another pattern is given (zephyr's `Derive().timestamps`). */
+export const DEFAULT_TIMESTAMPS = "{stem}.parquet";
 /** Above this many videos, using them all is asked first (making a set or adding to one). */
 export const ASK_ABOVE = 50;
 
 type Found = { key: string; videos: PreviewVideo[] } | { key: string; error: string };
 
 /**
- * What `/measure/preview` finds in a folder for the Files pattern. The pattern applies
- * after a 250 ms pause in typing; until then `pending` is true and the videos are the
- * old pattern's (so a count shown is never taken for the new one). A new folder starts
- * from the default pattern: the last one named another folder's files.
+ * What `/measure/preview` finds in a folder for the Files pattern (and the Timestamps
+ * pattern, which says which videos have their file). A pattern applies after a 250 ms
+ * pause in typing; until then `pending` is true and the videos are the old pattern's (so a
+ * count shown is never taken for the new one). A new folder starts from the default Files
+ * pattern: the last one named another folder's files.
  */
-export function usePreview(initialGlob = DEFAULT_GLOB) {
+export function usePreview(initialGlob = DEFAULT_GLOB, initialTimes = DEFAULT_TIMESTAMPS) {
   const [folder, setFolder] = useState<string | null>(null);
   const [glob, setGlob] = useState(initialGlob);
   const [pattern, setPattern] = useState(initialGlob);
+  const [times, setTimes] = useState(initialTimes);
+  const [timesPattern, setTimesPattern] = useState(initialTimes);
   const [found, setFound] = useState<Found | null>(null);
   const seq = useRef(0);
   const lastFolder = useRef<string | null>(null);
@@ -28,15 +33,20 @@ export function usePreview(initialGlob = DEFAULT_GLOB) {
   }, [glob]);
 
   useEffect(() => {
+    const t = setTimeout(() => setTimesPattern(times.trim() || DEFAULT_TIMESTAMPS), 250);
+    return () => clearTimeout(t);
+  }, [times]);
+
+  useEffect(() => {
     if (!folder) return;
     const n = ++seq.current;
-    const key = `${folder}\n${pattern}`;
-    measurePreview(folder, pattern)
+    const key = `${folder}\n${pattern}\n${timesPattern}`;
+    measurePreview(folder, pattern, timesPattern === DEFAULT_TIMESTAMPS ? undefined : timesPattern)
       .then((p) => n === seq.current && setFound({ key, videos: p.videos }))
       .catch(
         (e) => n === seq.current && setFound({ key, error: e instanceof ApiError ? e.detail : "Could not read this folder" }),
       );
-  }, [folder, pattern]);
+  }, [folder, pattern, timesPattern]);
 
   const showFolder = (path: string) => {
     if (lastFolder.current !== null && lastFolder.current !== path) {
@@ -47,7 +57,7 @@ export function usePreview(initialGlob = DEFAULT_GLOB) {
     setFolder(path);
   };
 
-  const shown = `${folder}\n${pattern}`;
+  const shown = `${folder}\n${pattern}\n${timesPattern}`;
   const current = found && found.key === shown ? found : null;
   return {
     folder,
@@ -55,7 +65,10 @@ export function usePreview(initialGlob = DEFAULT_GLOB) {
     glob,
     setGlob,
     pattern,
-    pending: (glob.trim() || DEFAULT_GLOB) !== pattern,
+    times,
+    setTimes,
+    timesPattern,
+    pending: (glob.trim() || DEFAULT_GLOB) !== pattern || (times.trim() || DEFAULT_TIMESTAMPS) !== timesPattern,
     videos: current && "videos" in current ? current.videos : null,
     error: current && "error" in current ? current.error : null,
   };

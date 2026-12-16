@@ -9,6 +9,7 @@ which crops Auto placed. No Qt here, and torch only once a route needs it.
 
 import base64
 import binascii
+import hashlib
 import io
 import json
 import math
@@ -27,20 +28,21 @@ import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Query, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from .. import features
 from ..annotate import (
     BoxState,
     Recording,
     downsample,
+    frame_path,
     load_recording_frames,
     open_state,
     recordings_of,
     save_boxes,
 )
 from ..clips import EACH_VIDEO, update_clip_list
-from ..config import Derive
+from ..config import Derive, canonical
 from ..gui.jobs import Job
 from ..gui.project import Project, cache_need, preview_scan
 from ..rates import breath_rates
@@ -85,6 +87,13 @@ NOTE = re.compile(r"^# For predicting with (.+?)(?:: every box must be \d+x\d+)?
 SCAN = Derive(pattern=EACH_VIDEO, thermistor="{stem}.thermistor.parquet")
 """The naming ``clips scan --checkpoint`` lists videos with (each its own group, the
 default timestamps; the thermistor is never read)."""
+DEFAULT_TIMESTAMPS = Derive().timestamps
+"""The timestamps file of a video unless a set is made with another pattern (``clips
+scan --timestamps``)."""
+DEVICE = r"^(cpu|mps|cuda(:\d{1,2})?)$"
+"""What ``predict --device`` may be given from the app."""
+MAX_LIST = 8 * 1024 * 1024
+"""The longest clip list the editor saves, in characters."""
 
 
 # ---- names and keys -------------------------------------------------------------------
@@ -122,6 +131,35 @@ def checked_glob(glob: str) -> str:
     if not glob or ".." in parts or PureWindowsPath(glob).anchor or glob[0] in "/\\":
         raise ApiError(400, f"glob {glob!r} must be a pattern inside the folder")
     return glob
+
+
+def scan_rule(timestamps: str) -> Derive:
+    """:data:`SCAN` with *timestamps* as its timestamps template: a file inside each
+    video's folder, over ``{stem}`` (and ``{group}``, the whole stem here)."""
+    if timestamps == DEFAULT_TIMESTAMPS:
+        return SCAN
+    parts = {*PurePosixPath(timestamps).parts, *PureWindowsPath(timestamps).parts}
+    if (
+        not timestamps.strip()
+        or ".." in parts
+        or PureWindowsPath(timestamps).anchor
+        or timestamps[0] in "/\\-"
+    ):
+        raise ApiError(
+            400, f"timestamps {timestamps!r} must name a file inside the video's folder"
+        )
+    try:
+        return Derive(
+            pattern=SCAN.pattern, timestamps=timestamps, thermistor=SCAN.thermistor
+        )
+    except ValidationError as exc:
+        why = "; ".join(e["msg"] for e in exc.errors())
+        raise ApiError(400, f"timestamps {timestamps!r}: {why}") from None
+
+
+def list_version(data: bytes) -> str:
+    """What the editor read of a clip list: the SHA-256 of its bytes."""
+    return hashlib.sha256(data).hexdigest()
 
 
 def checked_stem(stem: str) -> str:
@@ -211,15 +249,30 @@ def _threshold(folder: Path) -> float | None:
 class PreviewBody(BaseModel):
     folder: str
     glob: str = DEFAULT_GLOB
+    timestamps: str = DEFAULT_TIMESTAMPS
+    """Each video's timestamps file (``clips scan --timestamps``)."""
 
 
 class NewSet(BaseModel):
     name: str
     folder: str
     glob: str = DEFAULT_GLOB
+    timestamps: str = DEFAULT_TIMESTAMPS
+    """Each video's timestamps file: another than the default is passed as ``clips
+    scan --timestamps`` unless a frame rate is given (as the Qt Predict page does)."""
     checkpoint: str
     frame_rate: float | None = Field(default=None, allow_inf_nan=False)
     replace: bool = False
+
+
+class ListText(BaseModel):
+    """A set's clip list as the editor saves it."""
+
+    text: str = Field(max_length=MAX_LIST)
+    version: str
+    """The :func:`list_version` it was read at."""
+    overwrite: bool = False
+    """Save even though the file changed on disk since it was read."""
 
 
 class NewVideos(BaseModel):
@@ -237,6 +290,11 @@ class PredictBody(BaseModel):
     keep_frames: bool = True
     restart: bool | None = None
     confirm_cache: bool = False
+    head_threshold: float | None = Field(default=None, gt=0, lt=1, allow_inf_nan=False)
+    """``predict --head-threshold``: inside (0, 1), as ``evaluate.head_threshold`` and
+    ``TrainParams.head_thresholds`` require; None: the checkpoint's own."""
+    device: str | None = Field(default=None, pattern=DEVICE)
+    """``predict --device``; None: the command's default (CUDA when there is one)."""
 
 
 # ---- the sets -------------------------------------------------------------------------
@@ -592,15 +650,51 @@ def _checked_rate(rate: float | None) -> float | None:
     return rate
 
 
-def _no_timestamps(lacking: list[str]) -> ApiError:
+def _no_timestamps(lacking: list[str], template: str = DEFAULT_TIMESTAMPS) -> ApiError:
     """The refusal of videos without a timestamps file when no frame rate is given:
     a rate is never guessed."""
+    named = template.replace("{stem}", "<name>")
     return ApiError(
         400,
-        f"{len(lacking)} video(s) have no timestamps file (<name>.parquet "
+        f"{len(lacking)} video(s) have no timestamps file ({named} "
         f"beside each); give their frames per second: {', '.join(lacking)}",
         "no_timestamps",
         videos=lacking,
+    )
+
+
+def _outdated(files: SetFiles, before, after, clips) -> list[str]:
+    """The stems, predicted already, whose clip the new list *after* (resolved:
+    *clips*) predicts otherwise than *before* did: another crop, frame, timestamps,
+    frame rate or ``[preprocess]``. Their predictions stay until predicted again."""
+    if before is None:
+        return []
+
+    def made(clip_list, resolved):
+        return {
+            canonical(c.video): (
+                c.box,
+                c.frame,
+                c.timestamps and canonical(c.timestamps),
+                c.frame_rate,
+                clip_list.preprocess,
+            )
+            for c in resolved
+            if c.video is not None
+        }
+
+    try:
+        old = made(before, before.resolve())
+    except ValueError:
+        return []
+    new = made(after, clips)
+    stems = {canonical(c.video): c.video.stem for c in clips if c.video is not None}
+    return sorted(
+        stems[key]
+        for key, how in new.items()
+        if key in old
+        and old[key] != how
+        and (files.folder / f"{stems[key]}{PREDICTION_SUFFIX}").is_file()
     )
 
 
@@ -621,9 +715,10 @@ def measure_router(state: AppState) -> APIRouter:
     def preview(body: PreviewBody) -> dict:
         folder = checked_path(body.folder, "folder")
         glob = checked_glob(body.glob)
+        rule = scan_rule(body.timestamps)
         if not folder.is_dir():
             raise ApiError(404, f"{folder.as_posix()} is not a folder")
-        found = preview_scan(folder, glob, SCAN)
+        found = preview_scan(folder, glob, rule)
         return {
             "videos": [
                 {
@@ -641,18 +736,19 @@ def measure_router(state: AppState) -> APIRouter:
         project = sets.project
         folder = checked_path(body.folder, "folder")
         glob = checked_glob(body.glob)
+        rule = scan_rule(body.timestamps)
         checkpoint = checked_path(body.checkpoint, "checkpoint")
         if not folder.is_dir():
             raise ApiError(404, f"{folder.as_posix()} is not a folder")
         if not checkpoint.is_file():
             raise ApiError(400, f"no checkpoint {checkpoint.as_posix()}")
         rate = _checked_rate(body.frame_rate)
-        found = preview_scan(folder, glob, SCAN)
+        found = preview_scan(folder, glob, rule)
         if not found:
             raise ApiError(400, f"no videos match {glob} in {folder.as_posix()}")
         lacking = [f.video.name for f in found if not f.timestamps]
         if lacking and rate is None:
-            raise _no_timestamps(lacking)
+            raise _no_timestamps(lacking, rule.timestamps)
         files = SetFiles(name, project.predictions_dir / name)
         with sets.lock(files):
             replaced = files.list.exists()
@@ -664,8 +760,10 @@ def measure_router(state: AppState) -> APIRouter:
                 )
             argv = ["scan", str(folder), "--glob", glob, "-o", str(files.list)]
             argv += ["--checkpoint", str(checkpoint)]
-            if rate is not None:
+            if rate is not None:  # every video on it: the timestamps are not read
                 argv += ["--frame-rate", repr(float(rate))]
+            elif rule.timestamps != DEFAULT_TIMESTAMPS:
+                argv += ["--timestamps", rule.timestamps]
             prepare = [str(files.list), "--prepare"]
             prepare += ["--frame-dir", str(project.frames_dir)]
             jobs = [
@@ -677,7 +775,12 @@ def measure_router(state: AppState) -> APIRouter:
             state.log.add(
                 "app",
                 f"{'Replaced' if replaced else 'Made'} the set {name}: "
-                f"{len(found)} video(s), {len(found) - len(lacking)} with timestamps",
+                f"{len(found)} video(s), {len(found) - len(lacking)} with timestamps"
+                + (
+                    f" ({rule.timestamps})"
+                    if rule.timestamps != DEFAULT_TIMESTAMPS
+                    else ""
+                ),
             )
             record = state.jobs.submit(jobs, f"Reading the videos of {name}")
         return {"job": record.to_json()}
@@ -768,6 +871,102 @@ def measure_router(state: AppState) -> APIRouter:
                 "(its predictions are kept)",
             )
             return sets.measure_set(files, sets.opened(files))
+
+    @router.get("/sets/{name}/list")
+    def read_list(name: str) -> dict:
+        """The set's clip list as text, and the version a save must name."""
+        files = sets.files(name)
+        with sets.lock(files):
+            data = files.list.read_bytes()
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ApiError(
+                400, f"predictions/{name}/{VIDEO_LIST} is not UTF-8"
+            ) from None
+        return {"text": text, "version": list_version(data)}
+
+    @router.put("/sets/{name}/list")
+    def save_list(name: str, body: ListText) -> dict:
+        """Save the set's clip list from text: loaded as every route loads it (an
+        invalid one is refused with the loader's message and nothing replaced), not
+        over a file changed since it was read unless *overwrite*, written atomically.
+        Its predictions are kept; ``outdated`` names those whose clip changed."""
+        files = sets.files(name)
+        project = sets.project
+        shown = f"predictions/{name}/{VIDEO_LIST}"
+        data = body.text.encode("utf-8")
+        with sets.lock(files):
+            part = files.list.with_name(VIDEO_LIST + ".part")
+            part.write_bytes(data)
+            try:
+                try:
+                    clip_list = project.load_list(part)
+                    clips = clip_list.resolve()
+                except (ValueError, OSError) as exc:  # a TOML error is a ValueError
+                    why = str(exc).replace(str(part.resolve()), shown)
+                    raise ApiError(
+                        400, f"{shown} is not saved: {why}", "invalid_list"
+                    ) from None
+                current = files.list.read_bytes()
+                if list_version(current) != body.version and not body.overwrite:
+                    raise ApiError(
+                        409,
+                        f"{shown} changed on disk since it was read",
+                        "list_changed",
+                        version=list_version(current),
+                    )
+                try:
+                    before = project.load_list(files.list)
+                except (ValueError, OSError):
+                    before = None
+                part.replace(files.list)
+            finally:
+                part.unlink(missing_ok=True)
+            sets.forget(files)
+            outdated = _outdated(files, before, clip_list, clips)
+            state.log.add(
+                "app",
+                f"Saved {shown} from the editor: {len(clips)} video(s)"
+                + (" (over a change on disk)" if body.overwrite else "")
+                + (
+                    f"; changed since predicted: {', '.join(outdated)}"
+                    if outdated
+                    else ""
+                ),
+            )
+            unready = [
+                c.video
+                for c in clips
+                if c.video is not None
+                and not frame_path(project.frames_dir, c.video).exists()
+            ]
+            record = None
+            if unready:  # as adding videos does: a frame of each for its crop
+                prepare = [str(files.list), "--prepare"]
+                prepare += ["--frame-dir", str(project.frames_dir)]
+                record = state.jobs.submit(
+                    [Job("annotate", prepare, project.root)],
+                    f"Reading the videos added to {name}",
+                )
+        return {
+            "text": body.text,
+            "version": list_version(data),
+            "outdated": outdated,
+            "job": None if record is None else record.to_json(),
+        }
+
+    @router.post("/sets/{name}/check")
+    def check_files(name: str) -> dict:
+        """Read every file of the set's saved list and report what would be refused
+        (``zephyr clips check``), as a job."""
+        files = sets.files(name)
+        project = sets.project
+        record = state.jobs.submit(
+            [Job("clips", ["check", str(files.list)], project.root)],
+            f"Checking the files of {name}",
+        )
+        return {"job": record.to_json()}
 
     @router.get("/sets/{name}/frames/{key}.png")
     def frame(name: str, key: str) -> Response:
@@ -884,6 +1083,13 @@ def measure_router(state: AppState) -> APIRouter:
                 argv += ["--cache", str(project.cache_dir)]
             if body.quality:
                 argv.append("--quality-control")
+            advanced = []  # passed only when set: unset is the command's own default
+            if body.head_threshold is not None:
+                argv += ["--head-threshold", repr(float(body.head_threshold))]
+                advanced.append(f"onset threshold {body.head_threshold:g}")
+            if body.device is not None:
+                argv += ["--device", body.device]
+                advanced.append(f"device {body.device}")
             confirmed = (
                 [{True: "predict all again", False: "only the new ones"}[body.restart]]
                 if body.restart is not None
@@ -895,7 +1101,9 @@ def measure_router(state: AppState) -> APIRouter:
                 "app",
                 f"Asked to predict breathing in {name} (quality control "
                 f"{'on' if body.quality else 'off'}, frames "
-                f"{'kept' if body.keep_frames else 'not kept'})"
+                f"{'kept' if body.keep_frames else 'not kept'}"
+                + "".join(f", {a}" for a in advanced)
+                + ")"
                 + (f"; confirmed {' and '.join(confirmed)}" if confirmed else ""),
             )
             record = state.jobs.submit(

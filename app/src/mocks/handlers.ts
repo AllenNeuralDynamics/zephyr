@@ -44,8 +44,8 @@ class MockJob {
     if (patch.state === "cancelled") this.log("app", "info", `Stopped: ${this.job.label}`, this.job.id);
   }
 
-  /** Run for `steps` ticks of `ms`, printing progress; fail at `failAt` when given. */
-  run(steps: number, ms: number, failAt?: number, onDone?: () => void) {
+  /** Run for `steps` ticks of `ms`, printing progress (or `output`, a line a tick); fail at `failAt` when given. */
+  run(steps: number, ms: number, failAt?: number, onDone?: () => void, output?: string[]) {
     let i = 0;
     this.started = Date.now();
     this.log("app", "info", `Queued: ${this.job.label}`, this.job.id);
@@ -57,16 +57,22 @@ class MockJob {
     this.timer = setInterval(() => {
       i += 1;
       if (failAt !== undefined && i >= failAt) {
-        this.emitLog("Traceback (most recent call last):");
-        this.emitLog('  File "zephyr/predict.py", line 212, in main');
-        this.emitLog("RuntimeError: CUDA out of memory. Tried to allocate 1.20 GiB", "error");
+        if (!output) {
+          this.emitLog("Traceback (most recent call last):");
+          this.emitLog('  File "zephyr/predict.py", line 212, in main');
+          this.emitLog("RuntimeError: CUDA out of memory. Tried to allocate 1.20 GiB", "error");
+        }
         clearInterval(this.timer);
         this.set({ state: "failed", returncode: 1 });
         return;
       }
       const p = Math.min(1, i / steps);
-      this.emitLog(`${this.job.label.replace(/…$/, "")} ${Math.round(p * 100)}%`);
-      if (i === Math.ceil(steps / 2)) this.emitLog("WARNING 808728_span1: 12 frames dropped in the timestamps");
+      if (output) {
+        if (output[i - 1] !== undefined) this.emitLog(output[i - 1]!);
+      } else {
+        this.emitLog(`${this.job.label.replace(/…$/, "")} ${Math.round(p * 100)}%`);
+        if (i === Math.ceil(steps / 2)) this.emitLog("WARNING 808728_span1: 12 frames dropped in the timestamps");
+      }
       this.set({ progress: p });
       if (i >= steps) {
         clearInterval(this.timer);
@@ -161,10 +167,15 @@ export class MockState {
     }
   }
 
-  startJob(label: string, command: string, args: string, opts: { steps?: number; ms?: number; failAt?: number; onDone?: () => void } = {}) {
+  startJob(
+    label: string,
+    command: string,
+    args: string,
+    opts: { steps?: number; ms?: number; failAt?: number; onDone?: () => void; output?: string[] } = {},
+  ) {
     const job = new MockJob(makeJob(`j${++this.seq}`, label, command, args), this.addLog);
     this.jobs.unshift(job);
-    job.run(opts.steps ?? 20, opts.ms ?? 400, opts.failAt, opts.onDone);
+    job.run(opts.steps ?? opts.output?.length ?? 20, opts.ms ?? 400, opts.failAt, opts.onDone, opts.output);
     return job;
   }
 
@@ -362,7 +373,7 @@ export function createHandlers(state = new MockState()) {
     http.post(
       `${API}/measure/preview`,
       guard(async ({ request }) => {
-        const { folder, glob = "*.mp4" } = (await request.json()) as { folder: string; glob?: string };
+        const { folder, glob = "*.mp4", timestamps } = (await request.json()) as { folder: string; glob?: string; timestamps?: string };
         const bad = badPath(folder);
         if (bad) return err(400, bad);
         const node = state.node(folder);
@@ -372,7 +383,12 @@ export function createHandlers(state = new MockState()) {
         const pattern = new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`);
         const videos = names
           .filter((n) => pattern.test(n))
-          .map((n) => ({ path: `${folder}/${n}`, name: n, has_timestamps: present.has(n.replace(/\.mp4$/, "_timestamps.csv")) }));
+          .map((n) => {
+            // The mock's videos keep their times in `<stem>_timestamps.csv`; another pattern names its own file.
+            const stem = n.replace(/\.[^.]+$/, "");
+            const times = timestamps ? timestamps.replaceAll("{stem}", stem).replaceAll("{group}", stem) : `${stem}_timestamps.csv`;
+            return { path: `${folder}/${n}`, name: n, has_timestamps: present.has(times) };
+          });
         return HttpResponse.json({ videos });
       }),
     ),
@@ -478,7 +494,15 @@ export function createHandlers(state = new MockState()) {
       guard(async ({ params, request }) => {
         const set = needSet(String(params.name));
         if (!set) return err(404, "No such set");
-        const body = (await request.json().catch(() => ({}))) as { keep_frames?: boolean; restart?: boolean; confirm_cache?: boolean };
+        const body = (await request.json().catch(() => ({}))) as {
+          keep_frames?: boolean;
+          restart?: boolean;
+          confirm_cache?: boolean;
+          head_threshold?: number;
+          device?: string;
+        };
+        if (body.head_threshold !== undefined && !(body.head_threshold > 0 && body.head_threshold < 1))
+          return err(400, "head_threshold: Input should be greater than 0 and less than 1");
         if (set.videos.some((v) => v.predicted) && body.restart === undefined)
           return err(409, "This set already has predictions", { reason: "predictions_exist" });
         if ((body.keep_frames ?? true) && !body.confirm_cache)
@@ -488,7 +512,8 @@ export function createHandlers(state = new MockState()) {
           "info",
           `Prediction asked for ${set.name}${body.restart === undefined ? "" : body.restart ? ", all again" : ", only the new ones"}${body.confirm_cache ? ", keeping frames (1.2 GB)" : ""}`,
         );
-        const job = state.startJob(`Predicting ${set.videos.length} videos…`, "predict", `--out predictions/${set.name} --keep-frames`, {
+        const flags = `${body.head_threshold !== undefined ? ` --head-threshold ${body.head_threshold}` : ""}${body.device ? ` --device ${body.device}` : ""}`;
+        const job = state.startJob(`Predicting ${set.videos.length} videos…`, "predict", `--out predictions/${set.name} --keep-frames${flags}`, {
           steps: 25,
           ms: 400,
           onDone: () => {

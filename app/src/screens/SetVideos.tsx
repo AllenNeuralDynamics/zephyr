@@ -2,6 +2,7 @@ import { MoreHorizontal } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AddVideosDialog } from "@/components/AddVideos";
 import { confirm } from "@/components/ConfirmDialog";
+import { ListEditor } from "@/components/ListEditor";
 import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { ApiError, frameUrl, getSet, removeVideo } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
+import { openListEditor, useListEditor } from "@/lib/listDraft";
 import { openVideo } from "@/lib/measureNav";
 import { refreshProject, summarise } from "@/lib/project";
 import type { Job, MeasureSet, VideoRow } from "@/lib/types";
@@ -70,9 +72,11 @@ export function SetVideos({ setName }: { setName: string }) {
     };
   }, []);
 
+  const editing = useListEditor((s) => s.open);
   const adopt = useCallback((s: MeasureSet) => {
     if (!alive.current) return;
     setSet(s);
+    setFailed(null);
     useApp.getState().patchSet(summarise(s));
   }, []);
 
@@ -87,9 +91,9 @@ export function SetVideos({ setName }: { setName: string }) {
   }, [load]);
 
   useEffect(() => {
-    if (!set) return;
+    if (!set || editing) return;
     useApp.getState().setHints([setLine(set), "Click a video to open it; right-click to remove it"]);
-  }, [set]);
+  }, [set, editing]);
 
   const remove = useCallback(
     async (v: VideoRow) => {
@@ -138,12 +142,26 @@ export function SetVideos({ setName }: { setName: string }) {
     start = undefined;
   }
 
+  if (editing)
+    return (
+      <ListEditor
+        setName={setName}
+        onSaved={async () => {
+          await load();
+          await refreshProject();
+        }}
+      />
+    );
+
   return (
     <section className="grid h-full grid-rows-[42px_minmax(0,1fr)]">
       <Bar>
         <BarTitle>Videos in this set</BarTitle>
         {set && <span className="min-w-0 truncate text-dim">{setLine(set)}</span>}
         <span className="flex-1" />
+        <Button variant="ghost" onClick={openListEditor} title="The set's list of videos as text">
+          Edit as text
+        </Button>
         <Button disabled={!set || busy} onClick={() => setAdding(true)}>
           {busy ? "Adding videos…" : "Add videos"}
         </Button>

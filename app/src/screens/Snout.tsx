@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { confirm } from "@/components/ConfirmDialog";
+import { PredictAdvanced } from "@/components/PredictAdvanced";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -7,6 +8,7 @@ import { ApiError, autoBoxes, frameUrl, getSet, placeBox, predict, type PredictO
 import { runJob } from "@/lib/jobs";
 import { clearFocus, focusIndex } from "@/lib/measureNav";
 import { formatBytes } from "@/lib/paths";
+import { advancedOptions, thresholdOk, usePredictSettings } from "@/lib/predictSettings";
 import { refreshProject, summarise } from "@/lib/project";
 import type { JobStarted, MeasureSet, VideoRow } from "@/lib/types";
 import { cn, isTyping } from "@/lib/utils";
@@ -18,9 +20,12 @@ function dotTitle(v: VideoRow) {
   return v.by === "auto" ? "Placed automatically, please check" : v.placed ? "Placed by you" : "To place";
 }
 
-/** Ask to predict, answering the server's `409`s with the user's choice, then follow the job. */
-async function startPrediction(name: string): Promise<JobStarted | null> {
-  let opts: PredictOptions = {};
+/**
+ * Ask to predict (with the Advanced settings that are set), answering the server's `409`s
+ * with the user's choice, then follow the job.
+ */
+export async function startPrediction(name: string): Promise<JobStarted | null> {
+  let opts: PredictOptions = advancedOptions(usePredictSettings.getState());
   for (let asked = 0; ; asked++) {
     try {
       return await predict(name, opts);
@@ -184,6 +189,7 @@ export function Snout() {
   };
 
   const canAuto = placed > 0 && placed < total;
+  const settingsOk = usePredictSettings((s) => thresholdOk(s.threshold));
 
   const auto = async () => {
     if (!setName || !canAuto || busy) return;
@@ -261,7 +267,7 @@ export function Snout() {
         Place the rest for me
       </Button>
     ) : (
-      <Button variant="primary" disabled={!set || !!busy} onClick={() => void runPredict()}>
+      <Button variant="primary" disabled={!set || !!busy || !settingsOk} onClick={() => void runPredict()}>
         {busy === "predict" ? "Predicting…" : "Predict breathing"}
       </Button>
     );
@@ -275,8 +281,12 @@ export function Snout() {
         </span>
         {row?.by === "auto" && <span className="whitespace-nowrap text-[11.5px] text-warn">Placed automatically</span>}
         <span className="flex-1" />
-        <Tooltip content={placed === 0 && set ? "Place one first" : null} side="bottom">
-          <span tabIndex={placed === 0 && set ? 0 : undefined}>{primary}</span>
+        {set && placed === total && <PredictAdvanced />}
+        <Tooltip
+          content={placed === 0 && set ? "Place one first" : !settingsOk && placed === total ? "Advanced: the onset threshold is between 0 and 1" : null}
+          side="bottom"
+        >
+          <span tabIndex={(placed === 0 && set) || !settingsOk ? 0 : undefined}>{primary}</span>
         </Tooltip>
       </Bar>
       <div ref={stageRef} className="relative grid min-h-0 place-items-center overflow-hidden bg-stage">

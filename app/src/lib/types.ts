@@ -74,6 +74,13 @@ export type Windows = { good_range: [number, number] | null;
 export type Outside = { good_range: [number, number] | null;
                  counts: Record<string, number> };   // by stem: windows beyond the good range (as Windows' `outside`); a video without windows is absent
 
+export type ListText = { text: string;   // a set's predictions/<name>/videos.toml
+                         version: string };  // SHA-256 of the file's bytes, named again when saving
+export type ListSaved = ListText & {
+  outdated: string[];    // stems predicted already whose clip the saved list predicts otherwise (their files are kept)
+  job: Job | null;       // `annotate --prepare` when a video of the list has no cached frame yet
+};
+
 // Shapes the contract gives inline in its route table.
 export type LogChunk = { lines: string[]; next: number };
 export type LogPage = { entries: LogEntry[]; next: number };

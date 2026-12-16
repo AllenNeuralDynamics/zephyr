@@ -84,8 +84,11 @@ that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes t
    the server, or a recent project.
 2. **Videos.** Choose a folder of videos on the server; the folder view shows only
    folders and videos. **Files** is the pattern of the videos' names (`*.mp4` again
-   for each new folder), to take one camera's videos from a folder of several. The
-   app lists them and how many have no timestamps file. When some have none, **Frames per second** is
+   for each new folder), to take one camera's videos from a folder of several.
+   **Timestamps** (beside it, `{stem}.parquet` by default) is each video's timestamps
+   file in its folder, `{stem}` standing for the video's name; another pattern is
+   given to `zephyr clips scan --timestamps`, as the desktop app does. The
+   app lists the videos and how many have no timestamps file. When some have none, **Frames per second** is
    required: it is given to every video of the folder, and frame *i* is taken at
    *i* / rate seconds (this assumes no dropped frames). Choose the **Network**: a
    `best.pt` of the project's runs, or any `.pt` file on the server (shown by its last
@@ -97,21 +100,50 @@ that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes t
    automatically, or still to place. **Place the rest for me** places the unplaced
    crops where the ones you placed match their frame. **Predict breathing** runs
    `zephyr predict --quality-control`, keeping the cropped frames in the project's
-   `cache/`.
+   `cache/`. **Advanced**, beside it and closed until opened, sets the **Onset
+   threshold** (`--head-threshold`, between 0 and 1; empty: the network's own) and the
+   **Device** (`--device`: Auto, CPU or GPU). They last until the page is reloaded and
+   are passed only when set. Predicting more videos into a set at another threshold
+   than its earlier predictions is refused by `zephyr predict`: choose **Predict all
+   again**. The quality-control window length has no `zephyr predict` flag, so it is
+   not offered.
 4. **Breathing.** One video at a time: the crop at the playhead, the breathing trace,
    the inhales marked along the top, and a bar of the whole video. **Quality** opens
    the quality-control panel. **Export** downloads the set's predictions and reports
    as a zip.
 
+## Editing a set's list
+
+**Edit as text** on the Videos step of a set (or **File › Edit the set's list as
+text…**) shows its `videos.toml` in the window: any field of the
+[clip list](clip-lists.md) can be changed there, on the server, without a desktop
+editor.
+
+- **Save** first loads the text as every step loads a list. A list that does not load
+  is not saved, and the loader's message shows under the text. A saved list replaces
+  the old one at once (written beside it, then moved over it).
+- When the file changed on the server since it was opened (a crop placed in another
+  tab, an edit elsewhere), **Save** asks before overwriting it, or loads that version.
+- **Reload** reads the list again; **Check files** runs `zephyr clips check` on the
+  saved list, its output in the log.
+- Unsaved text stays while you go to another step and back; closing the editor or the
+  page with unsaved text asks first.
+- Saving never predicts again and never deletes a file. A video added in the text gets
+  its frame read (`zephyr annotate --prepare`), as **Add videos** does. A predicted
+  video whose crop, frame, timestamps, frame rate or `[preprocess]` changed keeps its
+  prediction; the status bar names it, to predict it again (**Predict all again**). A
+  video taken out keeps its files, which no longer count as the set's.
+
 ## Quality control
 
 The panel shows each video's quality-control scores beside the network's own
 validation windows: those with a true F1 at or above the split you set (**Split at
-true F1 ≥**) and those below. **Network calibration**, from the reference, plots the onset
+true F1 ≥**, 0.9 by default; the arrow keys step it by 0.05) and those below. **Network calibration**, from the reference, plots the onset
 head's predicted probability against how often an inhale was there, with its precision
 and calibration error, and how many inhales it used. The header counts the video's windows that lie beyond the good
-range (the 5–95% range of the well-predicted validation windows) of the first measure,
-on its worse side only: below it for a measure that scores higher when the prediction
+range (the 5–95% range of the well-predicted validation windows) of the chosen
+**Measure** (the first until another is chosen, there or on the quality track), on its
+worse side only: below it for a measure that scores higher when the prediction
 is better, above it for one that scores lower. A window scoring better than the
 reference is never counted. A thin strip along the bottom of the trace, and under the
 bar of the whole video, marks the counted windows.
@@ -132,7 +164,8 @@ A set is a folder of the project, `predictions/<name>/`:
 | `<stem>.qc.json` | each video's quality-control report |
 | `predictions.json` | what the predictions were made with |
 
-- It writes only clip lists, `crops.json` and new experiments.
+- It writes only clip lists, `crops.json` and new experiments. The list editor writes
+  the set's `videos.toml` only.
 - Videos added to a set go into its `videos.toml` (a video without a timestamps file
   needs **Frames per second**, as when the set was made), and a frame of each into
   `frames/`. A video taken out of a set leaves the list only: its prediction and
@@ -163,7 +196,9 @@ It asks before it:
 - replaces a set of the same name;
 - fills the feature cache, saying how much space it takes and how much the drive has;
 - predicts a set that already has predictions: **Predict all again**, or **Only the new
-  ones**.
+  ones**;
+- saves a list over one changed on the server since it was opened;
+- throws away unsaved edits to a list.
 
 ## Snout keys
 

@@ -4,6 +4,8 @@ import type {
   ApiErrorBody,
   Job,
   JobStarted,
+  ListSaved,
+  ListText,
   Listing,
   LogChunk,
   LogEntry,
@@ -193,13 +195,15 @@ export function logEvents(on: { entry: (entry: LogEntry) => void; error?: () => 
 
 // Measure
 
-export const measurePreview = (folder: string, glob?: string) =>
-  request<Preview>("POST", "/measure/preview", { body: { folder, glob } });
+export const measurePreview = (folder: string, glob?: string, timestamps?: string) =>
+  request<Preview>("POST", "/measure/preview", { body: { folder, glob, timestamps } });
 
 export type CreateSet = {
   name: string;
   folder: string;
   glob?: string;
+  /** Each video's timestamps file, `{stem}.parquet` when absent (`clips scan --timestamps`). */
+  timestamps?: string;
   checkpoint: string;
   frame_rate?: number;
   replace?: boolean;
@@ -225,6 +229,10 @@ export type PredictOptions = {
   keep_frames?: boolean;
   restart?: boolean;
   confirm_cache?: boolean;
+  /** `predict --head-threshold`, inside (0, 1); absent: the network's own. */
+  head_threshold?: number;
+  /** `predict --device` ("cpu", "cuda", "cuda:N", "mps"); absent: the command's default. */
+  device?: string;
 };
 export const predict = (name: string, body: PredictOptions = {}) =>
   request<JobStarted>("POST", `${setPath(name)}/predict`, { body });
@@ -272,3 +280,14 @@ export const addVideos = (name: string, body: AddVideos) =>
 /** Take a video out of the set's list (its prediction files are kept). */
 export const removeVideo = (name: string, key: string) =>
   request<MeasureSet>("DELETE", `${setPath(name)}/videos/${enc(key)}`);
+
+/** The set's clip list as text, and the version a save names. */
+export const readList = (name: string) => request<ListText>("GET", `${setPath(name)}/list`);
+
+export type SaveList = { text: string; version: string; overwrite?: boolean };
+/** Save the set's clip list: `400 invalid_list` with the loader's message, `409 list_changed` when the file changed since read. */
+export const saveList = (name: string, body: SaveList) =>
+  request<ListSaved>("PUT", `${setPath(name)}/list`, { body });
+
+/** Read every file of the set's saved list (`zephyr clips check`): a job. */
+export const checkFiles = (name: string) => request<JobStarted>("POST", `${setPath(name)}/check`);

@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
+import { openListEditor } from "@/lib/listDraft";
 import { startNewSet } from "@/lib/measureNav";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
@@ -11,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { resumeStep, useApp } from "@/store";
+import { currentSet, resumeStep, useApp } from "@/store";
 
 export function Logo({ size = 24 }: { size?: number }) {
   return (
@@ -98,6 +99,7 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
   const logOpen = useApp((s) => s.logOpen);
   const setLogOpen = useApp((s) => s.setLogOpen);
   const [about, setAbout] = useState(false);
+  const hasVideos = useApp((s) => (currentSet(s)?.videos ?? 0) > 0);
 
   return (
     <header className="chrome flex items-center gap-1 border-b border-line bg-panel px-3.5 text-[13.5px]">
@@ -107,6 +109,9 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
       </span>
       <Menu label="File">
         <DropdownMenuItem onSelect={onOpenProject}>Open project…</DropdownMenuItem>
+        <DropdownMenuItem disabled={!hasVideos} onSelect={openListEditor}>
+          Edit the set's list as text…
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => go("welcome")}>Start page</DropdownMenuItem>
       </Menu>

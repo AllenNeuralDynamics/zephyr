@@ -338,7 +338,14 @@ export function Review() {
       )}
       {stem && (
         <SidePanel open={panel}>
-          <QualityPanel quality={quality} stem={stem} windows={shownWindows} onGoodF1={setGoodF1} />
+          <QualityPanel
+            quality={quality}
+            stem={stem}
+            windows={shownWindows}
+            onGoodF1={setGoodF1}
+            measure={measure}
+            onMeasure={setChosenMeasure}
+          />
         </SidePanel>
       )}
     </section>
