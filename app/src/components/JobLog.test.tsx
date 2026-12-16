@@ -1,7 +1,9 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { followJob } from "@/lib/jobs";
 import type { Job } from "@/lib/types";
+import { server } from "@/test/setup";
 import { useApp } from "@/store";
 import { JobLog } from "./JobLog";
 import { StatusBar } from "./shell/StatusBar";
@@ -83,5 +85,24 @@ describe("job log", () => {
       FakeSource.last!.emit("log", { line: "new 3" });
     });
     expect(useApp.getState().logs.j7).toEqual(["old 1", "old 2", "new 3"]);
+  });
+
+  it("after the stream drops, keeps trying until the server answers, then shows the job's end", async () => {
+    vi.stubGlobal("EventSource", FakeSource);
+    useApp.getState().setSession({ version: "1", host: "gpu-box", cuda: true, device: null, ffmpeg: true, project: null, recent: [] });
+    render(<StatusBar />);
+    act(() => followJob(job({ progress: 0.7 })));
+    let reachable = false;
+    server.use(
+      http.get("*/api/jobs", () =>
+        reachable ? HttpResponse.json([job({ state: "done", progress: 1, returncode: 0 })]) : HttpResponse.error(),
+      ),
+    );
+    act(() => FakeSource.last!.onerror!());
+    await waitFor(() => expect(useApp.getState().boot).toBe("offline"));
+    expect(screen.getByText("gpu-box: not reachable")).toBeTruthy();
+    reachable = true;
+    await waitFor(() => expect(useApp.getState().jobs.find((j) => j.id === "j7")?.state).toBe("done"), { timeout: 4000 });
+    expect(useApp.getState().boot).toBe("ready");
   });
 });

@@ -44,21 +44,38 @@ export function followJob(job: Job): void {
       }
     },
     error: () => {
-      // The stream dropped before the end: read the job again and reconnect if it still runs.
       following.delete(job.id);
-      void listJobs()
-        .then((jobs) => {
-          const latest = jobs.find((j) => j.id === job.id);
-          if (!latest) return;
-          if (isFinished(latest)) {
-            useApp.getState().upsertJob(latest);
-            settle(latest);
-            void loadLog(latest.id);
-          } else followJob(latest);
-        })
-        .catch(() => undefined);
+      recover(job.id);
     },
   });
+}
+
+/** Seconds between tries to reach the server again after a stream dropped. */
+export const RETRY_S = [1, 2, 4, 8, 10];
+
+/**
+ * The stream dropped before the end (the server or the SSH tunnel went away): read the
+ * job again, trying until the server answers, and reconnect if it still runs. Meanwhile
+ * the status bar says the server is not reachable.
+ */
+function recover(id: string, attempt = 0): void {
+  void listJobs()
+    .then((jobs) => {
+      const app = useApp.getState();
+      if (app.boot === "offline") app.setBoot("ready");
+      const latest = jobs.find((j) => j.id === id);
+      if (!latest) return;
+      if (isFinished(latest)) {
+        app.upsertJob(latest);
+        settle(latest);
+        void loadLog(latest.id);
+      } else followJob(latest);
+    })
+    .catch(() => {
+      useApp.getState().setBoot("offline");
+      const wait = RETRY_S[Math.min(attempt, RETRY_S.length - 1)]!;
+      setTimeout(() => recover(id, attempt + 1), wait * 1000);
+    });
 }
 
 /** Read a finished job's whole log (for one that ended before this page loaded). */

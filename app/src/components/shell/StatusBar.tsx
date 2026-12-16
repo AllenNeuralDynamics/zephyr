@@ -76,7 +76,9 @@ export function StatusBar() {
             boot === "ready" ? "bg-good" : boot === "loading" ? "bg-faint" : "bg-poor",
           )}
         />
-        {host ?? { loading: "Connecting", token: "No token", offline: "Offline", ready: "" }[boot]}
+        {host && boot === "offline"
+          ? `${host}: not reachable`
+          : (host ?? { loading: "Connecting", token: "No token", offline: "Offline", ready: "" }[boot])}
       </span>
     </footer>
   );
