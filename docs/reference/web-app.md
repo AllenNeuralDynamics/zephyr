@@ -34,7 +34,8 @@ It prints one line and opens it in your browser:
 zephyr app: http://127.0.0.1:8000/?token=<token>
 ```
 
-Stop it with ++ctrl+c++. A running step is stopped with it.
+Stop it with ++ctrl+c++. A running step is stopped with it, with every process it
+started; an open page holds the stop for two seconds at most.
 
 ## The link
 

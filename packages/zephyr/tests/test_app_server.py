@@ -387,3 +387,26 @@ def test_a_port_taken_on_ipv6_loopback_only_is_skipped(capsys):
         finally:
             for s in sockets:
                 s.close()
+
+
+def test_serving_stops_every_job_however_it_ends(monkeypatch, tmp_path):
+    """A second Ctrl+C skips the lifespan's shutdown; the jobs still stop, and an
+    open event stream holds the exit for 2 s at most."""
+    import uvicorn
+
+    import zephyr.app as app_module
+    from zephyr.app.server import create_app
+
+    state = AppState(project=None, token="t", recent_file=tmp_path / "app.json")
+    closed, configs = [], []
+    monkeypatch.setattr(state.jobs, "close", lambda: closed.append(True))
+
+    def forced_exit(self, sockets=None):
+        configs.append(self.config)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(uvicorn.Server, "run", forced_exit)
+    with pytest.raises(KeyboardInterrupt):
+        app_module._serve(create_app(state), [])
+    assert closed
+    assert configs[0].timeout_graceful_shutdown == 2

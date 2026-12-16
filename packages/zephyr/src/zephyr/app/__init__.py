@@ -86,10 +86,31 @@ def listening(host: str, port: int) -> tuple[list[socket.socket], int]:
 
 
 def _serve(app, sockets: list[socket.socket]) -> None:
+    """Serve *app* until Ctrl+C, then stop its jobs whatever happened: an open event
+    stream holds the exit 2 s at most, and a second Ctrl+C (which skips the app's
+    shutdown) still kills the jobs, whose process groups the terminal never signals."""
+    import contextlib
+
     import uvicorn
 
-    server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
-    server.run(sockets=sockets)
+    stop = app.state.zephyr.jobs.close
+
+    class Server(uvicorn.Server):
+        @contextlib.contextmanager
+        def capture_signals(self):
+            # Stop the jobs before uvicorn re-raises the signal it caught: a Ctrl+Break
+            # re-raised ends the process before any ``finally`` of ours.
+            with super().capture_signals():
+                try:
+                    yield
+                finally:
+                    stop()
+
+    config = uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=2)
+    try:
+        Server(config).run(sockets=sockets)
+    finally:
+        stop()
 
 
 def main(argv: list[str] | None = None) -> None:
