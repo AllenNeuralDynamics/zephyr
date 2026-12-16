@@ -79,6 +79,13 @@ export function makeProject(root: string, name: string, withSet: boolean): Proje
   };
 }
 
+/** A row's timing and frame fields: a timestamps file (with its length), or a frame rate. */
+export function rowTiming(onRate: boolean, duration: number | null): Pick<VideoRow, "timestamps" | "frame_rate" | "duration" | "frame" | "input_scale"> {
+  return onRate
+    ? { timestamps: null, frame_rate: 60, duration: null, frame: null, input_scale: 1 }
+    : { timestamps: true, frame_rate: null, duration, frame: null, input_scale: 1 };
+}
+
 function makeBigSet(project: ProjectInfo): MeasureSet {
   const videos: VideoRow[] = Array.from({ length: BIG }, (_, i) => {
     const stem = `${bigStem(i)}_FaceCamera`;
@@ -95,6 +102,7 @@ function makeBigSet(project: ProjectInfo): MeasureSet {
       box: placed ? [300 + (i % 9) * 8, 190 + (i % 5) * 6, 160, 160] : null,
       predicted: i < BIG_PREDICTED,
       has_qc: i < BIG_PREDICTED,
+      ...rowTiming(false, 1800 + (i % 13) * 37.5),
     };
   });
   return { name: "all-sessions", checkpoint: project.checkpoints[0]?.path ?? `${HOME}/models/side-camera-v3.pt`, frame: [640, 480], box_size: 160, videos };
@@ -114,6 +122,7 @@ export function makeSet(project: ProjectInfo, name = "2024-06"): MeasureSet {
     box: done || i < 3 ? [330 + i * 6, 210 - i * 4, 160, 160] : null,
     predicted: done,
     has_qc: done,
+    ...rowTiming(!done && i >= 3, 180 + i * 20),
   }));
   return {
     name,

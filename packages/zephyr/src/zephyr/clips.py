@@ -285,8 +285,10 @@ def update_clip_list(
     list_events: EventsSource | None = None,
     unlabelled: bool = False,
     frame_rate: float | None = None,
+    rates: dict[Path, float | None] | None = None,
 ) -> None:
-    """Edit *path* in place: set each clip's ``events = {method, params}`` (keyed
+    """Edit *path* in place: set each *rates* clip's ``frame_rate`` (``None``
+    removes it: the clip's timestamps again); set each clip's ``events = {method, params}`` (keyed
     by resolved source path: the video, or a thermistor-only entry's thermistor;
     ``None`` removes it, so the clip uses the list's), set each clip's ``excluded``
     and ``included`` spans and ``selection`` mark (removing the key when there are
@@ -324,6 +326,12 @@ def update_clip_list(
             clips.append(entry)
             present.add(video)
     for entry in clips:
+        if resolved(entry) in (rates or {}):
+            rate = rates[resolved(entry)]
+            if rate is not None:
+                entry["frame_rate"] = float(rate)
+            elif "frame_rate" in entry:
+                del entry["frame_rate"]
         good = (included or {}).get(resolved(entry))
         if good is not None:
             if good:

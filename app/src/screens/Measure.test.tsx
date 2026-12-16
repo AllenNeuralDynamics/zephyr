@@ -112,7 +112,11 @@ describe("Videos of a set", () => {
     await openProject();
     useApp.getState().go("videos");
     const grid = await screen.findByRole("list", { name: "Videos in this set" });
-    fireEvent.click(await within(grid).findByRole("button", { name: "806527_span2: crop, not predicted" }));
+    const card = await within(grid).findByRole("button", { name: "806527_span2: crop, not predicted" });
+    fireEvent.click(card);
+    expect(card.getAttribute("aria-pressed")).toBe("true");
+    expect(useApp.getState().screen).toBe("videos");
+    fireEvent.doubleClick(card);
     const strip = await screen.findByRole("listbox", { name: "Videos" });
     await waitFor(() => expect(within(strip).getAllByRole("option")[1]!.getAttribute("aria-selected")).toBe("true"));
     restore();

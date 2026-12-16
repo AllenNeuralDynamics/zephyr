@@ -349,6 +349,21 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     assert on_disk[STEMS[1]] is None
     assert json.loads((out / "crops.json").read_text())["crops"] == {}
 
+    # A video taken out keeps its report in the folder; it is no longer the set's.
+    (out / f"other{measure.QC_SUFFIX}").unlink()  # not a report: QualityState fails
+    taken = client.post(
+        "/api/measure/sets/mice/videos/remove", json={"keys": [second["key"]]}
+    )
+    assert taken.status_code == 200, taken.text
+    assert (out / f"{STEMS[1]}{measure.QC_SUFFIX}").exists()
+    quality = client.get("/api/measure/sets/mice/quality")
+    assert quality.status_code == 200, quality.text
+    quality = quality.json()
+    rows = quality["rows"][quality["measures"][0]["name"]]
+    assert [r["stem"] for r in rows if r["kind"] == "video"] == [STEMS[0]]
+    outside = client.get("/api/measure/sets/mice/outside?measure=peak_prob").json()
+    assert set(outside["counts"]) == {STEMS[0]}
+
     logged = client.zephyr.log.since(0)[0]
     texts = [e["text"] for e in logged]
     assert "Made the set mice: 2 video(s), 2 with timestamps" in texts
@@ -401,6 +416,70 @@ def test_the_advanced_settings_reach_the_predict_command_only_when_set(
     assert argv(device="cuda:1")[len(today) :] == ["--device", "cuda:1"]
     texts = [e["text"] for e in client.zephyr.log.since(0)[0]]
     assert any("onset threshold 0.4, device cpu" in t for t in texts)
+
+
+def test_videos_have_settings_of_their_own_and_go_out_together(
+    client, trained, tmp_path
+):
+    folder = videos(trained, tmp_path / "videos")
+    make_set(client, trained, folder)
+    out = client.zephyr.project.predictions_dir / "mice"
+    first, second = client.get("/api/measure/sets/mice").json()["videos"]
+    assert (first["timestamps"], first["frame_rate"], first["frame"]) == (
+        True,
+        None,
+        None,
+    )
+    assert first["input_scale"] == 1.0
+    assert 19 < first["duration"] <= 21  # from the timestamps file's footer
+    place = f"/api/measure/sets/mice/boxes/{first['key']}"
+    assert client.put(place, json={"cx": 32, "cy": 24}).status_code == 200
+    url = "/api/measure/sets/mice/videos/settings"
+
+    scaled = client.post(url, json={"keys": [first["key"]], "input_scale": 2})
+    assert scaled.status_code == 200, scaled.text
+    row, other = scaled.json()["videos"]
+    assert (row["input_scale"], row["frame"], row["placed"]) == (2.0, [128, 96], True)
+    assert row["box"][2:] == [32, 32]  # the network's crop: the same pixels
+    assert scaled.json()["frame"] == [64, 48] and scaled.json()["box_size"] == 32
+    assert (other["frame"], other["placed"]) == (None, False)
+    frame = png(client.get(f"/api/measure/sets/mice/frames/{first['key']}.png"))
+    assert frame.shape[:2] == (96, 128)  # the video on its own frame
+    listed = {c.video.stem: c for c in load(ClipList, out / "videos.toml").resolve()}
+    assert listed[STEMS[0]].frame == (128, 96)
+
+    rated = client.post(url, json={"keys": [second["key"]], "frame_rate": 60})
+    assert rated.status_code == 200, rated.text
+    row = rated.json()["videos"][1]
+    assert (row["frame_rate"], row["timestamps"]) == (60.0, None)
+    back = client.post(url, json={"keys": [second["key"]], "frame_rate": None})
+    assert back.json()["videos"][1]["timestamps"] is True
+    assert back.json()["videos"][1]["frame_rate"] is None
+    both = [first["key"], second["key"]]
+    for bad in (
+        {"keys": both, "input_scale": 0.01},
+        {"keys": both, "input_scale": None},
+        {"keys": both, "frame_rate": 0},
+        {"keys": both},
+        {"keys": [], "input_scale": 1},
+    ):
+        assert client.post(url, json=bad).status_code == 400, bad
+
+    (out / f"{STEMS[1]}{measure.PREDICTION_SUFFIX}").write_bytes(b"")
+    before = (out / "videos.toml").read_bytes()
+    url = "/api/measure/sets/mice/videos/remove"
+    every = client.post(url, json={"keys": both})  # a list keeps one clip at least
+    assert every.status_code == 400 and "the list is unchanged" in every.text
+    assert (out / "videos.toml").read_bytes() == before
+    removed = client.post(url, json={"keys": [second["key"], second["key"]]})
+    assert removed.status_code == 200, removed.text
+    assert [v["stem"] for v in removed.json()["videos"]] == [STEMS[0]]
+    assert (out / f"{STEMS[1]}{measure.PREDICTION_SUFFIX}").exists()
+    assert all((folder / f"{s}.mp4").exists() for s in STEMS)  # never the videos
+    gone = client.post(url, json={"keys": both})
+    assert gone.status_code == 404
+    texts = [e["text"] for e in client.zephyr.log.since(0)[0]]
+    assert any("out of mice (the files are kept)" in t for t in texts)
 
 
 def test_set_names_start_and_end_plainly_and_are_no_windows_device():
@@ -486,4 +565,4 @@ def test_videos_are_added_to_a_set_and_taken_out_of_it(client, trained, tmp_path
     )
     texts = [e["text"] for e in client.zephyr.log.since(0)[0]]
     assert f"Added 1 video(s) to mice: {bare.name}" in texts
-    assert f"Took {bare.name} out of mice (its predictions are kept)" in texts
+    assert f"Took {bare.name} out of mice (the files are kept)" in texts

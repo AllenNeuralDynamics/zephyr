@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import type { Clock, Job, ListSaved, MeasureSet, VideoRow } from "@/lib/types";
 import type { MockState } from "./handlers";
 import faceUrl from "./face.mp4?url";
+import { rowTiming } from "./data";
 import { mockFlags, recording } from "./signal";
 
 const API = "*/api";
@@ -199,7 +200,18 @@ export function measureHandlers(state: MockState) {
         onDone: () => {
           for (const path of fresh) {
             const stem = path.slice(path.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
-            set.videos.push({ key: keyOf(path), stem, video: path, placed: false, by: null, score: null, box: null, predicted: false, has_qc: false } satisfies VideoRow);
+            set.videos.push({
+              key: keyOf(path),
+              stem,
+              video: path,
+              placed: false,
+              by: null,
+              score: null,
+              box: null,
+              predicted: false,
+              has_qc: false,
+              ...rowTiming(!!body.frame_rate, 240),
+            } satisfies VideoRow);
           }
           state.summarise(set);
         },
@@ -246,6 +258,7 @@ export function measureHandlers(state: MockState) {
           box,
           predicted: was?.predicted ?? false,
           has_qc: was?.has_qc ?? false,
+          ...(was ? { timestamps: was.timestamps, frame_rate: was.frame_rate, duration: was.duration, frame: was.frame, input_scale: was.input_scale } : rowTiming(false, null)),
         } satisfies VideoRow;
       });
       lists.set(set.name, body.text);
@@ -281,6 +294,59 @@ export function measureHandlers(state: MockState) {
         failAt: bad ? lines.length + 1 : undefined,
       });
       return HttpResponse.json({ job: job.job });
+    }),
+
+    http.post(`${API}/measure/sets/:name/videos/remove`, async ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      const set = state.set(String(params.name));
+      if (!set) return err(404, "No such set");
+      const { keys } = (await request.json()) as { keys: string[] };
+      const gone = new Set(keys);
+      const missing = keys.filter((k) => !set.videos.some((v) => v.key === k));
+      if (missing.length) return err(404, `no video ${missing.join(", ")} in predictions/${set.name}`);
+      if (set.videos.every((v) => gone.has(v.key)))
+        return err(400, "the list is unchanged: 1 validation error for ClipList\nclip\n  List should have at least 1 item after validation, not 0");
+      const names = set.videos.filter((v) => gone.has(v.key)).map((v) => `${v.stem}.mp4`);
+      set.videos = set.videos.filter((v) => !gone.has(v.key));
+      state.summarise(set);
+      state.addLog("app", "info", `Took ${names.join(", ")} out of ${set.name} (the files are kept)`);
+      return HttpResponse.json(set);
+    }),
+
+    http.post(`${API}/measure/sets/:name/videos/settings`, async ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      const set = state.set(String(params.name));
+      if (!set) return err(404, "No such set");
+      const body = (await request.json()) as { keys: string[]; input_scale?: number; frame_rate?: number | null };
+      if (body.input_scale !== undefined && !(body.input_scale >= 0.05 && body.input_scale <= 16))
+        return err(400, "input_scale: Input should be between 0.05 and 16");
+      if (body.frame_rate !== undefined && body.frame_rate !== null && !(body.frame_rate > 0))
+        return err(400, "frame_rate: Input should be greater than 0");
+      const rows = body.keys.map((k) => set.videos.find((v) => v.key === k));
+      if (rows.some((r) => !r)) return err(404, "no such video in this set");
+      for (const v of rows as VideoRow[]) {
+        if ("frame_rate" in body) {
+          v.frame_rate = body.frame_rate ?? null;
+          v.timestamps = body.frame_rate == null ? true : null;
+        }
+        if (body.input_scale !== undefined) {
+          const s = body.input_scale;
+          const own: [number, number] = [Math.round(set.frame[0] * s), Math.round(set.frame[1] * s)];
+          const old = v.frame ?? set.frame;
+          if (v.box) {
+            const [x, y] = v.box;
+            const cx = ((x + set.box_size / 2) * own[0]) / old[0];
+            const cy = ((y + set.box_size / 2) * own[1]) / old[1];
+            const bx = Math.round(Math.min(Math.max(cx - set.box_size / 2, 0), own[0] - set.box_size));
+            const by = Math.round(Math.min(Math.max(cy - set.box_size / 2, 0), own[1] - set.box_size));
+            v.box = [bx, by, set.box_size, set.box_size];
+          }
+          v.frame = s === 1 ? null : own;
+          v.input_scale = s;
+        }
+      }
+      state.addLog("app", "info", `Set ${"input_scale" in body ? `input scale ${body.input_scale}` : `frame rate ${body.frame_rate ?? "off"}`} for ${rows.length} video(s) of ${set.name}`);
+      return HttpResponse.json(set);
     }),
 
     http.delete(`${API}/measure/sets/:name/videos/:key`, ({ request, params }) => {

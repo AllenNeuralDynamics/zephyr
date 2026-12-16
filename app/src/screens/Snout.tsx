@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { confirm } from "@/components/ConfirmDialog";
 import { PredictAdvanced } from "@/components/PredictAdvanced";
+import { SidePanel } from "@/components/shell/SidePanel";
+import { VideoSettings } from "@/components/VideoSettings";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -61,6 +63,7 @@ export function Snout() {
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState<null | "auto" | "predict">(null);
   const [stage, setStage] = useState({ w: 0, h: 0 });
+  const [panel, setPanel] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
@@ -169,7 +172,7 @@ export function Snout() {
   const placeAt = (cx: number, cy: number) => {
     if (!set || !row) return;
     const s = set.box_size;
-    const [W, H] = set.frame;
+    const [W, H] = row.frame ?? set.frame;
     const x = Math.round(Math.min(Math.max(cx - s / 2, 0), Math.max(0, W - s)));
     const y = Math.round(Math.min(Math.max(cy - s / 2, 0), Math.max(0, H - s)));
     replaceRow({ ...row, placed: true, by: "user", score: null, box: [x, y, s, s] });
@@ -257,7 +260,7 @@ export function Snout() {
     );
   }
 
-  const [W, H] = set?.frame ?? [4, 3];
+  const [W, H] = row?.frame ?? set?.frame ?? [4, 3];
   const scale = Math.max(0, Math.min((stage.w - 20) / W, (stage.h - 20) / H));
   const thumbW = Math.round((42 * W) / H);
 
@@ -281,6 +284,15 @@ export function Snout() {
         </span>
         {row?.by === "auto" && <span className="whitespace-nowrap text-[11.5px] text-warn">Placed automatically</span>}
         <span className="flex-1" />
+        <Button
+          variant="ghost"
+          aria-pressed={panel}
+          disabled={!row}
+          title="The video's input scale and frame rate"
+          onClick={() => setPanel((p) => !p)}
+        >
+          Settings
+        </Button>
         {set && placed === total && <PredictAdvanced />}
         <Tooltip
           content={placed === 0 && set ? "Place one first" : !settingsOk && placed === total ? "Advanced: the onset threshold is between 0 and 1" : null}
@@ -361,6 +373,11 @@ export function Snout() {
           </button>
         ))}
       </div>
+      {set && row && (
+        <SidePanel open={panel}>
+          <VideoSettings set={set} row={row} onChanged={adopt} />
+        </SidePanel>
+      )}
     </section>
   );
 }

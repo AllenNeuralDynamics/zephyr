@@ -281,6 +281,21 @@ export const addVideos = (name: string, body: AddVideos) =>
 export const removeVideo = (name: string, key: string) =>
   request<MeasureSet>("DELETE", `${setPath(name)}/videos/${enc(key)}`);
 
+/** Take many videos out of the set's list in one request (the files stay). */
+export const removeVideos = (name: string, keys: string[]) =>
+  request<MeasureSet>("POST", `${setPath(name)}/videos/remove`, { body: { keys } });
+
+export type VideoSettings = {
+  keys: string[];
+  /** The video on this many times the list's frame (0.05..16); the crop keeps its pixels. */
+  input_scale?: number;
+  /** In place of its timestamps; null takes it off. */
+  frame_rate?: number | null;
+};
+/** Set what videos have of their own. */
+export const setVideoSettings = (name: string, body: VideoSettings) =>
+  request<MeasureSet>("POST", `${setPath(name)}/videos/settings`, { body });
+
 /** The set's clip list as text, and the version a save names. */
 export const readList = (name: string) => request<ListText>("GET", `${setPath(name)}/list`);
 

@@ -1,20 +1,23 @@
-import { MoreHorizontal } from "lucide-react";
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { LayoutGrid, List as ListIcon, MoreHorizontal } from "lucide-react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AddVideosDialog } from "@/components/AddVideos";
 import { confirm } from "@/components/ConfirmDialog";
 import { ListEditor } from "@/components/ListEditor";
 import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
+import { VideoTable } from "@/components/VideoTable";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ApiError, frameUrl, getSet, removeVideo } from "@/lib/api";
+import { ApiError, frameUrl, getSet, removeVideo, removeVideos } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { openListEditor, useListEditor } from "@/lib/listDraft";
 import { openVideo } from "@/lib/measureNav";
 import { refreshProject, summarise } from "@/lib/project";
+import { clearSelection, type Mods, select, selectAll, selectedIn, setView, useSelection } from "@/lib/selection";
 import type { Job, MeasureSet, VideoRow } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, isTyping } from "@/lib/utils";
 import { type Step, useApp } from "@/store";
 
 const FOLDER_KEY = "zephyr.videos:";
@@ -92,14 +95,14 @@ export function SetVideos({ setName }: { setName: string }) {
 
   useEffect(() => {
     if (!set || editing) return;
-    useApp.getState().setHints([setLine(set), "Click a video to open it; right-click to remove it"]);
+    useApp.getState().setHints([setLine(set), "Click to select (Shift, Ctrl: more), double-click to open, Delete to remove"]);
   }, [set, editing]);
 
   const remove = useCallback(
     async (v: VideoRow) => {
       const answer = await confirm({
         title: `Take ${v.stem} out of this set?`,
-        detail: "Its prediction files are kept.",
+        detail: "Only the set's list changes: the video file stays where it is. Its prediction files are kept.",
         confirmLabel: "Remove",
         danger: true,
       });
@@ -132,6 +135,47 @@ export function SetVideos({ setName }: { setName: string }) {
     }
   };
 
+  const order = useMemo(() => set?.videos.map((v) => v.key) ?? [], [set]);
+  const selection = useSelection();
+  const chosen = useMemo(() => selectedIn(selection, setName, order), [selection, setName, order]);
+  const picked = useMemo(() => new Set(chosen), [chosen]);
+  const pick = useCallback((key: string, mods: Mods) => select(setName, order, key, mods), [setName, order]);
+  const all = chosen.length > 0 && chosen.length === order.length;
+
+  const removeChosen = async () => {
+    if (!chosen.length || all) return;
+    const n = chosen.length;
+    const answer = await confirm({
+      title: n === 1 ? "Take 1 video out of this set?" : `Take ${formatCount(n)} videos out of this set?`,
+      detail: "Only the set's list changes: the video files stay where they are, and predictions already made stay in the set's folder.",
+      confirmLabel: n === 1 ? "Remove 1 video" : `Remove ${formatCount(n)} videos`,
+      danger: true,
+    });
+    if (answer !== "confirm") return;
+    try {
+      adopt(await removeVideos(setName, chosen));
+      clearSelection();
+    } catch (e) {
+      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not remove the videos");
+    }
+  };
+
+  // Keys: Ctrl+A selects every video, Escape clears, Delete removes the selected.
+  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  keys.current = (e) => {
+    if (editing || adding || isTyping(e) || !set) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") selectAll(setName, order);
+    else if (e.key === "Escape" && chosen.length) clearSelection();
+    else if ((e.key === "Delete" || e.key === "Backspace") && chosen.length) void removeChosen();
+    else return;
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
+
   const missing = set?.videos.some((v) => !v.placed) ?? false;
   const predicted = set?.videos.some((v) => v.predicted) ?? false;
   const next: Step = missing || !predicted ? "snout" : "review";
@@ -157,8 +201,45 @@ export function SetVideos({ setName }: { setName: string }) {
     <section className="grid h-full grid-rows-[42px_minmax(0,1fr)]">
       <Bar>
         <BarTitle>Videos in this set</BarTitle>
-        {set && <span className="min-w-0 truncate text-dim">{setLine(set)}</span>}
+        {set && (chosen.length ? (
+          <span className="min-w-0 truncate text-dim">
+            <span className="mono text-text">{formatCount(chosen.length)}</span> selected
+          </span>
+        ) : (
+          <span className="min-w-0 truncate text-dim">{setLine(set)}</span>
+        ))}
         <span className="flex-1" />
+        {chosen.length > 0 && (
+          <Tooltip content={all ? "A set keeps one video at least" : null} side="bottom">
+            <span tabIndex={all ? 0 : undefined}>
+              <Button variant="danger" disabled={all} onClick={() => void removeChosen()} title="Take them out of the set (Delete)">
+                {chosen.length === 1 ? "Remove 1 video" : `Remove ${formatCount(chosen.length)} videos`}
+              </Button>
+            </span>
+          </Tooltip>
+        )}
+        <div role="radiogroup" aria-label="Show videos as" className="flex">
+          {(
+            [
+              ["grid", "Thumbnails", LayoutGrid],
+              ["list", "List", ListIcon],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <Button
+              key={id}
+              size="icon"
+              variant="ghost"
+              role="radio"
+              aria-checked={selection.view === id}
+              aria-label={label}
+              title={label}
+              className={cn(selection.view === id && "text-accent")}
+              onClick={() => setView(id)}
+            >
+              <Icon size={15} />
+            </Button>
+          ))}
+        </div>
         <Button variant="ghost" onClick={openListEditor} title="The set's list of videos as text">
           Edit as text
         </Button>
@@ -177,7 +258,11 @@ export function SetVideos({ setName }: { setName: string }) {
       {failed ? (
         <div className="chrome grid place-items-center text-poor">{failed}</div>
       ) : set ? (
-        <VideoGrid set={set} onRemove={remove} />
+        selection.view === "list" ? (
+          <VideoTable set={set} selected={picked} onPick={pick} onOpen={(v) => openVideo(v.key, stepFor(v))} />
+        ) : (
+          <VideoGrid set={set} onRemove={remove} selected={picked} onPick={pick} />
+        )
       ) : (
         <div />
       )}
@@ -187,7 +272,17 @@ export function SetVideos({ setName }: { setName: string }) {
 }
 
 /** The set's videos as cards, only the rows on screen drawn (a set may hold thousands). */
-function VideoGrid({ set, onRemove }: { set: MeasureSet; onRemove: (v: VideoRow) => void }) {
+function VideoGrid({
+  set,
+  onRemove,
+  selected,
+  onPick,
+}: {
+  set: MeasureSet;
+  onRemove: (v: VideoRow) => void;
+  selected: Set<string>;
+  onPick: (key: string, mods: Mods) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [top, setTop] = useState(0);
@@ -225,6 +320,8 @@ function VideoGrid({ set, onRemove }: { set: MeasureSet; onRemove: (v: VideoRow)
             menuOpen={menu === v.key}
             onMenu={setMenu}
             onRemove={onRemove}
+            selected={selected.has(v.key)}
+            onPick={onPick}
           />,
         );
       }
@@ -261,16 +358,21 @@ type CardProps = {
   menuOpen: boolean;
   onMenu: (key: string | null) => void;
   onRemove: (v: VideoRow) => void;
+  selected: boolean;
+  onPick: (key: string, mods: Mods) => void;
 };
 
-const Card = memo(function Card({ set, v, x, y, w, imgH, menuOpen, onMenu, onRemove }: CardProps) {
+const Card = memo(function Card({ set, v, x, y, w, imgH, menuOpen, onMenu, onRemove, selected, onPick }: CardProps) {
   const crop = !v.placed ? CROP.none : v.by === "auto" ? CROP.auto : CROP.user;
-  const [fw, fh] = set.frame;
+  const [fw, fh] = v.frame ?? set.frame;
   const open = () => openVideo(v.key, stepFor(v));
   return (
     <div
       role="listitem"
-      className="group absolute overflow-hidden rounded-md border border-line bg-panel hover:border-faint focus-within:border-faint"
+      className={cn(
+        "group absolute overflow-hidden rounded-md border border-line bg-panel hover:border-faint focus-within:border-faint",
+        selected && "border-accent bg-raise hover:border-accent focus-within:border-accent",
+      )}
       style={{ left: x, top: y, width: w }}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -282,7 +384,15 @@ const Card = memo(function Card({ set, v, x, y, w, imgH, menuOpen, onMenu, onRem
         className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left text-text outline-offset-[-2px]"
         title={v.video}
         aria-label={`${v.stem}: ${crop.text}, ${v.predicted ? "predicted" : "not predicted"}`}
-        onClick={open}
+        aria-pressed={selected}
+        onClick={(e) => onPick(v.key, { shift: e.shiftKey, toggle: e.ctrlKey || e.metaKey })}
+        onDoubleClick={open}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            open();
+          }
+        }}
       >
         <div className="relative bg-stage" style={{ height: imgH }}>
           <img

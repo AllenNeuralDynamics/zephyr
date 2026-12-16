@@ -46,7 +46,7 @@ from ..config import Derive, canonical
 from ..gui.jobs import Job
 from ..gui.project import Project, cache_need, preview_scan
 from ..rates import breath_rates
-from ..signal import trace_events
+from ..signal import TIME_COLUMN, trace_events
 from .decimate import envelope, means
 from .files import checked_path
 from .mp4 import fragments
@@ -280,6 +280,21 @@ class NewVideos(BaseModel):
     frame_rate: float | None = Field(default=None, allow_inf_nan=False)
 
 
+class Keys(BaseModel):
+    keys: list[str] = Field(min_length=1, max_length=100_000)
+    """Videos of the set by their API key."""
+
+
+class VideoSettings(Keys):
+    """What a video of a set has of its own; a field left out is unchanged."""
+
+    input_scale: float | None = Field(default=None, ge=0.05, le=16, allow_inf_nan=False)
+    """The video on this many times the list's frame (``Clip.frame``; the Qt Boxes
+    window's 0.05 to 16): the crop keeps its pixels, so it covers less of the image."""
+    frame_rate: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    """``Clip.frame_rate`` in place of its timestamps; null takes it off."""
+
+
 class Centre(BaseModel):
     cx: float = Field(allow_inf_nan=False)
     cy: float = Field(allow_inf_nan=False)
@@ -343,6 +358,7 @@ class Sets:
         self._probes: OrderedDict = OrderedDict()
         self._fragments: OrderedDict = OrderedDict()
         self._quality: OrderedDict = OrderedDict()
+        self._spans: OrderedDict = OrderedDict()
 
     @property
     def project(self) -> Project:
@@ -466,6 +482,32 @@ class Sets:
             )
         return opened.frames[recording.key]
 
+    def span(self, path: Path | None, column: str) -> float | None:
+        """Seconds from the first to the last value of *column* in the parquet file
+        *path*, from its footer's statistics alone (no column is read; cached while
+        the file is unchanged); None without the file or the statistics."""
+        stamp = None if path is None else _stamp(path)
+        if stamp is None:
+            return None
+        key = (path, column, stamp)
+        if key in self._spans:
+            return self._spans[key]
+        import pyarrow.parquet as pq
+
+        found = None
+        try:
+            meta = pq.ParquetFile(path).metadata
+            index = meta.schema.names.index(column)
+            stats = [
+                meta.row_group(g).column(index).statistics
+                for g in range(meta.num_row_groups)
+            ]
+            if stats and all(s is not None and s.has_min_max for s in stats):
+                found = float(max(s.max for s in stats) - min(s.min for s in stats))
+        except (OSError, ValueError, TypeError):
+            found = None
+        return self._remember(self._spans, key, found)
+
     def row(self, files: SetFiles, opened: Opened, recording: Recording) -> dict:
         """The contract's ``VideoRow``."""
         state, key = opened.state, recording.key
@@ -474,6 +516,12 @@ class Sets:
         placed = state.is_placed(key)
         auto = placed and key in state.matched
         box = state.overrides.get(clip.video, state.boxes[key]) if placed else None
+        own = state.frames.get(clip.video)
+        prediction = files.folder / f"{stem}{PREDICTION_SUFFIX}"
+        has_times = None if clip.timestamps is None else clip.timestamps.is_file()
+        duration = self.span(clip.timestamps, TIME_COLUMN) if has_times else None
+        if duration is None:
+            duration = self.span(prediction, "time")
         return {
             "key": key_of(key),
             "stem": stem,
@@ -484,6 +532,13 @@ class Sets:
             "box": None if box is None else [int(v) for v in box],
             "predicted": (files.folder / f"{stem}{PREDICTION_SUFFIX}").is_file(),
             "has_qc": (files.folder / f"{stem}{QC_SUFFIX}").is_file(),
+            "timestamps": has_times,
+            "frame_rate": clip.frame_rate,
+            "duration": duration,
+            "frame": None if own is None else [int(v) for v in own],
+            "input_scale": round(
+                state.frame_of(clip.video)[0] / state.target_size[0], 3
+            ),
         }
 
     def measure_set(self, files: SetFiles, opened: Opened) -> dict:
@@ -841,36 +896,99 @@ def measure_router(state: AppState) -> APIRouter:
             )
         return {"job": record.to_json()}
 
-    @router.delete("/sets/{name}/videos/{key}")
-    def remove_video(name: str, key: str) -> dict:
-        """Take a recording's videos out of the list; their prediction files stay."""
+    def take_out(name: str, keys: list[str]) -> dict:
+        """Take recordings' videos out of the list in one write (the video files
+        are never touched); their prediction files stay in the folder but no
+        longer count as the set's."""
         files = sets.files(name)
-        wanted = recording_of(key)
+        wanted = {recording_of(k): k for k in keys}
         with sets.lock(files):
             clips = sets.project.load_list(files.list).resolve()
             found = [
                 r
                 for r in recordings_of([c for c in clips if c.video])
-                if r.key == wanted
+                if r.key in wanted
             ]
-            if not found:
-                raise ApiError(404, f"no video {key!r} in predictions/{name}")
-            gone = {clip.video for clip in found[0].clips}
+            missing = set(wanted) - {r.key for r in found}
+            if missing:
+                shown = ", ".join(sorted(wanted[k] for k in missing))
+                raise ApiError(404, f"no video {shown} in predictions/{name}")
+            gone = {clip.video for r in found for clip in r.clips}
             try:
                 update_clip_list(files.list, remove=gone)
             except ValueError as exc:
                 raise ApiError(400, f"the list is unchanged: {exc}") from None
             sets.forget(files)
             meta = sets.meta(files)
-            if wanted in (meta.get("crops") or {}):
-                del meta["crops"][wanted]
+            marks = meta.get("crops") or {}
+            if set(marks) & set(wanted):
+                meta["crops"] = {k: v for k, v in marks.items() if k not in wanted}
                 sets.write_meta(files, meta)
+            names = sorted(v.name for v in gone)
             state.log.add(
                 "app",
-                f"Took {', '.join(sorted(v.name for v in gone))} out of {name} "
-                "(its predictions are kept)",
+                f"Took {', '.join(names[:10])}"
+                + (f" and {len(names) - 10} more" if len(names) > 10 else "")
+                + f" out of {name} (the files are kept)",
             )
             return sets.measure_set(files, sets.opened(files))
+
+    @router.delete("/sets/{name}/videos/{key}")
+    def remove_video(name: str, key: str) -> dict:
+        """Take a recording's videos out of the list; their prediction files stay."""
+        return take_out(name, [key])
+
+    @router.post("/sets/{name}/videos/remove")
+    def remove_videos(name: str, body: Keys) -> dict:
+        """``remove_video`` for many at once: one request, one write."""
+        return take_out(name, list(dict.fromkeys(body.keys)))
+
+    @router.post("/sets/{name}/videos/settings")
+    def video_settings(name: str, body: VideoSettings) -> dict:
+        """Set what videos have of their own: input scale (as the Qt Boxes window
+        does, in process) and frame rate (in the list). The crop and the list's
+        frame are the network's and are not settable here."""
+        files = sets.files(name)
+        given = body.model_fields_set
+        if not given & {"input_scale", "frame_rate"}:
+            raise ApiError(400, "give input_scale or frame_rate")
+        if "input_scale" in given and body.input_scale is None:
+            raise ApiError(400, "input_scale: give a number (1: the list's frame)")
+        with sets.lock(files):
+            opened = sets.opened(files)
+            chosen = [sets.recording(opened, k) for k in dict.fromkeys(body.keys)]
+            said = []
+            if "frame_rate" in given:
+                videos = {c.video for r in chosen for c in r.clips}
+                try:
+                    update_clip_list(
+                        files.list, rates={v: body.frame_rate for v in videos}
+                    )
+                except ValueError as exc:
+                    raise ApiError(400, f"the list is unchanged: {exc}") from None
+                sets.forget(files)
+                opened = sets.opened(files)
+                chosen = [sets.recording(opened, key_of(r.key)) for r in chosen]
+                said.append(
+                    f"frame rate {body.frame_rate:g}"
+                    if body.frame_rate is not None
+                    else "frame rate taken off (timestamps again)"
+                )
+            if body.input_scale is not None:
+                boxes = opened.state
+                for recording in chosen:
+                    was = boxes.is_placed(recording.key)
+                    boxes.select(recording.key)
+                    boxes.set_input_scale(body.input_scale)
+                    if not was:  # a frame of its own keeps a box; it is not placed
+                        boxes.placed.discard(recording.key)
+                sets.save(files, opened)
+                said.append(f"input scale {body.input_scale:g}")
+            state.log.add(
+                "app",
+                f"Set {' and '.join(said)} for {len(chosen)} video(s) of {name}",
+            )
+            return sets.measure_set(files, opened)
 
     @router.get("/sets/{name}/list")
     def read_list(name: str) -> dict:
@@ -975,7 +1093,7 @@ def measure_router(state: AppState) -> APIRouter:
             opened = sets.opened(files)
             recording = sets.recording(opened, key)
             frames = sets.frames(opened, recording)
-            target = opened.state.target_size
+            target = opened.state.frame_of(recording.clips[0].video)
         if not frames:
             raise ApiError(404, f"no cached frame of {recording.clips[0].video.name}")
         return _png(downsample(frames[0], target))
@@ -1219,6 +1337,11 @@ def measure_router(state: AppState) -> APIRouter:
             k -= 1
         return _png(reader.read(slice(k, k + 1))[0, 0])
 
+    def listed(files: SetFiles) -> set[str] | None:
+        """The stems of the set's current list (None without one): a video taken out
+        keeps its report in the folder, which is not the set's any more."""
+        return set(sets.videos(files)) if files.list.is_file() else None
+
     def quality_state(files: SetFiles, good_f1: float | None):
         found = sets.quality(files, GOOD_F1 if good_f1 is None else good_f1)
         if found.empty:
@@ -1234,10 +1357,17 @@ def measure_router(state: AppState) -> APIRouter:
         files = sets.files(name, listed=False)
         found = quality_state(files, good_f1)
         measures = found.measures()
+        current = listed(files)
         rows = {}
         for measure in measures:
             rows[measure] = []
             for row in found.rows(measure):
+                if (
+                    row.kind == "video"
+                    and current is not None
+                    and row.stem not in current
+                ):
+                    continue
                 spread = row.spread()
                 rows[measure].append(
                     {
@@ -1340,7 +1470,10 @@ def measure_router(state: AppState) -> APIRouter:
         good = None if good is None else (float(good[0]), float(good[1]))
         better = MEASURES[measure][2] if measure in MEASURES else None
         counts = {}
+        current = listed(files)
         for stem, group in found.windows.groupby("stem", sort=True):
+            if current is not None and str(stem) not in current:
+                continue
             values = group[measure].astype(float) if measure in group else []
             counts[str(stem)] = sum(beyond(_number(v), good, better) for v in values)
         return {"good_range": None if good is None else list(good), "counts": counts}

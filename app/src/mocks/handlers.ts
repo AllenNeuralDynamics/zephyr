@@ -432,7 +432,8 @@ export function createHandlers(state = new MockState()) {
         if (!set) return err(404, "No such set");
         const i = set.videos.findIndex((v) => `${v.key}.png` === params.file);
         if (i < 0) return err(404, "No such video");
-        const body = await png(set.frame[0], set.frame[1], i);
+        const [fw, fh] = set.videos[i]!.frame ?? set.frame; // a video on its own frame is drawn at its size
+        const body = await png(fw, fh, i);
         return body ? HttpResponse.arrayBuffer(body, { headers: { "Content-Type": "image/png" } }) : err(404, "No canvas");
       }),
     ),

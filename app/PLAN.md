@@ -541,3 +541,32 @@ across steps and asked about before it is dropped or the page closed. Snout has
 **Advanced** beside **Predict breathing** (onset threshold, device), in memory only.
 The quality panel has a **Measure** picker (shared with the quality track) and the
 split field steps by 0.05 with the arrow keys.
+
+## Round 4: choosing several videos, a list view, per-video settings
+
+### Contract additions
+
+```ts
+type VideoRow = { …;                   // as before, plus
+  timestamps: boolean | null;          // its timestamps file exists; null: on a frame rate instead
+  frame_rate: number | null;           // Clip.frame_rate
+  duration: number | null;             // seconds, from the timestamps (else the prediction) parquet's statistics
+  frame: [number, number] | null;      // a frame of its own (input scale), else the set's
+  input_scale: number;                 // its frame's width over the set's (1: the set's frame)
+};
+```
+
+| Route | Does |
+| --- | --- |
+| `POST /measure/sets/{name}/videos/remove {keys}` | `MeasureSet`. Takes the videos out of the list in one write (`update_clip_list(remove=…)`), and their marks out of `crops.json`. Unknown key: `404`; every video: `400` (a list keeps one clip). Files (videos, predictions, reports) are kept. `DELETE …/videos/{key}` is the same for one |
+| `POST /measure/sets/{name}/videos/settings {keys, input_scale?, frame_rate?}` | `MeasureSet`. `input_scale` (0.05–16) gives each video a frame of its own as the Qt Boxes window does (the crop keeps its pixel size); `frame_rate` (> 0) is written as the clips' `frame_rate`, `null` takes it off (timestamps again). Neither given: `400`. The crop size and the list's frame are not settable |
+
+A video taken out of a set no longer counts in `/quality` or `/outside`, though its
+`.prediction.parquet` / `.qc.json` stay in the set's folder.
+
+UI: the set's Videos step selects with click, Ctrl/Cmd-click, Shift-click, Ctrl+A and
+Escape; double-click or Enter opens. **Remove N videos** (and Delete) asks first and
+says no file is deleted. **Thumbnails | List** (in memory): the list has a row per video
+(name, path cut in the middle with the full path on hover, length, fps, timestamps,
+snout, predicted). Snout has **Settings**: a side panel with input scale and frame rate
+for the current video or the selection holding it, and the crop and frame read-only.

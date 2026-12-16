@@ -35,6 +35,11 @@ export type VideoRow = {
   placed: boolean; by: "user" | "auto" | null; score: number | null;
   box: [number, number, number, number] | null;   // x, y, w, h on the list's frame
   predicted: boolean; has_qc: boolean;
+  timestamps: boolean | null;       // its timestamps file is there; null: it is on `frame_rate` instead
+  frame_rate: number | null;        // the clip's frame_rate (in place of timestamps), if any
+  duration: number | null;          // seconds, from its timestamps' (or prediction's) file footer; null when not known without reading the video
+  frame: [number, number] | null;   // its own frame (input scale other than 1), which `box` is on; null: the list's
+  input_scale: number;              // its frame over the list's (1: the list's)
 };
 export type MeasureSet = {
   name: string; checkpoint: string; frame: [number, number]; box_size: number;

@@ -106,11 +106,36 @@ that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes t
    are passed only when set. Predicting more videos into a set at another threshold
    than its earlier predictions is refused by `zephyr predict`: choose **Predict all
    again**. The quality-control window length has no `zephyr predict` flag, so it is
-   not offered.
+   not offered. **Settings** opens a side panel for the video on screen, or for all
+   the videos selected on the Videos step when it is one of them: **Input scale**
+   (the video is resized by it before the crop, as in the desktop Boxes window, so
+   the crop covers less of a video above 1) and **Frame rate** (instead of its
+   timestamps; **Use timestamps** takes it off). The crop size and the frame size are
+   shown but not settable: the network was trained on them, and `zephyr predict`
+   refuses a crop of another size. A video already predicted keeps its prediction
+   until it is predicted again.
 4. **Breathing.** One video at a time: the crop at the playhead, the breathing trace,
    the inhales marked along the top, and a bar of the whole video. **Quality** opens
    the quality-control panel. **Export** downloads the set's predictions and reports
    as a zip.
+
+## A set's videos
+
+The Videos step of a set shows its videos as **Thumbnails** or as a **List** (a row per
+video: name, path, length, frames per second, timestamps, snout placed, predicted; a
+long path is cut in the middle, its file name kept, and shown whole on hover). The
+choice lasts until the page is reloaded.
+
+- Click selects a video, Ctrl-click (Cmd-click) adds or takes one off, Shift-click
+  selects a range, Ctrl+A selects them all and Escape none. Double-click or Enter
+  opens a video.
+- **Remove N videos** (or Delete) takes the selected videos out of the set's list in
+  one change, after asking. No file is deleted from disk: the videos stay where they
+  are, and their predictions and reports stay in the set's folder, no longer counted
+  as the set's. A set keeps one video at least.
+
+A free crop size and a **Downsample to** setting belong to training a network, not to
+a set made for one: a set's crop and frame are the network's.
 
 ## Editing a set's list
 
