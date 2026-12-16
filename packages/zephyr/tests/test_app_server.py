@@ -284,8 +284,14 @@ def test_the_cli_takes_a_project_host_port_and_no_browser(
 
     ran = {}
 
-    def fake_serve(app, host, port):
-        ran.update(host=host, port=port, state=app.state.zephyr)
+    def fake_serve(app, sockets):
+        ran.update(
+            host=sockets[0].getsockname()[0],
+            port=sockets[0].getsockname()[1],
+            state=app.state.zephyr,
+        )
+        for s in sockets:
+            s.close()
 
     monkeypatch.setattr(app_module, "_serve", fake_serve)
     monkeypatch.setattr(app_module, "config_path", lambda: tmp_path / "app.json")
@@ -308,9 +314,13 @@ def test_a_busy_port_moves_to_the_next_and_says_so(monkeypatch, tmp_path, capsys
     import zephyr.app as app_module
 
     ran = {}
-    monkeypatch.setattr(
-        app_module, "_serve", lambda app, host, port: ran.update(port=port)
-    )
+
+    def fake_serve(app, sockets):
+        ran.update(port=sockets[0].getsockname()[1])
+        for s in sockets:
+            s.close()
+
+    monkeypatch.setattr(app_module, "_serve", fake_serve)
     monkeypatch.setattr(app_module, "config_path", lambda: tmp_path / "app.json")
     with socket.socket() as taken:
         taken.bind(("127.0.0.1", 0))
@@ -324,10 +334,9 @@ def test_a_busy_port_moves_to_the_next_and_says_so(monkeypatch, tmp_path, capsys
 def test_the_default_host_also_listens_on_ipv6_loopback():
     import socket
 
-    from zephyr.app import free_port, listening
+    from zephyr.app import listening
 
-    port = free_port("127.0.0.1", 18765)
-    sockets = listening("127.0.0.1", port)
+    sockets, _port = listening("127.0.0.1", 18765)
     try:
         addresses = {s.getsockname()[0] for s in sockets}
         assert "127.0.0.1" in addresses
@@ -342,3 +351,39 @@ def test_the_default_host_also_listens_on_ipv6_loopback():
     finally:
         for s in sockets:
             s.close()
+
+
+def ipv6_loopback() -> bool:
+    import socket
+
+    try:
+        with socket.socket(socket.AF_INET6) as probe:
+            probe.bind(("::1", 0))
+    except OSError:
+        return False
+    return True
+
+
+@pytest.mark.skipif(not ipv6_loopback(), reason="no IPv6 loopback on this machine")
+def test_a_port_taken_on_ipv6_loopback_only_is_skipped(capsys):
+    """``ssh -L 8000:localhost:8000`` may reach ``::1``: another program there would
+    get the token link."""
+    import socket
+
+    from zephyr.app import listening
+
+    with socket.socket(socket.AF_INET6) as taken:
+        taken.bind(("::1", 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+        sockets, chosen = listening("127.0.0.1", port)
+        try:
+            assert chosen != port
+            assert f"port {port} is taken" in capsys.readouterr().out
+            assert {s.getsockname()[:2] for s in sockets} == {
+                ("127.0.0.1", chosen),
+                ("::1", chosen),
+            }
+        finally:
+            for s in sockets:
+                s.close()
