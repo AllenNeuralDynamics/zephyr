@@ -474,8 +474,8 @@ type Clock = {            // maps trace time to the original video, without any 
 
 | Route | Does |
 | --- | --- |
-| `GET /log?after=<seq>` | `{entries: LogEntry[], next: number}`; the server keeps the last 5000 |
-| `GET /log/events` | `text/event-stream`, `event: entry` with a `LogEntry` |
+| `GET /log?after=<seq>` | `{entries: LogEntry[], next: number}`: the kept entries with `seq > after`, oldest first; `next` is the newest `seq` logged (the next `after`). The server keeps the last 5000. Without `after` (or `after=0`), and with an `after` beyond `next` (a restarted server), every kept entry: the history the app reads when it opens |
+| `GET /log/events?after=` | `text/event-stream`, `event: entry` with a `LogEntry` (its `id:` is the `seq`); only what comes next unless `after` (or `Last-Event-ID` on a reconnect) asks for the kept entries after it first |
 | `GET /measure/sets/{name}/videos/{stem}/media` | the original video file, with HTTP `Range` support, for a `<video>` element |
 | `GET /measure/sets/{name}/videos/{stem}/clock` | `Clock`; `404` before the video is predicted |
 | `POST /measure/sets/{name}/videos {paths, frame_rate?}` | add videos to the set's list (`clips.update_clip_list`), then `annotate --prepare`; `{job: Job}` |
