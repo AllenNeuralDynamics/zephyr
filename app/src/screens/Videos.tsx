@@ -17,6 +17,8 @@ import { useApp } from "@/store";
 
 const FOLDER_KEY = "zephyr.videos:";
 const CHECKPOINT_KEY = "zephyr.checkpoint:";
+const GLOB_KEY = "zephyr.glob:";
+const DEFAULT_GLOB = "*.mp4";
 
 function stored(key: string): string | null {
   try {
@@ -44,6 +46,8 @@ export function Videos() {
   const [folder, setFolder] = useState<string | null>(null);
   const [found, setFound] = useState<Found | null>(null);
   const [fps, setFps] = useState("");
+  const [glob, setGlob] = useState(() => stored(GLOB_KEY + root) ?? DEFAULT_GLOB);
+  const [pattern, setPattern] = useState(glob);
   const [checkpoint, setCheckpoint] = useState<string | null>(
     () => stored(CHECKPOINT_KEY + root) ?? project?.checkpoints[0]?.path ?? null,
   );
@@ -58,14 +62,21 @@ export function Videos() {
   }, []);
 
   useEffect(() => {
+    const t = setTimeout(() => setPattern(glob.trim() || DEFAULT_GLOB), 250);
+    return () => clearTimeout(t);
+  }, [glob]);
+
+  useEffect(() => {
     if (!folder) return;
     const n = ++seq.current;
-    measurePreview(folder)
-      .then((p) => n === seq.current && setFound({ folder, videos: p.videos }))
-      .catch((e) => n === seq.current && setFound({ folder, error: e instanceof ApiError ? e.detail : "Could not read this folder" }));
-  }, [folder]);
+    const key = `${folder}\n${pattern}`;
+    measurePreview(folder, pattern)
+      .then((p) => n === seq.current && setFound({ folder: key, videos: p.videos }))
+      .catch((e) => n === seq.current && setFound({ folder: key, error: e instanceof ApiError ? e.detail : "Could not read this folder" }));
+  }, [folder, pattern]);
 
-  const videos = found && found.folder === folder && "videos" in found ? found.videos : null;
+  const shown = `${folder}\n${pattern}`;
+  const videos = found && found.folder === shown && "videos" in found ? found.videos : null;
   const missing = videos?.filter((v) => !v.has_timestamps).length ?? 0;
   const rate = Number(fps);
   const rateOk = missing === 0 || (fps.trim() !== "" && Number.isFinite(rate) && rate > 0);
@@ -86,8 +97,15 @@ export function Videos() {
     if (!project || !folder || !videos || !checkpoint || why) return;
     const app = useApp.getState();
     const name = uniqueSetName(baseName(folder), project.sets.map((s) => s.name));
-    const body: CreateSet = { name, folder, checkpoint, ...(missing > 0 ? { frame_rate: rate } : {}) };
+    const body: CreateSet = {
+      name,
+      folder,
+      checkpoint,
+      ...(pattern !== DEFAULT_GLOB ? { glob: pattern } : {}),
+      ...(missing > 0 ? { frame_rate: rate } : {}),
+    };
     store(FOLDER_KEY + root, folder);
+    store(GLOB_KEY + root, pattern);
     setBusy(true);
     app.setNotice(null);
     try {
@@ -138,7 +156,7 @@ export function Videos() {
         <FolderView mode="folder" start={start} onFolder={setFolder} autoFocus />
         <aside aria-label="Found" className="chrome flex min-h-0 flex-col gap-3 rounded-md border border-line bg-panel p-3">
           <div className="grid gap-0.5">
-            {found && "error" in found && found.folder === folder ? (
+            {found && "error" in found && found.folder === shown ? (
               <span className="text-poor">{found.error}</span>
             ) : videos === null ? (
               <span className="text-faint">…</span>
@@ -157,6 +175,19 @@ export function Videos() {
               </Tooltip>
             )}
           </div>
+          <label className="grid gap-1">
+            <Tooltip content="Which files of the folder are videos: * matches anything" side="left">
+              <span className="w-fit text-dim">Files</span>
+            </Tooltip>
+            <Input
+              className="mono"
+              aria-label="Files"
+              spellCheck={false}
+              value={glob}
+              placeholder={DEFAULT_GLOB}
+              onChange={(e) => setGlob(e.target.value)}
+            />
+          </label>
           {missing > 0 && (
             <label className="grid gap-1">
               <span className="text-dim">Frames per second</span>

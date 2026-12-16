@@ -32,6 +32,17 @@ describe("Videos", () => {
     await screen.findByRole("button", { name: "Use these 1 videos" });
     expect(screen.queryByLabelText("Frames per second")).toBeNull();
   });
+
+  it("takes only the files the pattern names", async () => {
+    await openProject();
+    useApp.getState().go("videos");
+    const field = await screen.findByLabelText("Path");
+    fireEvent.change(field, { target: { value: "/home/ana/videos/2024-06" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await screen.findByRole("button", { name: "Use these 5 videos" });
+    fireEvent.change(screen.getByLabelText("Files"), { target: { value: "nothing*.mp4" } });
+    expect(await screen.findByText("No videos here")).toBeTruthy();
+  });
 });
 
 describe("Snout", () => {
