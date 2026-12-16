@@ -15,7 +15,7 @@ import {
 import { Button } from "../ui/button";
 import { type Card, cardDetector, DetectorCard, pickMethod } from "./DetectorCard";
 import { type Column, DataTable, type MenuItem } from "./DataTable";
-import { cell, changedText, FLAGGED_METRICS, METRIC_COLUMNS, nextSort, type Sort, sortKeys, videos as videosText } from "./logic";
+import { cell, FLAGGED_METRICS, METRIC_COLUMNS, nextSort, type Sort, sortKeys, videos as videosText } from "./logic";
 import { MarkChip } from "./VideoList";
 
 type Row = LabelVideo & { m: Record<string, number | null> | null };
@@ -51,7 +51,7 @@ export function MethodsTab({ labels, metrics }: { labels: Labels; metrics: Label
     if (column === "selection") return `${["null", "include", "exclude"].indexOf(r.selection ?? "null")}${r.reviewed ? 1 : 0}`;
     if (column === "video") return r.name.toLowerCase();
     if (column === "method") return r.method;
-    if (column === "parameters") return changedText(r.changed);
+    if (column === "parameters") return r.changed;
     return r.m?.[column] ?? null;
   };
   const order = sortKeys(rows, sort, value);
@@ -83,7 +83,7 @@ export function MethodsTab({ labels, metrics }: { labels: Labels; metrics: Label
       className: (r) => (r.selection === "exclude" ? "line-through text-faint" : "text-text"),
     },
     { id: "method", label: "method", width: 150, grow: 1, render: (r) => r.method, className: (r) => (r.custom ? "text-accent" : "text-faint"), title: "Accent: its own detector; grey: the list's. Sort" },
-    { id: "parameters", label: "parameters", width: 130, grow: 1, render: (r) => changedText(r.changed) },
+    { id: "parameters", label: "parameters", width: 130, grow: 1, render: (r) => r.changed },
     ...METRIC_COLUMNS.map(
       (c): Column<Row> => ({
         id: c.name,

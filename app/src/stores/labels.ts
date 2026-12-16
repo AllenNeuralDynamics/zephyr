@@ -5,7 +5,6 @@
 import { create } from "zustand";
 import { confirm } from "@/components/ConfirmDialog";
 import {
-  changedText,
   nextSelection,
   RATE_BAND,
   selectionLabel,
@@ -754,7 +753,7 @@ export function statusText(s: LabelsState = get()): string {
   const a = s.analysis;
   if (!v || !a) return "";
   const note = v.selection === "include" ? "  video included" : v.selection === "exclude" ? "  video excluded" : "";
-  const changed = changedText(v.changed);
+  const changed = v.changed;
   return `${v.name}  ${v.method}${changed ? ` ${changed}` : ""}  ${a.spans.exclude.length} excluded, ${a.spans.include.length} included span(s)${note}  ${s.labels?.modified ? "unsaved" : "saved"}`;
 }
 

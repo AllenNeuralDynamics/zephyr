@@ -159,18 +159,15 @@ export function parseParams(schema: DetectorSchema | undefined, texts: Record<st
 
 /**
  * The parameters that differ from the detector's defaults, as the Qt page's
- * `describe` words them ("prominence_frac=0.3"). The server sends this text as
- * `changed`; an older answer (or the mocks) sends a boolean, then it is worked out here
- * when the parameters are known.
+ * `describe` words them ("prominence_frac=0.3"): what the server sends as `changed`
+ * (the mock server words its own with this).
  */
-export function changedText(changed: unknown, schema?: DetectorSchema, params?: Record<string, number>): string {
-  if (typeof changed === "string") return changed;
-  if (schema && params)
-    return schema.params
-      .filter((p) => params[p.name] !== undefined && params[p.name] !== p.default)
-      .map((p) => `${p.name}=${+params[p.name]!.toPrecision(6)}`)
-      .join(", ");
-  return changed ? "changed" : "";
+export function changedText(schema: DetectorSchema | undefined, params: Record<string, number>): string {
+  if (!schema) return "";
+  return schema.params
+    .filter((p) => params[p.name] !== undefined && params[p.name] !== p.default)
+    .map((p) => `${p.name}=${+params[p.name]!.toPrecision(6)}`)
+    .join(", ");
 }
 
 // ---- tables ---------------------------------------------------------------------------

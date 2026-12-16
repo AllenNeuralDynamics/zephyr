@@ -784,7 +784,7 @@ type Selection = "include" | "exclude" | null;
 type LabelVideo = {
   key: string; name: string; stem: string; group: string;
   video: string | null; thermistor: string;
-  method: string; changed: boolean;      // its detector; changed: not the list's
+  method: string; changed: string;       // its detector; changed: its parameters off the method's defaults ("prominence_frac=0.3"; "": none)
   custom: boolean;                       // it has a detector of its own
   selection: Selection; reviewed: boolean;
   dirty: boolean;                        // changed since the last save
@@ -813,7 +813,7 @@ type LabelAnalysis = {
   ei_hist: { edges: number[]; counts: number[]; median: number | null };
   events: { t: number[]; kind: ("inhale" | "exhale")[]; rate: (number | null)[]; flagged: boolean[] };
   spans: Spans;
-  detector: Detector & { custom: boolean; changed: boolean };
+  detector: Detector & { custom: boolean; changed: string };
   selection: Selection; reviewed: boolean; dirty: boolean; can_undo: boolean; modified: boolean;
   took_ms?: number;                      // PUT .../detector only: the recompute's time
 };

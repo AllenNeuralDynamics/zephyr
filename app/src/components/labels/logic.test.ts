@@ -46,10 +46,10 @@ describe("detector parameters", () => {
     expect(parseParams(schema, { a: "2", b: "1" })).toBeNull();
   });
 
-  it("says what changed from the server's text, or works it out from a boolean", () => {
-    expect(changedText("b=0.3")).toBe("b=0.3");
-    expect(changedText(true, schema, { a: 1, b: 0.3 })).toBe("b=0.3");
-    expect(changedText(false)).toBe("");
+  it("words the parameters off the defaults as the server's `changed` does", () => {
+    expect(changedText(schema, { a: 1, b: 0.3 })).toBe("b=0.3");
+    expect(changedText(schema, { a: 1 })).toBe("");
+    expect(changedText(undefined, { a: 1 })).toBe("");
   });
 });
 

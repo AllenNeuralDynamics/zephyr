@@ -111,6 +111,11 @@ def test_a_detector_change_and_marks_save_into_the_list(client):
     )
     assert changed["detector"]["custom"] and changed["dirty"]
     assert 0 < changed["took_ms"] < 5000
+    # `changed` is the text the screen shows: the parameters off the method's defaults
+    assert "prominence_frac=0.3" in changed["detector"]["changed"]
+    row = next(v for v in ok(client.get(BASE))["videos"] if v["key"] == first["key"])
+    assert row["changed"] == changed["detector"]["changed"]
+    assert all(isinstance(v["changed"], str) for v in ok(client.get(BASE))["videos"])
     bad = client.put(
         f"{BASE}/videos/{first['key']}/detector",
         json={"method": "adaptive_prominence", "params": {"window_s": -1}},

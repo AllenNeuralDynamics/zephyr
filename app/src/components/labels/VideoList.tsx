@@ -4,7 +4,7 @@
 import { useEffect, useRef } from "react";
 import type { LabelVideo } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { changedText, selectionLabel } from "./logic";
+import { selectionLabel } from "./logic";
 
 export function MarkChip({ selection, className }: { selection: LabelVideo["selection"]; className?: string }) {
   return (
@@ -42,7 +42,7 @@ export function VideoList({
     <div ref={list} role="listbox" aria-label="Videos" className="min-h-0 overflow-y-auto border-b border-line py-0.5">
       {rows.map((v) => {
         const on = v.key === current;
-        const changed = changedText(v.changed);
+        const changed = v.changed;
         return (
           <div
             key={v.key}

@@ -27,6 +27,7 @@ import type {
   ThresholdSchema,
   TrainVideoRow,
 } from "@/lib/types";
+import { changedText } from "../components/labels/logic";
 import { type MockState, png } from "./handlers";
 import { keyOf, versionOf } from "./measure";
 import { FS, ORIGIN, recording, seedOf } from "./signal";
@@ -719,7 +720,7 @@ export function trainHandlers(state: MockState) {
 
   const videoRow = (l: TrainList, stem: string): LabelVideo => {
     const v = l.draft.videos.get(stem)!;
-    const changed = v.custom && (v.method !== l.draft.listEvents.method || JSON.stringify(v.params) !== JSON.stringify(l.draft.listEvents.params));
+    const changed = changedText(DETECTORS.find((d) => d.name === v.method), v.params);
     return {
       key: keyOfStem(stem),
       name: `${stem}_FaceCamera`,
