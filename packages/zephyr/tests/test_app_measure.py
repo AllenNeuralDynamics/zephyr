@@ -327,6 +327,23 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     assert on_disk[STEMS[1]] is None
     assert json.loads((out / "crops.json").read_text())["crops"] == {}
 
+    logged = client.zephyr.log.since(0)[0]
+    texts = [e["text"] for e in logged]
+    assert "Made the set mice: 2 video(s), 2 with timestamps" in texts
+    assert f"Placed the crop of {STEMS[0]}.mp4 in mice at [16, 8, 32, 32]" in texts
+    assert any(
+        t.startswith("Auto placed 1 crop(s) in mice; lowest match 0.") for t in texts
+    )
+    assert any("confirmed predict all again and the cache space" in t for t in texts)
+    assert f"Removed the crop of {STEMS[1]}.mp4 in mice" in texts
+    assert "Queued: Predicting breathing in mice" in texts
+    assert any(
+        t.startswith("Finished: Predicting breathing in mice in ") for t in texts
+    )
+    commands = [e for e in logged if e["source"] == "command"]
+    assert [e["text"].split()[1] for e in commands] == ["clips", "annotate", "predict"]
+    assert any(e["source"] == "output" and e["job"] == record.id for e in logged)
+
 
 def test_beyond_counts_only_the_worse_side():
     good = (0.4, 0.8)

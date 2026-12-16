@@ -1,5 +1,5 @@
-"""What one server holds: the open project, the session token, the recent projects and
-the :class:`~.jobs.JobManager`.
+"""What one server holds: the open project, the session token, the recent projects,
+the :class:`~.jobs.JobManager` and the :class:`~.log.ActivityLog`.
 
 Recent projects live in the user's config folder (:func:`config_path`), never in a
 project. :class:`ApiError` is how a route answers a 4xx with a ``reason``.
@@ -15,6 +15,7 @@ from pathlib import Path
 from ..config import ClipList, load
 from ..gui.project import Project, run_label
 from .jobs import JobManager
+from .log import ActivityLog
 
 VIDEO_LIST = "videos.toml"
 """A Measure set's clip list in its ``predictions/<name>/`` folder (as
@@ -111,11 +112,21 @@ class AppState:
     token: str
     jobs: JobManager = field(default_factory=JobManager)
     recent_file: Path = field(default_factory=config_path)
+    log: ActivityLog = field(default_factory=ActivityLog)
+
+    def __post_init__(self) -> None:
+        if self.jobs.activity is None:
+            self.jobs.activity = self.log
 
     def open_project(self, path: Path, *, create: bool = False) -> Project:
         """Open *path* (made a project with *create*) and remember it."""
+        made = not Project.exists(Path(path))
         self.project = Project.open(Path(path), create=create)
         self.remember(self.project.root)
+        root = posix(self.project.root)
+        self.log.add(
+            "app", f"Made a project in {root}" if made else f"Opened the project {root}"
+        )
         return self.project
 
     def recent(self) -> list[dict]:

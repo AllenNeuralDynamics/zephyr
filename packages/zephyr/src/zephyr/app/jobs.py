@@ -3,7 +3,9 @@
 A :class:`JobRecord` is one chain under one label, run in order and stopped at the
 first failure; records run one at a time, oldest first. A thread polls the running
 job every 200 ms, keeps its log, reads its progress line (:mod:`zephyr.progress`) and
-feeds each subscriber's asyncio queue (the ``/events`` stream).
+feeds each subscriber's asyncio queue (the ``/events`` stream). Given an
+:class:`~.log.ActivityLog`, it also logs each record queued, started and ended, each
+command line as it starts and each output line.
 """
 
 import asyncio
@@ -15,6 +17,7 @@ import time
 from collections import deque
 
 from ..gui.jobs import Job
+from .log import ActivityLog, level_of
 
 QUEUED, RUNNING, DONE, FAILED, CANCELLED = (
     "queued",
@@ -73,6 +76,8 @@ class JobRecord:
         self.cancelling = False
         """Cancel was asked: no later step starts (set under the manager's lock)."""
         self.created = time.time()
+        self.started: float | None = None
+        """When its first step started (``time.monotonic``)."""
         self._states = [QUEUED] * len(self.jobs)
 
     def add_line(self, line: str) -> None:
@@ -129,8 +134,11 @@ class JobManager:
         interval: float = 0.2,
         keep_head: int = KEEP_HEAD,
         keep_tail: int = KEEP_TAIL,
+        log: ActivityLog | None = None,
     ) -> None:
         self.interval = interval
+        self.activity = log
+        """Where records, command lines and output are logged too, if anywhere."""
         self._keep = (keep_head, keep_tail)
         self._records: dict[str, JobRecord] = {}
         self._prefix = secrets.token_hex(3)
@@ -150,6 +158,7 @@ class JobManager:
             record = JobRecord(f"j{self._prefix}-{seq}", jobs, label, *self._keep)
             record.seq = seq
             self._records[record.id] = record
+            self._note(record, "app", f"Queued: {label}")
             if self._thread is None:
                 self._thread = threading.Thread(target=self._loop, daemon=True)
                 self._thread.start()
@@ -257,6 +266,10 @@ class JobManager:
             return
         record.state, record.progress = RUNNING, None
         record._states[record.current] = RUNNING
+        if record.started is None:
+            record.started = time.monotonic()
+            self._note(record, "app", f"Started: {record.label}")
+        self._note(record, "command", record.job.command_line())
         try:
             record.job.start()
         except OSError as exc:
@@ -289,6 +302,7 @@ class JobManager:
 
     def _line(self, record: JobRecord, line: str) -> None:
         record.add_line(line)
+        self._note(record, "output", line, level_of(line))
         self._emit(record, "log", {"line": line})
         progress = parse_progress(line)
         if progress is not None and progress != record.progress:
@@ -300,9 +314,23 @@ class JobManager:
         record._states[record.current] = state
         for k in range(record.current + 1, len(record.jobs)):
             record._states[k] = CANCELLED
+        if state == DONE:
+            took = time.monotonic() - (record.started or time.monotonic())
+            self._note(record, "app", f"Finished: {record.label} in {took:.1f} s")
+        elif state == FAILED:
+            code = "" if returncode is None else f" (exit {returncode})"
+            self._note(record, "app", f"Failed: {record.label}{code}", "error")
+        else:
+            self._note(record, "app", f"Cancelled: {record.label}", "warning")
         self._emit(record, "state", record.to_json())
         for loop, queue in self._subscribers.pop(record.id, []):
             _put(loop, queue, None)
+
+    def _note(
+        self, record: JobRecord, source: str, text: str, level: str = "info"
+    ) -> None:
+        if self.activity is not None:
+            self.activity.add(source, text, level=level, job=record.id)
 
     def _emit(self, record: JobRecord, event: str, data: dict) -> None:
         for loop, queue in self._subscribers.get(record.id, []):

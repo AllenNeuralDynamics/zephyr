@@ -500,7 +500,8 @@ def measure_router(state: AppState) -> APIRouter:
             )
         files = SetFiles(name, project.predictions_dir / name)
         with sets.lock(files):
-            if files.list.exists() and not body.replace:
+            replaced = files.list.exists()
+            if replaced and not body.replace:
                 raise ApiError(
                     409,
                     f"predictions/{name} has a list of videos already",
@@ -518,6 +519,11 @@ def measure_router(state: AppState) -> APIRouter:
             ]
             sets.write_meta(files, {"checkpoint": posix(checkpoint), "crops": {}})
             sets.forget(files)
+            state.log.add(
+                "app",
+                f"{'Replaced' if replaced else 'Made'} the set {name}: "
+                f"{len(found)} video(s), {len(found) - len(lacking)} with timestamps",
+            )
             record = state.jobs.submit(jobs, f"Reading the videos of {name}")
         return {"job": record.to_json()}
 
@@ -548,7 +554,13 @@ def measure_router(state: AppState) -> APIRouter:
             opened.state.select(recording.key)
             opened.state.place(body.cx, body.cy)
             sets.save(files, opened)
-            return sets.row(files, opened, recording)
+            row = sets.row(files, opened, recording)
+            state.log.add(
+                "app",
+                f"Placed the crop of {recording.clips[0].video.name} in {name} at "
+                f"{row['box']}",
+            )
+            return row
 
     @router.delete("/sets/{name}/boxes/{key}")
     def remove(name: str, key: str) -> dict:
@@ -559,6 +571,10 @@ def measure_router(state: AppState) -> APIRouter:
             opened.state.select(recording.key)
             opened.state.reset()
             sets.save(files, opened)
+            state.log.add(
+                "app",
+                f"Removed the crop of {recording.clips[0].video.name} in {name}",
+            )
             return sets.row(files, opened, recording)
 
     @router.post("/sets/{name}/boxes/auto")
@@ -566,11 +582,18 @@ def measure_router(state: AppState) -> APIRouter:
         files = sets.files(name)
         with sets.lock(files):
             opened = sets.opened(files)
+            before = set(opened.state.matched)
             try:
                 opened.state.auto(lambda r: sets.frames(opened, r))
             except ValueError as exc:
                 raise ApiError(400, str(exc)) from None
             sets.save(files, opened)
+            scores = [s for k, s in opened.state.matched.items() if k not in before]
+            state.log.add(
+                "app",
+                f"Auto placed {len(scores)} crop(s) in {name}"
+                + (f"; lowest match {min(scores):.2f}" if scores else ""),
+            )
             return sets.measure_set(files, opened)
 
     @router.post("/sets/{name}/predict")
@@ -625,6 +648,20 @@ def measure_router(state: AppState) -> APIRouter:
                 argv += ["--cache", str(project.cache_dir)]
             if body.quality:
                 argv.append("--quality-control")
+            confirmed = (
+                [{True: "predict all again", False: "only the new ones"}[body.restart]]
+                if body.restart is not None
+                else []
+            )
+            if body.keep_frames and body.confirm_cache:
+                confirmed.append("the cache space")
+            state.log.add(
+                "app",
+                f"Asked to predict breathing in {name} (quality control "
+                f"{'on' if body.quality else 'off'}, frames "
+                f"{'kept' if body.keep_frames else 'not kept'})"
+                + (f"; confirmed {' and '.join(confirmed)}" if confirmed else ""),
+            )
             record = state.jobs.submit(
                 [Job("predict", argv, project.root)], f"Predicting breathing in {name}"
             )

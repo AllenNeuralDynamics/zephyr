@@ -85,32 +85,42 @@ def listening(host: str, port: int) -> tuple[list[socket.socket], int]:
     raise SystemExit(f"ports {port} to {port + TRIES} are all taken; give --port")
 
 
-def _serve(app, sockets: list[socket.socket]) -> None:
-    """Serve *app* until Ctrl+C, then stop its jobs whatever happened: an open event
-    stream holds the exit 2 s at most, and a second Ctrl+C (which skips the app's
-    shutdown) still kills the jobs, whose process groups the terminal never signals."""
+def make_server(app):
+    """The uvicorn server for *app*: it ends the log's streams as it starts stopping
+    (uvicorn waits for open responses), and stops the jobs before it re-raises the
+    signal it caught (a Ctrl+Break re-raised ends the process before any ``finally``
+    of ours)."""
     import contextlib
 
     import uvicorn
 
-    stop = app.state.zephyr.jobs.close
+    state = app.state.zephyr
 
     class Server(uvicorn.Server):
         @contextlib.contextmanager
         def capture_signals(self):
-            # Stop the jobs before uvicorn re-raises the signal it caught: a Ctrl+Break
-            # re-raised ends the process before any ``finally`` of ours.
             with super().capture_signals():
                 try:
                     yield
                 finally:
-                    stop()
+                    state.jobs.close()
 
-    config = uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=2)
+        async def shutdown(self, sockets=None):
+            state.log.close()
+            await super().shutdown(sockets)
+
+    return Server(uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=2))
+
+
+def _serve(app, sockets: list[socket.socket]) -> None:
+    """Serve *app* until Ctrl+C, then stop its jobs whatever happened: an open job
+    stream holds the exit 2 s at most (the log's ends at once), and a second Ctrl+C
+    (which skips the app's shutdown) still kills the jobs, whose process groups the
+    terminal never signals."""
     try:
-        Server(config).run(sockets=sockets)
+        make_server(app).run(sockets=sockets)
     finally:
-        stop()
+        app.state.zephyr.jobs.close()
 
 
 def main(argv: list[str] | None = None) -> None:
