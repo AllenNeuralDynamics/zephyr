@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zephyr app shell v4</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:var(--background,#fff);color:var(--foreground,#171717);font-family:var(--font-sans,system-ui,sans-serif);font-size:14px}
+  .pick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .pick button{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;cursor:pointer;
+    border:1px solid var(--border,#d4d4d4);background:var(--background,#fff);color:var(--foreground,#171717)}
+  .pick button:hover{background:var(--accent,#f1f1f1);color:var(--accent-foreground,#171717)}
+  .pick button[aria-selected=true]{background:var(--primary,#171717);color:var(--primary-foreground,#fff);border-color:transparent}
+  .pick .sep{width:1px;background:var(--border,#d4d4d4);margin:2px 4px}
+  .note{color:var(--muted-foreground,#666);font-size:13px;margin:10px 0 0;line-height:1.5}
+
+  .app{--bg:#0D0E10;--panel:#15171A;--raise:#1D2024;--line:#272B30;--text:#E9ECEF;--dim:#8A9199;--faint:#5B626A;
+       --acc:#6CC4FF;--good:#4CC98A;--poor:#F0706A;--warn:#F2B950;--out:#E0A050;
+       height:640px;display:flex;flex-direction:column;background:var(--bg);color:var(--text);
+       border-radius:var(--radius,10px);overflow:hidden;border:1px solid #272B30;
+       font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:12.5px;line-height:1.4;user-select:none}
+  .app *{box-sizing:border-box}
+  .app .mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+  .app .dim{color:var(--dim)}
+  .app button{font:inherit;color:inherit;cursor:pointer}
+  .app button:focus-visible,.pick button:focus-visible{outline:2px solid #6CC4FF;outline-offset:1px}
+  .menu{flex:none;height:44px;display:flex;align-items:center;gap:4px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13.5px}
+  .logo{font-weight:600;font-size:15px;margin-right:16px;display:flex;gap:8px;align-items:center}
+  .menu .m{padding:6px 10px;border-radius:6px;color:var(--dim)}
+  .menu .m:hover{background:var(--raise);color:var(--text)}
+  .menu .proj{margin-left:auto;color:var(--dim)}
+  .menu .proj b{color:var(--text);font-weight:500}
+  .main{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-height:0}
+  .status{flex:none;height:26px;display:flex;align-items:center;gap:16px;padding:0 12px;background:var(--panel);border-top:1px solid var(--line);font-size:11.5px;color:var(--dim)}
+  .status .r{margin-left:auto;display:flex;align-items:center;gap:6px}
+  .status button{background:none;border:0;padding:2px 6px;border-radius:4px;color:var(--dim)}
+  .status button:hover,.status button[aria-pressed=true]{background:var(--raise);color:var(--text)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--good);display:inline-block}
+  .prog{width:90px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}.prog b{display:block;height:100%;background:var(--acc)}
+
+  .log{flex:none;display:none;height:150px;background:#0A0B0C;border-top:1px solid var(--line);overflow:hidden;font-size:11.5px}
+  .log.on{display:grid;grid-template-rows:28px 1fr}
+  .log .hd{display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);color:var(--dim)}
+  .log .hd b{color:var(--text);font-weight:500}
+  .log .hd .f{padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+  .log .hd .f.on{border-color:var(--acc);color:var(--acc)}
+  .log .ls{padding:6px 12px;overflow:hidden;display:grid;gap:1px;align-content:start}
+  .log .l{display:grid;grid-template-columns:62px 64px 1fr;gap:8px;white-space:nowrap}
+  .log .l .s{color:var(--faint)} .log .l.w span:last-child{color:var(--warn)} .log .l.e span:last-child{color:var(--poor)}
+
+  .rail{grid-column:1;width:150px;background:var(--panel);border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+  .step{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:6px;color:var(--dim);border:0;background:none;text-align:left;width:100%}
+  .step i{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--faint);display:grid;place-items:center;font-style:normal;font-size:10.5px;flex:none}
+  .step.done{color:var(--text)}.step.done i{background:var(--good);border-color:var(--good);color:#0D0E10;font-weight:600}
+  .step.now{background:var(--raise);color:var(--text);font-weight:500}.step.now i{border-color:var(--acc);color:var(--acc)}
+
+  .side{grid-column:3}
+  .canvas{grid-column:2;position:relative;min-width:0;min-height:0;display:none}
+  .canvas.on{display:grid}
+  .bar{display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);min-width:0}
+  .bar h2{font-size:14px;font-weight:600;margin:0;white-space:nowrap}
+  .bar .grow{flex:1}
+  .b{background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:5px 11px;white-space:nowrap}
+  .b:hover{border-color:var(--faint)}
+  .b.pri{background:var(--acc);border-color:var(--acc);color:#07212F;font-weight:600}
+  .b.ic{padding:5px 8px}
+  .tog{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .tog span{padding:4px 9px;color:var(--dim);border-left:1px solid var(--line)}
+  .tog span:first-child{border-left:0}
+  .tog span.on{background:var(--raise);color:var(--text)}
+
+  /* welcome */
+  #welcome{place-items:center;background:radial-gradient(ellipse at 50% 40%,#16191D 0,#0D0E10 70%)}
+  .hello{width:min(400px,92%);display:grid;gap:8px}
+  .hello h1{font-size:22px;font-weight:600;margin:0 0 8px}
+  .choice{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;background:var(--panel);border:1px solid var(--line);text-align:left;font-size:13.5px}
+  .choice:hover{border-color:var(--acc)}
+  .choice svg{flex:none}
+  .choice span{color:var(--dim);font-size:12px;display:block}
+  .group{border-radius:8px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+  .group .choice{border:0;border-radius:0;width:100%;cursor:default}
+  .rec{display:flex;align-items:baseline;gap:10px;padding:6px 14px 6px 52px;width:100%;border:0;background:none;text-align:left;border-top:1px solid var(--line)}
+  .rec:hover{background:var(--raise)}
+  .rec .p{color:var(--dim);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .rec .w{color:var(--faint);font-size:11.5px}
+
+  /* videos */
+  #videos{grid-template-rows:42px minmax(0,1fr)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;padding:14px;align-content:start;overflow:hidden}
+  .vcard{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .vcard .im{aspect-ratio:4/3;position:relative;background:radial-gradient(ellipse at 66% 62%,#cfd4d5 0 7%,#9aa2a4 16%,#5d6668 34%,#2b3335 60%,#11181a 100%)}
+  .vcard .im i{position:absolute;left:54%;top:44%;width:25%;aspect-ratio:1;border:1.5px solid var(--acc)}
+  .vcard .tx{padding:6px 8px;display:grid;gap:3px}
+  .vcard .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vcard .st{display:flex;gap:10px;color:var(--dim);font-size:11.5px}
+  .vcard .st b{font-weight:400}
+  .k{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--faint);margin-right:4px}
+  .k.g{background:var(--good)} .k.w{background:var(--warn)}
+
+  /* review */
+  #review{grid-template-rows:42px minmax(0,1fr) 46px}
+  .rv{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:0}
+  .left{border-right:1px solid var(--line);display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0}
+  .player{padding:10px;display:grid;gap:8px}
+  .video{aspect-ratio:4/3;border-radius:4px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 66% 62%,#cfd4d5 0 7%,#9aa2a4 16%,#5d6668 34%,#2b3335 60%,#11181a 100%)}
+  .video i{position:absolute;left:54%;top:44%;width:25%;aspect-ratio:1;border:1.5px solid var(--acc)}
+  .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 10px 10px;border-bottom:1px solid var(--line)}
+  .nums div{display:grid}.nums b{font-size:15px;font-weight:500}
+  .vlist{padding:6px;overflow:hidden;display:grid;gap:1px;align-content:start}
+  .vrow{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:5px}
+  .vrow.sel{background:var(--raise)}
+  .vrow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .tracks{display:grid;grid-template-rows:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);min-height:0}
+  .trk{position:relative;border-top:1px solid var(--line);min-height:0}
+  .trk:first-child{border-top:0}
+  .trk svg{position:absolute;inset:0;width:100%;height:100%}
+  .trk .lb{position:absolute;left:8px;top:5px;font-size:11px;color:var(--dim);background:rgba(13,14,16,.75);padding:0 4px;border-radius:3px}
+  .time{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:0 12px;border-top:1px solid var(--line)}
+  .time svg{width:100%;height:26px;display:block}
+
+  /* labels */
+  #labels{grid-template-rows:42px minmax(0,1fr) 46px}
+  .lab{display:grid;grid-template-rows:minmax(0,1fr) 54px;min-height:0}
+  /* train */
+  #train{grid-template-rows:42px minmax(0,1fr)}
+  .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px;align-content:start}
+  .col{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:6px;align-content:start;min-height:230px}
+  .col h3{margin:0 0 4px;font-size:12.5px;font-weight:600;display:flex;justify-content:space-between}
+  .col h3 span{color:var(--dim);font-weight:400}
+  .an{background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:6px 9px;display:flex;justify-content:space-between;cursor:grab}
+  #running{grid-template-rows:42px minmax(0,1fr)}
+  .run{display:grid;grid-template-rows:minmax(0,1.2fr) minmax(0,1fr);min-height:0}
+  /* results */
+  #results{grid-template-rows:42px minmax(0,1fr)}
+  .res{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:0}
+  .tbl{border-right:1px solid var(--line);padding:8px;display:grid;gap:1px;align-content:start}
+  .tr{display:grid;grid-template-columns:1fr 46px 46px;gap:8px;padding:5px 6px;border-radius:5px}
+  .tr.h{color:var(--dim);font-size:11.5px}.tr.sel{background:var(--raise)}
+  .tr span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tr span+span{text-align:right}
+  .big{display:flex;gap:26px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .big div{display:grid}.big b{font-size:20px;font-weight:500}
+</style>
+</head>
+<body>
+<div class="pick" role="tablist" aria-label="Mockup screens">
+  <button role="tab" aria-selected="true" data-s="welcome">Welcome</button>
+  <button role="tab" aria-selected="false" data-s="videos">Videos</button>
+  <button role="tab" aria-selected="false" data-s="review">Breathing</button>
+  <span class="sep"></span>
+  <button role="tab" aria-selected="false" data-s="labels">Train: labels</button>
+  <button role="tab" aria-selected="false" data-s="train">Train: split</button>
+  <button role="tab" aria-selected="false" data-s="running">Train: running</button>
+  <button role="tab" aria-selected="false" data-s="results">Train: results</button>
+</div>
+
+<div class="app">
+  <div class="menu">
+    <span class="logo"><svg width="24" height="17" viewBox="0 0 22 16" aria-hidden="true"><path d="M1 8c2.5 0 2.5-6 5-6s2.5 12 5 12 2.5-9 5-9 2 3 5 3" fill="none" stroke="#6CC4FF" stroke-width="2" stroke-linecap="round"/></svg>zephyr</span>
+    <span class="m">File</span><span class="m">View</span><span class="m">Help</span>
+    <span class="proj" id="proj"></span>
+  </div>
+
+  <div class="main">
+    <nav class="rail" id="rail" aria-label="Steps"></nav>
+
+    <section class="canvas on" id="welcome">
+      <div class="hello">
+        <h1>I want to…</h1>
+        <button class="choice" data-go="videos">
+          <svg width="26" height="20" viewBox="0 0 26 20"><path d="M1 10c3 0 3-8 6-8s3 16 6 16 3-12 6-12 3 4 6 4" fill="none" stroke="#6CC4FF" stroke-width="2" stroke-linecap="round"/></svg>
+          <div>Measure breathing in my videos<span>Uses a network you already have</span></div>
+        </button>
+        <button class="choice" data-go="labels">
+          <svg width="26" height="20" viewBox="0 0 26 20"><path d="M2 17 9 10l5 4 10-11" fill="none" stroke="#6CC4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div>Train a network on my setup<span>Needs recordings with a breathing sensor</span></div>
+        </button>
+        <div class="group">
+          <div class="choice">
+            <svg width="26" height="20" viewBox="0 0 26 20"><path d="M13 4a6.5 6.5 0 1 1-6.2 4.5M6 3v6h6" fill="none" stroke="#8A9199" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div>Resume a project</div>
+          </div>
+          <button class="rec" data-go="review"><b>df-side-camera</b><span class="p">D:/projects</span><span class="w">today</span></button>
+          <button class="rec" data-go="running"><b>mouse-breathing</b><span class="p">D:/projects</span><span class="w">yesterday</span></button>
+          <button class="rec"><b>front-camera-pilot</b><span class="p">D:/zephyr-data/stage</span><span class="w">3 days ago</span></button>
+          <button class="rec"><b>zephyr-app-scratch</b><span class="p">D:/</span><span class="w">last week</span></button>
+        </div>
+        <button class="choice">
+          <svg width="26" height="20" viewBox="0 0 26 20"><path d="M3 6h7l2 2h11v9H3z" fill="none" stroke="#8A9199" stroke-width="2" stroke-linejoin="round"/></svg>
+          <div>Open a project…<span>Choose its folder</span></div>
+        </button>
+      </div>
+    </section>
+
+    <section class="canvas" id="videos">
+      <div class="bar"><h2>Videos in this set</h2><span class="dim">6 videos, 5 with a crop, 4 predicted</span><span class="grow"></span>
+        <button class="b">Add videos</button><button class="b pri" data-go="review">Continue</button></div>
+      <div class="grid" id="vgrid"></div>
+    </section>
+
+    <section class="canvas" id="review">
+      <div class="bar">
+        <h2>808728_span1_FaceCamera</h2><span class="grow"></span>
+        <div class="tog" title="Tracks shown"><span class="on">Trace</span><span class="on">Onset P</span><span class="on">Rate</span><span class="on">Quality</span></div>
+        <div class="tog" title="Inhale marks"><span class="on">Network inhales</span><span>Trace peaks</span></div>
+        <button class="b">Compare</button><button class="b pri">Export</button>
+      </div>
+      <div class="rv">
+        <div class="left">
+          <div class="player"><div class="video"><i></i></div>
+            <div class="tog" style="justify-self:start"><span class="on">Frame</span><span>Crop</span></div></div>
+          <div class="nums"><div><b class="mono">5.2 Hz</b><span class="dim">rate now</span></div><div><b class="mono">1,508</b><span class="dim">inhales</span></div><div><b class="mono">5:01</b><span class="dim">length</span></div></div>
+          <div class="vlist">
+            <div class="vrow sel"><span>808728_span1_FaceCamera</span><span class="mono dim">0</span></div>
+            <div class="vrow"><span>808728_span2_FaceCamera</span><span class="mono dim">0</span></div>
+            <div class="vrow"><span>806527_span1_FaceCamera</span><span class="mono" style="color:#F0706A">4</span></div>
+            <div class="vrow"><span>807086_span1_FaceCamera</span><span class="mono dim">1</span></div>
+            <div class="vrow"><span>807093_span1_FaceCamera</span><span class="dim">not predicted</span></div>
+          </div>
+        </div>
+        <div class="tracks">
+          <div class="trk"><svg id="t1" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg><span class="lb">breathing</span></div>
+          <div class="trk"><svg id="t2" viewBox="0 0 1000 100" preserveAspectRatio="none"></svg><span class="lb">onset probability</span></div>
+          <div class="trk"><svg id="t3" viewBox="0 0 1000 100" preserveAspectRatio="none"></svg><span class="lb">rate, Hz</span></div>
+          <div class="trk"><svg id="t4" viewBox="0 0 1000 100" preserveAspectRatio="none"></svg><span class="lb">Head vs trace F1, per 30 s window ▾</span></div>
+        </div>
+      </div>
+      <div class="time"><button class="b ic">▶</button><svg id="over" viewBox="0 0 1000 26" preserveAspectRatio="none"></svg><span class="mono dim">1:12 / 5:01</span></div>
+    </section>
+
+    <section class="canvas" id="labels">
+      <div class="bar">
+        <button class="b ic">‹</button><h2>789917_10-22_span1</h2><button class="b ic">›</button>
+        <span class="dim">4 of 6 checked</span><span class="grow"></span>
+        <button class="b">Detection</button><button class="b">Leave this clip out</button><button class="b pri">Mark checked</button>
+      </div>
+      <div class="lab">
+        <div class="trk"><svg id="l1" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg><span class="lb">sensor, with the inhales and exhales the network will learn from</span></div>
+        <div class="trk"><svg id="l2" viewBox="0 0 1000 60" preserveAspectRatio="none"></svg><span class="lb">rate, Hz</span></div>
+      </div>
+      <div class="time"><button class="b ic">▶</button><svg id="lover" viewBox="0 0 1000 26" preserveAspectRatio="none"></svg><span class="mono dim">0:14 crossed out</span></div>
+    </section>
+
+    <section class="canvas" id="train">
+      <div class="bar"><h2>Choose who it learns from</h2><span class="dim">animals are kept apart</span><span class="grow"></span>
+        <button class="b">Shuffle</button><button class="b">Settings</button><button class="b">Quick test</button><button class="b pri" data-go="running">Start training</button></div>
+      <div class="cols">
+        <div class="col"><h3>Learn from <span>4</span></h3><div class="an"><span>789903</span><span class="dim">2 clips</span></div><div class="an"><span>789907</span><span class="dim">1 clip</span></div><div class="an"><span>794591</span><span class="dim">2 clips</span></div><div class="an"><span>798279</span><span class="dim">1 clip</span></div></div>
+        <div class="col"><h3>Decide when to stop <span>1</span></h3><div class="an"><span>789917</span><span class="dim">1 clip</span></div></div>
+        <div class="col"><h3>Test at the end <span>1</span></h3><div class="an"><span>806527</span><span class="dim">1 clip</span></div></div>
+      </div>
+    </section>
+
+    <section class="canvas" id="running">
+      <div class="bar"><h2>Training</h2><span class="dim">round 23 of 40, about 14 min left</span><span class="grow"></span>
+        <div class="tog"><span class="on">Score</span><span>Loss</span></div><button class="b">Stop</button></div>
+      <div class="run">
+        <div class="trk"><svg id="c1" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg><span class="lb">match with the sensor on the held-out animal, best 0.84 at round 16</span></div>
+        <div class="trk"><svg id="c2" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg><span class="lb">right now on 789917: sensor (white) and network (blue)</span></div>
+      </div>
+    </section>
+
+    <section class="canvas" id="results">
+      <div class="bar"><h2>first-network</h2><span class="dim">tested on 1 animal it never saw</span><span class="grow"></span>
+        <button class="b">Score on other videos</button><button class="b pri" data-go="videos">Measure with this network</button></div>
+      <div class="res">
+        <div class="tbl">
+          <div class="tr h"><span>test clip</span><span>match</span><span>inhale F1</span></div>
+          <div class="tr sel"><span>806527_10-24_span1</span><span class="mono">0.81</span><span class="mono">0.93</span></div>
+          <div class="tr"><span>806527_10-24_span2</span><span class="mono">0.78</span><span class="mono">0.91</span></div>
+          <div class="tr"><span>806527_10-26_span1</span><span class="mono">0.84</span><span class="mono">0.95</span></div>
+        </div>
+        <div style="display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0">
+          <div class="big"><div><b class="mono">0.81</b><span class="dim">match with the sensor</span></div><div><b class="mono">0.93</b><span class="dim">inhale F1</span></div><div><b class="mono">0.04</b><span class="dim">interval mismatch</span></div></div>
+          <div class="trk" style="border-top:0"><svg id="r1" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg><span class="lb">sensor (white) and network (blue)</span></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side"></aside>
+  </div>
+
+  <div class="log" id="log">
+    <div class="hd"><b>Log</b><span class="f on">Everything</span><span class="f">Commands</span><span class="f">Warnings</span><span style="margin-left:auto">Copy</span></div>
+    <div class="ls mono" id="loglines"></div>
+  </div>
+  <div class="status" id="status"></div>
+</div>
+<p class="note">Sketch with made-up data. The Log button in the status bar opens and closes the log on any screen.</p>
+
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg',$=function(i){return document.getElementById(i)};
+  function el(svg,tag,at){var e=document.createElementNS(NS,tag);for(var k in at)e.setAttribute(k,at[k]);svg.appendChild(e);return e}
+  function rnd(seed){var s=seed;return function(){s=(s*16807)%2147483647;return s/2147483647}}
+  function stroke(svg,d,col,w,extra){var a={d:d,fill:'none',stroke:col,'stroke-width':w,'vector-effect':'non-scaling-stroke','stroke-linejoin':'round'};for(var k in extra||{})a[k]=extra[k];return el(svg,'path',a)}
+  function breath(n,seed,secs){var r=rnd(seed),ph=0,f=5,tg=5,y=[],on=[],rate=[];
+    for(var i=0;i<n;i++){if(i%Math.round(n/7)===0)tg=2.5+r()*7;f+=(tg-f)*0.012;ph+=2*Math.PI*f*secs/n;
+      if(ph>2*Math.PI){ph-=2*Math.PI;on.push(i)}y.push(Math.sin(ph)+0.32*Math.sin(2*ph+0.6)+(r()-.5)*0.08);rate.push(f)}
+    return{y:y,on:on,rate:rate}}
+  function path(v,h,pad,lo,hi){var n=v.length,d='';for(var i=0;i<n;i++){d+=(i?'L':'M')+(i/(n-1)*1000).toFixed(1)+' '+(h-pad-(v[i]-lo)/(hi-lo)*(h-2*pad)).toFixed(1)}return d}
+  function grid(s,h,ys){ys.forEach(function(y){stroke(s,'M0 '+y+'H1000','#1D2024',1)})}
+  function over(id,seed,marks,x,w){var s=$(id),r=rnd(seed),d='';el(s,'rect',{x:0,y:2,width:1000,height:22,fill:'#15171A',rx:3});
+    for(var i=0;i<=250;i++){var a=3+r()*7;d+='M'+(i*4)+' '+(13-a)+'V'+(13+a)}stroke(s,d,'#3A4048',1);
+    marks.forEach(function(m){el(s,'rect',{x:m[0],y:21,width:m[1],height:3,fill:m[2]})});
+    el(s,'rect',{x:x,y:2,width:w,height:22,fill:'#6CC4FF','fill-opacity':.18,stroke:'#6CC4FF','stroke-width':1.5,rx:2,'vector-effect':'non-scaling-stroke'})}
+
+  // review tracks
+  var b=breath(900,7,6),s=$('t1');grid(s,300,[75,150,225]);
+  stroke(s,path(b.y,300,34,-1.5,1.5),'#6CC4FF',1.5);
+  b.on.forEach(function(i){stroke(s,'M'+(i/899*1000)+' 8v10','#E9ECEF',1.5)});
+  el(s,'rect',{x:640,y:296,width:150,height:4,fill:'#F0706A'});
+  ['t1','t2','t3','t4'].forEach(function(id){stroke($(id),'M300 0V300','#F2B950',1.5)});
+  s=$('t2');var p=[];for(var i=0;i<900;i++){var near=1e9;b.on.forEach(function(o){near=Math.min(near,Math.abs(o-i))});p.push(Math.exp(-near*near/18)*(0.82+0.15*Math.sin(i*0.02)))}
+  stroke(s,'M0 28H1000','#5B626A',1,{'stroke-dasharray':'3 3'});
+  el(s,'path',{d:path(p,100,10,0,1)+'L1000 100L0 100Z',fill:'#4CC98A','fill-opacity':.15});stroke(s,path(p,100,10,0,1),'#4CC98A',1.3);
+  s=$('t3');grid(s,100,[50]);stroke(s,path(b.rate,100,14,1,11),'#E9ECEF',1.5);
+  s=$('t4');el(s,'rect',{x:0,y:18,width:1000,height:34,fill:'#4CC98A','fill-opacity':.10});
+  var q=[.95,.96,.94,.97,.95,.96,.78,.74,.93,.96],d='';q.forEach(function(v,i){var y=100-12-(v-.6)/.4*76;d+=(i?'L':'M')+(i*100)+' '+y+'H'+((i+1)*100)});stroke(s,d,'#6CC4FF',1.8);
+  over('over',3,[[640,60,'#F0706A']],220,60);
+
+  // labels
+  b=breath(900,21,6);s=$('l1');grid(s,300,[75,150,225]);
+  var raw=b.y.map(function(v,i){return(i>560&&i<690)?v*0.25+Math.sin(i*1.7)*0.35:v});
+  el(s,'defs',{}).innerHTML='<pattern id="hx" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#1A1213"/><path d="M0 0V8" stroke="#3A2224" stroke-width="2"/></pattern>';
+  el(s,'rect',{x:622,y:0,width:146,height:300,fill:'url(#hx)'});
+  stroke(s,path(raw,300,44,-1.5,1.5),'#E9ECEF',1.3);
+  b.on.forEach(function(i){if(i>560&&i<690)return;var x=i/899*1000;el(s,'path',{d:'M'+(x-5)+' 26h10l-5 -9z',fill:'#6CC4FF'})});
+  b.on.forEach(function(i){var j=Math.min(899,i+12);if(j>560&&j<690)return;var x=j/899*1000;el(s,'path',{d:'M'+(x-5)+' 276h10l-5 9z',fill:'#E0A050'})});
+  s=$('l2');stroke(s,path(b.rate,60,10,1,11),'#E9ECEF',1.4);
+  over('lover',9,[[372,9,'#F0706A']],330,65);
+
+  // training
+  s=$('c1');grid(s,300,[75,150,225]);var sc=[];for(i=0;i<23;i++)sc.push(0.84*(1-Math.exp(-i/4.5))+(i>15?-0.02:0)+Math.sin(i*2.1)*0.012);
+  d='';sc.forEach(function(v,i){d+=(i?'L':'M')+(i/39*1000).toFixed(1)+' '+(280-v*290).toFixed(1)});stroke(s,d,'#6CC4FF',2);
+  el(s,'circle',{cx:16/39*1000,cy:280-sc[16]*290,r:5,fill:'#F2B950'});
+  stroke(s,'M'+(22/39*1000)+' 0V300','#272B30',1,{'stroke-dasharray':'4 4'});
+  b=breath(600,33,5);s=$('c2');stroke(s,path(b.y,200,26,-1.5,1.5),'#E9ECEF',1.2);
+  stroke(s,path(b.y.map(function(v,i){return v*0.86+Math.sin(i*0.21)*0.12}),200,26,-1.5,1.5),'#6CC4FF',1.6);
+  b=breath(700,41,5);s=$('r1');grid(s,300,[75,150,225]);stroke(s,path(b.y,300,40,-1.5,1.5),'#E9ECEF',1.2);
+  stroke(s,path(b.y.map(function(v,i){return v*0.9+Math.sin(i*0.17)*0.1}),300,40,-1.5,1.5),'#6CC4FF',1.6);
+
+  // videos grid
+  var vs=[['808728_span1',1,1],['808728_span2',1,1],['806527_span1',2,1],['807086_span1',1,1],['807093_span1',1,0],['807101_span1',0,0]];
+  $('vgrid').innerHTML=vs.map(function(v){return '<div class="vcard"><div class="im">'+(v[1]?'<i></i>':'')+'</div><div class="tx"><span class="nm">'+v[0]+'_FaceCamera</span><span class="st"><b><i class="k '+(v[1]==1?'g':v[1]==2?'w':'')+'"></i>'+(v[1]==1?'crop':v[1]==2?'auto crop':'no crop')+'</b><b><i class="k '+(v[2]?'g':'')+'"></i>'+(v[2]?'predicted':'not predicted')+'</b></span></div></div>'}).join('');
+
+  $('loglines').innerHTML=[
+    ['14:02:11','app','Opened project D:/projects/df-side-camera',''],
+    ['14:02:40','app','Set "2025-10-24": 5 videos, 3 with timestamps, 2 at 500 frames per second',''],
+    ['14:02:41','command','zephyr clips scan D:/data/2025-10-24 --glob=*.mp4 -o predictions/2025-10-24/videos.toml --checkpoint …',''],
+    ['14:02:55','command','zephyr annotate predictions/2025-10-24/videos.toml --prepare --frame-dir frames',''],
+    ['14:04:02','app','Crop placed on 808728_span1 at 228, 100',''],
+    ['14:04:20','app','Auto placed 3 crops, lowest match 0.82','w'],
+    ['14:04:31','command','zephyr predict --checkpoint … --clips predictions/2025-10-24/videos.toml --quality-control',''],
+    ['14:04:33','predict','decoding 12% (86,400 of 720,000 frames)',''],
+    ['14:05:28','predict','807093_span1: 12 frames dropped in the timestamps','w']
+  ].map(function(l){return '<div class="l '+l[3]+'"><span class="s">'+l[0]+'</span><span class="s">'+l[1]+'</span><span>'+l[2]+'</span></div>'}).join('');
+
+  var M=['Videos','Snout','Breathing'],T=['Recordings','Snout','Labels','Train','Results'];
+  var conf={
+    welcome:{steps:null,at:-1,proj:'',st:'Ready'},
+    videos:{steps:M,at:0,proj:'<b>df-side-camera</b> / 2025-10-24 ▾',st:'6 videos'},
+    review:{steps:M,at:2,proj:'<b>df-side-camera</b> / 2025-10-24 ▾',st:'Wheel to zoom, drag to pan, Space to play'},
+    labels:{steps:T,at:2,proj:'<b>mouse-breathing</b>',st:'X cross out a stretch, R mark checked, N next clip, Ctrl+Z undo'},
+    train:{steps:T,at:3,proj:'<b>mouse-breathing</b>',st:'40 rounds, about 35 min on this GPU, 3.1 GB of disk'},
+    running:{steps:T,at:3,proj:'<b>mouse-breathing</b>',st:'Training first-network <span class="prog" style="display:inline-block;vertical-align:middle;margin:0 6px"><b style="width:57%"></b></span> 14 min left'},
+    results:{steps:T,at:4,proj:'<b>mouse-breathing</b>',st:'first-network, best at round 16'}
+  };
+  var logOpen=false;
+  function show(id){var c=conf[id];
+    document.querySelectorAll('.canvas').forEach(function(x){x.classList.toggle('on',x.id===id)});
+    document.querySelectorAll('.pick button').forEach(function(x){x.setAttribute('aria-selected',x.dataset.s===id)});
+    $('rail').style.display=c.steps?'':'none';
+    $('rail').innerHTML=(c.steps||[]).map(function(s,i){return '<button class="step '+(i<c.at?'done':i===c.at?'now':'')+'"><i>'+(i<c.at?'&#10003;':i+1)+'</i><span>'+s+'</span></button>'}).join('');
+    $('proj').innerHTML=c.proj;
+    $('status').innerHTML='<button id="lb" aria-pressed="'+logOpen+'">Log</button><span>'+c.st+'</span><span class="r"><i class="dot"></i>tlanusi</span>';
+    $('lb').onclick=function(){logOpen=!logOpen;$('log').classList.toggle('on',logOpen);this.setAttribute('aria-pressed',logOpen)};
+  }
+  document.querySelectorAll('.pick button').forEach(function(x){x.onclick=function(){show(x.dataset.s)}});
+  document.querySelectorAll('[data-go]').forEach(function(x){x.onclick=function(){show(x.dataset.go)}});
+  show('welcome');
+})();
+</script>
+</body>
+</html>

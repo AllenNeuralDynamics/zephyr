@@ -432,3 +432,68 @@ the reader, `predict.SETTINGS` / `SUFFIX`, `quality_control.reference.Reference`
   add screenshots by hand (`scripts/docs_screenshots.py` owns them); say in the page
   that screenshots follow.
 - [ ] All checks green; commit.
+
+---
+
+## Round 2: the owner's feedback after using the app (design: `app/design/shell-v4.html`)
+
+`shell-v4.html` replaces `shell-v3.html` as the design reference for Welcome, Videos and
+Breathing (the first three tabs; the "Train:" tabs are a proposal, not to be built yet).
+The owner's words: the welcome screen should list "Resume a project" with up to five
+recent projects indented under it, and "Open a project…" that asks for a folder; the
+Videos step of an existing set "doesn't tell me which videos I have"; the Breathing
+view "looks great but it is so large", the space should also show the rate, the
+quality measures in windows (as `zephyr-qc-dashboard` does), a toggle for the DSP peak
+detection, and the head's onset probability; "at no point can I see the clips of the
+videos"; the top bar is too small; and there should be a log viewer "that emits
+anything relevant".
+
+### Contract additions (types in `app/src/lib/types.ts` must match)
+
+```ts
+// Session.recent: at most 5, newest first
+type Recent = { path: string; name: string; opened: string | null };  // ISO time last opened
+
+type LogEntry = {
+  seq: number; time: string;                       // ISO, server clock
+  source: "app" | "command" | "output";            // what the app did | a command line it ran | a command's own output
+  level: "info" | "warning" | "error";
+  text: string; job: string | null;
+};
+
+// Trace gains (all times seconds from origin, within the requested span):
+//   peaks: number[]; troughs: number[];           // DSP peaks and troughs of the trace, [] when not available
+//   rate: { t: number[]; hz: number[] };          // breathing rate from the network's inhales, at most px points
+
+type Clock = {            // maps trace time to the original video, without any frame rate
+  duration: number;       // the container's duration, seconds
+  frames: number;         // the container's frame count
+  t: number[]; frame: number[];   // at most 2000 points of (trace time, frame index) from the prediction's `frame` column
+};
+```
+
+| Route | Does |
+| --- | --- |
+| `GET /log?after=<seq>` | `{entries: LogEntry[], next: number}`; the server keeps the last 5000 |
+| `GET /log/events` | `text/event-stream`, `event: entry` with a `LogEntry` |
+| `GET /measure/sets/{name}/videos/{stem}/media` | the original video file, with HTTP `Range` support, for a `<video>` element |
+| `GET /measure/sets/{name}/videos/{stem}/clock` | `Clock`; `404` before the video is predicted |
+| `POST /measure/sets/{name}/videos {paths, frame_rate?}` | add videos to the set's list (`clips.update_clip_list`), then `annotate --prepare`; `{job: Job}` |
+| `DELETE /measure/sets/{name}/videos/{key}` | take a video out of the set's list (its prediction files are kept); `MeasureSet` |
+
+The log records, as `app`: a project opened or made, a set made or replaced (how many
+videos, how many with timestamps), videos added or removed, a crop placed or removed,
+what Auto placed and its lowest match, a prediction asked for and what the user
+confirmed, a job queued, started, finished (with its duration) or failed (as `error`),
+and any `5xx` the server answered. As `command`: each command line as it starts. As
+`output`: each line a command prints (`warning` when the line says so). The client seeks
+the video with `currentTime = frame / frames * duration`; it never reads a rate from the
+stream.
+
+### Also in this round (from the code review)
+
+- `export.zip` and `predictions_exist`'s `count` cover only the videos in the set's
+  current list; the "Replace" dialog says "Its crops are replaced. Predictions already
+  made are kept."
+- `checked_stem` rejects `:`; a set name must start and end with a letter or digit and
+  must not be a Windows device name.
