@@ -97,9 +97,10 @@ rate_hz = 1 / inhales.diff().median()
 
 ## Quality-control reports
 
-`zephyr predict --quality-control` writes `<video stem>.qc.json` (the measures, with a
-reference their percentiles, whole clip and per window) and `<video stem>.qc.parquet` (time, trace, onset
-probability, inhale). See [Quality control](../guides/quality-control.md).
+`zephyr predict --quality-control` also writes `<video stem>.qc.json` per video: the
+measures, over the whole clip and per window, and with a reference their percentiles.
+The trace it scored is the video's `.prediction.parquet`. See
+[Quality control](../guides/quality-control.md).
 
 ## The feature cache
 
