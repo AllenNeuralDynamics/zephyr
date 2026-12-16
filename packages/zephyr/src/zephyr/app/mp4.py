@@ -5,10 +5,9 @@ as recording software often writes) has no sample index up front: a ``<video>``
 element pointed at it reads every ``moof`` before it shows a frame, one ranged request
 each, which through an SSH tunnel takes minutes for a long recording. :func:`fragments`
 reads the boxes once on the server and lists each fragment's byte range and start time,
-so the client can fetch the header and the fragments around the playhead itself and feed
-them to Media Source Extensions. Only the box headers, ``moov`` and the ``moof`` boxes
-are read; the video is never decoded and no frame rate is involved: times are the
-fragments' own decode times in the track's timescale.
+so the client fetches the header and the fragments near the playhead for Media Source
+Extensions. Nothing is decoded and no frame rate is involved: times are the fragments'
+own decode times in the track's timescale.
 """
 
 import struct
