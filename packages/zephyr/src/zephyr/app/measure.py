@@ -284,6 +284,7 @@ class Sets:
         self._videos: OrderedDict = OrderedDict()
         self._probes: OrderedDict = OrderedDict()
         self._fragments: OrderedDict = OrderedDict()
+        self._quality: OrderedDict = OrderedDict()
 
     @property
     def project(self) -> Project:
@@ -536,6 +537,24 @@ class Sets:
         except OSError as exc:
             raise ApiError(400, f"cannot read {video.name}: {exc}") from None
         return self._remember(self._fragments, key, found)
+
+    def quality(self, files: SetFiles, good_f1: float):
+        """The set's :class:`~zephyr.gui.quality.QualityState` (every report read
+        once, then kept while no report or the predictions' record changes: the list
+        asks for every video's windows)."""
+        from ..gui.quality import QualityState
+
+        reports = sorted(files.folder.glob(f"*{QC_SUFFIX}"))
+        stamp = (
+            tuple((p.name, _stamp(p)) for p in reports),
+            _stamp(files.folder / SETTINGS),
+        )
+        key = (files.folder, good_f1)
+        cached = self._quality.get(key)
+        if cached is not None and cached[0] == stamp:
+            return cached[1]
+        found = QualityState(files.folder, good_f1)
+        return self._remember(self._quality, key, (stamp, found))[1]
 
     def origin(self, files: SetFiles, stem: str) -> float | None:
         """Where the video's trace starts (its clock), or None before a prediction."""
@@ -993,9 +1012,7 @@ def measure_router(state: AppState) -> APIRouter:
         return _png(reader.read(slice(k, k + 1))[0, 0])
 
     def quality_state(files: SetFiles, good_f1: float | None):
-        from ..gui.quality import QualityState
-
-        found = QualityState(files.folder, GOOD_F1 if good_f1 is None else good_f1)
+        found = sets.quality(files, GOOD_F1 if good_f1 is None else good_f1)
         if found.empty:
             raise ApiError(
                 404, f"no quality-control reports in predictions/{files.name}"
@@ -1092,6 +1109,33 @@ def measure_router(state: AppState) -> APIRouter:
                 }
             )
         return {"good_range": None if good is None else list(good), "windows": out}
+
+    @router.get("/sets/{name}/outside")
+    def outside(
+        name: str,
+        measure: str | None = None,
+        good_f1: float | None = Query(None, ge=0, le=1),
+    ) -> dict:
+        """Per video of the set, how many of its windows lie beyond the good range
+        (as ``windows``' ``outside``): one request for the whole list."""
+        from ..quality_control.metrics import MEASURES
+
+        files = sets.files(name, listed=False)
+        found = quality_state(files, good_f1)
+        measures = found.measures()
+        measure = measures[0] if measure is None and measures else measure
+        if measure not in measures:
+            raise ApiError(
+                400, f"no measure {measure!r}; the reports hold {', '.join(measures)}"
+            )
+        good = found.good_range(measure)
+        good = None if good is None else (float(good[0]), float(good[1]))
+        better = MEASURES[measure][2] if measure in MEASURES else None
+        counts = {}
+        for stem, group in found.windows.groupby("stem", sort=True):
+            values = group[measure].astype(float) if measure in group else []
+            counts[str(stem)] = sum(beyond(_number(v), good, better) for v in values)
+        return {"good_range": None if good is None else list(good), "counts": counts}
 
     @router.get("/sets/{name}/export.zip")
     def export(name: str) -> Response:

@@ -71,6 +71,9 @@ export type QRow = { label: string; kind: "good" | "poor" | "video"; stem: strin
 export type Windows = { good_range: [number, number] | null;
                  windows: { start: number; end: number; value: number | null; percentile: number | null; outside: boolean }[] };
 
+export type Outside = { good_range: [number, number] | null;
+                 counts: Record<string, number> };   // by stem: windows beyond the good range (as Windows' `outside`); a video without windows is absent
+
 // Shapes the contract gives inline in its route table.
 export type LogChunk = { lines: string[]; next: number };
 export type LogPage = { entries: LogEntry[]; next: number };

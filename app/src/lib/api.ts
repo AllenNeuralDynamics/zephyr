@@ -1,5 +1,5 @@
 // One typed function per route of the API contract (app/PLAN.md).
-import type { Clock, Fragments } from "./types";
+import type { Clock, Fragments, Outside } from "./types";
 import type {
   ApiErrorBody,
   Job,
@@ -246,6 +246,10 @@ export const getWindows = (name: string, stem: string, measure: string, goodF1?:
   request<Windows>("GET", `${setPath(name)}/videos/${enc(stem)}/windows`, {
     query: { measure, good_f1: goodF1 },
   });
+
+/** Per video of the set, its windows beyond the good range: one request for the list. */
+export const getOutside = (name: string, measure: string, goodF1?: number) =>
+  request<Outside>("GET", `${setPath(name)}/outside`, { query: { measure, good_f1: goodF1 } });
 
 export const exportUrl = (name: string) => apiUrl(`${setPath(name)}/export.zip`);
 

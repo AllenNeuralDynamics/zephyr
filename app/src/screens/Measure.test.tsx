@@ -173,6 +173,9 @@ describe("Videos of a set", () => {
 
 describe("Breathing", () => {
   it("shows the tracks chosen, remembers them, and lists the set's videos with their counts", async () => {
+    const asked: string[] = [];
+    const listen = ({ request }: { request: Request }) => asked.push(new URL(request.url).pathname);
+    server.events.on("request:start", listen);
     await openProject();
     useApp.getState().setSetName("2024-05");
     useApp.getState().go("review");
@@ -190,6 +193,10 @@ describe("Breathing", () => {
       .getAllByRole("option")
       .find((o) => o.textContent!.startsWith("809114_span1_noisy"))!;
     await waitFor(() => expect(Number(noisy.lastElementChild!.textContent)).toBeGreaterThan(10));
+    // The list's counts are one request, not one per video (a set may hold thousands).
+    expect(asked.filter((p) => p.endsWith("/outside"))).toHaveLength(1);
+    expect(asked.filter((p) => p.endsWith("/windows"))).toHaveLength(1);
+    server.events.removeListener("request:start", listen);
     fireEvent.keyDown(window, { key: "n" });
     await waitFor(() => expect(within(list).getAllByRole("option")[1]!.getAttribute("aria-selected")).toBe("true"));
     fireEvent.click(screen.getByRole("radio", { name: "Trace peaks" }));

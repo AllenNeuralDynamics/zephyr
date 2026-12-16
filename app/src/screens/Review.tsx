@@ -3,14 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chips } from "@/components/Chips";
 import { Name } from "@/components/Name";
 import { Player } from "@/components/Player";
-import { outsideCount, QualityPanel } from "@/components/QualityPanel";
+import { QualityPanel } from "@/components/QualityPanel";
 import { SeekBar } from "@/components/SeekBar";
 import { Bar } from "@/components/shell/Bar";
 import { SidePanel } from "@/components/shell/SidePanel";
 import { OVERVIEW_PX, Tracks } from "@/components/Tracks";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError, exportUrl, getQuality, getSet, getTrace, getWindows } from "@/lib/api";
+import { ApiError, exportUrl, getOutside, getQuality, getSet, getTrace, getWindows } from "@/lib/api";
 import { formatCount, formatHz, formatTime } from "@/lib/format";
 import { clearFocus, focusIndex, openVideo } from "@/lib/measureNav";
 import { summarise } from "@/lib/project";
@@ -52,37 +52,21 @@ function useVideoTrace(setName: string | null, stem: string | null) {
   return { overview, model, error: current && "error" in current ? current.error : null };
 }
 
-/** Counts of windows beyond the good range per video (for the list), fetched a few at a time. */
-function useOutsideCounts(setName: string | null, stems: string[], measure: string | undefined, goodF1: number | undefined) {
-  const [counts, setCounts] = useState<Record<string, number | null>>({});
-  const cache = useRef(new Map<string, number | null>());
-  const key = stems.join("\n");
+/** Counts of windows beyond the good range per video (for the list), in one request for the set. */
+function useOutsideCounts(setName: string | null, measure: string | undefined, goodF1: number | undefined) {
+  const [got, setGot] = useState<{ tag: string; counts: Record<string, number> } | null>(null);
+  const tag = `${setName}|${measure}|${goodF1 ?? ""}`;
   useEffect(() => {
     if (!setName || !measure) return;
     let live = true;
-    const tag = (stem: string) => `${setName}|${measure}|${goodF1 ?? ""}|${stem}`;
-    const todo = stems.filter((s) => !cache.current.has(tag(s)));
-    const publish = () =>
-      live && setCounts(Object.fromEntries(stems.flatMap((s) => (cache.current.has(tag(s)) ? [[s, cache.current.get(tag(s))!]] : []))));
-    publish();
-    let next = 0;
-    const worker = async () => {
-      while (live && next < todo.length) {
-        const stem = todo[next++]!;
-        const w = await getWindows(setName, stem, measure, goodF1).catch(() => null);
-        if (!live) return;
-        const c = outsideCount(w);
-        cache.current.set(tag(stem), c ? c.outside : null);
-        publish();
-      }
-    };
-    for (let i = 0; i < 4; i++) void worker();
+    getOutside(setName, measure, goodF1)
+      .then((o) => live && setGot({ tag, counts: o.counts }))
+      .catch(() => live && setGot({ tag, counts: {} }));
     return () => {
       live = false;
     };
-    // `key` stands for `stems`.
-  }, [setName, key, measure, goodF1]);
-  return counts;
+  }, [setName, measure, goodF1, tag]);
+  return got && got.tag === tag ? got.counts : {};
 }
 
 /** Review each predicted video: its video, its tracks, and its quality control on demand. */
@@ -152,7 +136,7 @@ export function Review() {
     };
   }, [setName, stem, measureName, goodF1]);
   const shownWindows = windows && windows.stem === stem && windows.measure === measureName ? windows.data : null;
-  const counts = useOutsideCounts(setName, useMemo(() => videos.map((v) => v.stem), [videos]), measureName, goodF1);
+  const counts = useOutsideCounts(setName, measureName, goodF1);
 
   const available: Shown = {
     trace: true,

@@ -319,6 +319,13 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     wrong = f"/api/measure/sets/mice/videos/{STEMS[0]}/windows?measure=nope"
     assert client.get(wrong).status_code == 400
 
+    # The list's counts come in one request, the same as each video's windows say.
+    outside = client.get("/api/measure/sets/mice/outside?measure=peak_prob").json()
+    assert outside["good_range"] == windows["good_range"]
+    assert set(outside["counts"]) == set(STEMS)
+    assert outside["counts"][STEMS[0]] == sum(w["outside"] for w in windows["windows"])
+    assert client.get("/api/measure/sets/mice/outside?measure=nope").status_code == 400
+
     (out / f"other{measure.PREDICTION_SUFFIX}").write_bytes(b"")  # not in the list
     (out / f"other{measure.QC_SUFFIX}").write_text("{}")
     exported = client.get("/api/measure/sets/mice/export.zip")

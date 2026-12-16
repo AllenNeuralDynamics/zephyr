@@ -1,7 +1,7 @@
 // MSW handlers for every route of the API contract, on made-up in-memory state.
 // Enabled in the browser by `VITE_MOCK=1` (`npm run dev:mock`); reused by the tests.
 import { http, HttpResponse, type PathParams, sse } from "msw";
-import type { FileEntry, Job, LogEntry, MeasureSet, ProjectInfo, Quality, Recent, Trace, VideoRow, Windows } from "@/lib/types";
+import type { FileEntry, Job, LogEntry, MeasureSet, ProjectInfo, Outside, Quality, Recent, Trace, VideoRow, Windows } from "@/lib/types";
 import { HOME, makeHistory, makeJob, makeProject, makeRecent, makeSession, makeSet, makeTree, type Node } from "./data";
 import { measureHandlers } from "./measure";
 import { qualityOf, signalAt, traceOf, windowsOf } from "./signal";
@@ -549,6 +549,23 @@ export function createHandlers(state = new MockState()) {
         if (missing) return missing;
         const measure = new URL(request.url).searchParams.get("measure") ?? "";
         return HttpResponse.json(windowsOf(stem, measure, state.reference) satisfies Windows);
+      }),
+    ),
+
+    http.get(
+      `${API}/measure/sets/:name/outside`,
+      guard(({ params, request }) => {
+        const set = needSet(String(params.name));
+        if (!set) return err(404, "No such set");
+        const measure = new URL(request.url).searchParams.get("measure") ?? "";
+        const counts: Record<string, number> = {};
+        let good: Windows["good_range"] = null;
+        for (const v of set.videos.filter((x) => x.predicted && x.has_qc)) {
+          const w = windowsOf(v.stem, measure, state.reference);
+          good = w.good_range;
+          counts[v.stem] = w.windows.filter((x) => x.outside).length;
+        }
+        return HttpResponse.json({ good_range: good, counts } satisfies Outside);
       }),
     ),
 
