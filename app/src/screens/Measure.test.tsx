@@ -32,7 +32,7 @@ describe("Videos", () => {
 
     fireEvent.change(field, { target: { value: "/home/ana/videos/2024-07" } });
     fireEvent.keyDown(field, { key: "Enter" });
-    await screen.findByRole("button", { name: "Use these 1 videos" });
+    await screen.findByRole("button", { name: "Use this video" });
     expect(screen.queryByLabelText("Frames per second")).toBeNull();
   });
 

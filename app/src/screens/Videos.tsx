@@ -139,7 +139,7 @@ export function Videos() {
   const n = videos?.length ?? 0;
   const primary = (
     <Button variant="primary" disabled={!!why || busy} onClick={() => void use()}>
-      {busy ? "Reading videos…" : n > 0 ? `Use these ${n} videos` : "Use these videos"}
+      {busy ? "Reading videos…" : n === 1 ? "Use this video" : n > 0 ? `Use these ${n} videos` : "Use these videos"}
     </Button>
   );
 
