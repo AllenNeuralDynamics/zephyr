@@ -95,8 +95,17 @@ def crop_size(state: dict) -> tuple[int, int] | None:
 
 
 def read_checkpoint(path: Path) -> dict:
-    """A checkpoint's saved state, on the CPU (its recipe, crop and lineage)."""
-    return torch.load(path, map_location="cpu", weights_only=False)
+    """A checkpoint's saved state, on the CPU (its recipe, crop and lineage); a file
+    that is not one stops with a one-line message."""
+    try:
+        state = torch.load(path, map_location="cpu", weights_only=False)
+    except Exception as exc:  # pickle, zip and torch errors alike
+        raise SystemExit(
+            f"{path} is not a zephyr checkpoint: {type(exc).__name__}: {exc}"
+        ) from None
+    if not isinstance(state, dict):
+        raise SystemExit(f"{path} is not a zephyr checkpoint")
+    return state
 
 
 def select_clips(lists: list[ClipList], groups: list[str] | None) -> list[ResolvedClip]:

@@ -281,3 +281,17 @@ class FeatureCacheTests(_Tmp):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CheckpointRecipeTest(unittest.TestCase):
+    def test_a_file_that_is_not_a_checkpoint_stops_with_one_line(self):
+        from zephyr.clips import checkpoint_recipe
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "notes.pt"
+            path.write_text("not a checkpoint")
+            with self.assertRaises(SystemExit) as stop:
+                checkpoint_recipe(path)
+            message = str(stop.exception.code)
+            self.assertIn("is not a zephyr checkpoint", message)
+            self.assertNotIn("\n", message)
