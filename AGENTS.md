@@ -41,7 +41,8 @@ models; this file only says what must not be done.
   process, as `zephyr.gui` does.
 - It writes only clip lists, a set's `crops.json` and new experiments. A list saved
   from its editor is loaded by zephyr's own loader first and never replaces a file
-  changed since it was read without asking (`409 list_changed`).
+  changed since it was read without asking (`409 list_changed`). Change network writes
+  a new set's folder only (`409 set_exists` when it exists), never the set it copies.
 - It never re-predicts, fills the cache or makes a project without asking: the server
   answers `409` with a `reason`, the UI asks, then repeats the call with the confirming
   field.

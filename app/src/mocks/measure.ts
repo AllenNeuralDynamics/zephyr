@@ -2,7 +2,7 @@
 // its `clock`, and adding or removing videos of a set; and round 3's clip list as text
 // (read, save, check files). Spread into `createHandlers`.
 import { http, HttpResponse } from "msw";
-import type { Clock, Job, ListSaved, MeasureSet, VideoRow } from "@/lib/types";
+import type { Clock, CopyMade, CopyPlan, Job, ListSaved, MeasureSet, VideoRow } from "@/lib/types";
 import type { MockState } from "./handlers";
 import faceUrl from "./face.mp4?url";
 import { rowTiming } from "./data";
@@ -32,6 +32,26 @@ declare global {
   }
 }
 if (typeof window !== "undefined") window.zephyrMeasure = measureMock;
+
+/** What the mock server would copy of *set* for *checkpoint*, or why it cannot read it. */
+export function copyPlanOf(set: MeasureSet, checkpoint: string): CopyPlan | string {
+  if (!checkpoint.endsWith(".pt")) return `no checkpoint ${checkpoint}`;
+  if (checkpoint.includes("broken"))
+    return `cannot read ${checkpoint} as a zephyr checkpoint: UnpicklingError: invalid load key, 'x'.`;
+  const wide = checkpoint.includes("wide");
+  const frame: [number, number] = wide ? [800, 600] : set.frame;
+  const crop = wide ? 200 : set.box_size;
+  const placed = set.videos.filter((v) => v.placed).length;
+  const carry = placed > 0 && !wide;
+  return {
+    videos: set.videos.length,
+    placed,
+    carry,
+    why: carry ? null : placed === 0 ? "no crop is placed yet" : `its frames are ${frame[0]}x${frame[1]}, not ${set.frame[0]}x${set.frame[1]}`,
+    frame: [set.frame, frame],
+    crop: [placed ? set.box_size : null, crop],
+  };
+}
 
 /** A video's clock: trace time to frame, `LEAD` s in, with a few frames dropped at `JUMP_AT` s. */
 export function clockOf(stem: string): Clock {
@@ -294,6 +314,53 @@ export function measureHandlers(state: MockState) {
         failAt: bad ? lines.length + 1 : undefined,
       });
       return HttpResponse.json({ job: job.job });
+    }),
+
+    // Change network: a checkpoint whose path has "wide" in it trained on 800x600
+    // frames and 200 px crops (no crop carries over); "broken" is not a checkpoint.
+    http.post(`${API}/measure/sets/:name/copy/plan`, async ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      const set = state.set(String(params.name));
+      if (!set) return err(404, "No such set");
+      const { checkpoint } = (await request.json()) as { checkpoint: string };
+      const plan = copyPlanOf(set, checkpoint);
+      return typeof plan === "string" ? err(400, plan, { reason: "bad_checkpoint" }) : HttpResponse.json(plan);
+    }),
+
+    http.post(`${API}/measure/sets/:name/copy`, async ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      const set = state.set(String(params.name));
+      if (!set) return err(404, "No such set");
+      const body = (await request.json()) as { checkpoint: string; name: string };
+      if (!/^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$/.test(body.name))
+        return err(400, `set name '${body.name}': 1 to 64 letters, digits, '.', '_' or '-', starting and ending with a letter or digit`);
+      if (state.project?.sets.some((s) => s.name === body.name) || state.sets.has(body.name))
+        return err(409, `predictions/${body.name} exists already: choose another name`, { reason: "set_exists" });
+      const plan = copyPlanOf(set, body.checkpoint);
+      if (typeof plan === "string") return err(400, plan, { reason: "bad_checkpoint" });
+      const [, frame] = plan.frame;
+      const copy: MeasureSet = {
+        name: body.name,
+        checkpoint: body.checkpoint,
+        frame,
+        box_size: plan.crop[1],
+        videos: set.videos.map((v) => ({
+          ...v,
+          predicted: false,
+          has_qc: false,
+          ...(plan.carry ? {} : { placed: false, by: null, score: null, box: null, frame: null, input_scale: 1 }),
+        })),
+      };
+      state.sets.set(copy.name, copy);
+      state.summarise(copy);
+      state.addLog(
+        "app",
+        "info",
+        `Made the set ${copy.name} from ${set.name} for ${body.checkpoint}: ${plan.videos} video(s), ` +
+          (plan.carry ? `${plan.placed} crop(s) kept` : `no crop kept (${plan.why})`),
+      );
+      const made: CopyMade = { ...plan, name: copy.name, carried: plan.carry, job: null };
+      return HttpResponse.json(made);
     }),
 
     http.post(`${API}/measure/sets/:name/videos/remove`, async ({ request, params }) => {

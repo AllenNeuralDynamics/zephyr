@@ -570,3 +570,36 @@ says no file is deleted. **Thumbnails | List** (in memory): the list has a row p
 (name, path cut in the middle with the full path on hover, length, fps, timestamps,
 snout, predicted). Snout has **Settings**: a side panel with input scale and frame rate
 for the current video or the selection holding it, and the crop and frame read-only.
+
+## Round 5: a new inference project, the set's network, Change network
+
+### Contract additions
+
+```ts
+type SetSummary = { …; checkpoint: string | null };   // the set's network (crops.json, else predictions.json, else the list's note)
+type CopyPlan = {
+  videos: number; placed: number;
+  carry: boolean;                 // the crops (and frames of their own) come along: same frame and crop size
+  why: string | null;             // why they do not
+  frame: [[w, h], [w, h]];        // the set's, the network's
+  crop: [number | null, number];  // the set's (null: none placed), the network's
+};
+type CopyMade = CopyPlan & { name: string; carried: boolean; job: Job | null };
+```
+
+| Route | Does |
+| --- | --- |
+| `POST /measure/sets/{name}/copy/plan {checkpoint}` | `CopyPlan`; nothing written. A file that is not a network to predict with: `400 reason: "bad_checkpoint"` with the message `clips scan --checkpoint` would give |
+| `POST /measure/sets/{name}/copy {checkpoint, name}` | `CopyMade`. Writes `predictions/<name>/videos.toml` (the set's list with the network's `[preprocess]` and note; boxes and frames of their own kept only when `carry`; frame rates, timestamps and every other field kept) and its `crops.json`, after loading the new list. A `<name>` folder that exists: `409 reason: "set_exists"`; a bad checkpoint: `400 bad_checkpoint`, nothing written. The set copied is only read. `job` is `annotate --prepare` when a video has no cached frame (frames are the project's, so usually none). Nothing is predicted |
+
+The feature cache needs nothing: its entries are keyed by video, timestamps, recipe and
+box, so a copy for a network of the same `[preprocess]` and crop reads the old set's
+entries, and another recipe or crop writes its own (the predict `cache_space` ask says
+how much).
+
+UI: Welcome has **New inference project…**: a folder (asked to be made a project), then
+**Which network?**, then the Videos step, which lands on Snout. The top bar shows the
+open set's network (full path on hover) with **Change network…** (also in File); the set
+switcher shows each set's network. Change network states the new set's name
+(`<set>-<network>`, editable, checked), how many videos, and whether the crops come
+along, then lands on Snout.

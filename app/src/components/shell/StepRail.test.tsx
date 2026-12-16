@@ -9,7 +9,7 @@ const marks = () =>
 describe("StepRail", () => {
   it("marks steps from store state and lets you go back to a done step", () => {
     useApp.setState({
-      project: { root: "/p", name: "p", checkpoints: [], sets: [{ name: "s", videos: 5, placed: 3, predicted: 0 }] },
+      project: { root: "/p", name: "p", checkpoints: [], sets: [{ name: "s", videos: 5, placed: 3, predicted: 0, checkpoint: null }] },
       setName: "s",
       screen: "snout",
     });
@@ -26,7 +26,7 @@ describe("StepRail", () => {
 
   it("keeps Snout and Breathing open when a video is added to a predicted set", () => {
     useApp.setState({
-      project: { root: "/p", name: "p", checkpoints: [], sets: [{ name: "s", videos: 4, placed: 3, predicted: 3 }] },
+      project: { root: "/p", name: "p", checkpoints: [], sets: [{ name: "s", videos: 4, placed: 3, predicted: 3, checkpoint: null }] },
       setName: "s",
       screen: "videos",
     });

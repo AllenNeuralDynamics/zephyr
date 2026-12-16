@@ -19,7 +19,7 @@ import { currentSet, useApp } from "@/store";
 import { SetVideos } from "./SetVideos";
 
 const FOLDER_KEY = "zephyr.videos:";
-const CHECKPOINT_KEY = "zephyr.checkpoint:";
+export const CHECKPOINT_KEY = "zephyr.checkpoint:";
 const GLOB_KEY = "zephyr.glob:";
 const TIMES_KEY = "zephyr.timestamps:";
 /** The inline folder view lists folders and videos only; the panel sums up the rest. */

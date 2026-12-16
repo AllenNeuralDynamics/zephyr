@@ -65,15 +65,22 @@ export function makeTree(): Node {
 }
 
 export function makeProject(root: string, name: string, withSet: boolean): ProjectInfo {
+  const net = `${root}/experiments/side-v3/runs/0/best.pt`;
   return {
     root,
     name,
-    checkpoints: withSet ? [{ path: `${root}/experiments/side-v3/runs/0/best.pt`, label: "side-v3" }] : [],
+    checkpoints: withSet
+      ? [
+          { path: net, label: "side-v3" },
+          { path: `${root}/experiments/side-v4/runs/0/best.pt`, label: "side-v4" },
+          { path: `${root}/experiments/wide-v1/runs/0/best.pt`, label: "wide-v1" },
+        ]
+      : [],
     sets: withSet
       ? [
-          { name: "all-sessions", videos: BIG, placed: BIG_PLACED, predicted: BIG_PREDICTED },
-          { name: "2024-05", videos: doneStems.length, placed: doneStems.length, predicted: doneStems.length },
-          { name: "2024-06", videos: 5, placed: 3, predicted: 0 },
+          { name: "all-sessions", videos: BIG, placed: BIG_PLACED, predicted: BIG_PREDICTED, checkpoint: net },
+          { name: "2024-05", videos: doneStems.length, placed: doneStems.length, predicted: doneStems.length, checkpoint: net },
+          { name: "2024-06", videos: 5, placed: 3, predicted: 0, checkpoint: net },
         ]
       : [],
   };

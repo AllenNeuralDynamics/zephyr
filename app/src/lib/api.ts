@@ -1,5 +1,5 @@
 // One typed function per route of the API contract (app/PLAN.md).
-import type { Clock, Fragments, Outside } from "./types";
+import type { Clock, CopyMade, CopyPlan, Fragments, Outside } from "./types";
 import type {
   ApiErrorBody,
   Job,
@@ -306,3 +306,11 @@ export const saveList = (name: string, body: SaveList) =>
 
 /** Read every file of the set's saved list (`zephyr clips check`): a job. */
 export const checkFiles = (name: string) => request<JobStarted>("POST", `${setPath(name)}/check`);
+
+/** What a copy of the set for *checkpoint* would hold; nothing is written. */
+export const planCopy = (name: string, checkpoint: string) =>
+  request<CopyPlan>("POST", `${setPath(name)}/copy/plan`, { body: { checkpoint } });
+
+/** A new set of the same videos for another network; the set copied is only read. */
+export const copySet = (name: string, body: { name: string; checkpoint: string }) =>
+  request<CopyMade>("POST", `${setPath(name)}/copy`, { body });

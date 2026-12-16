@@ -20,7 +20,16 @@ export type ProjectInfo = {
   checkpoints: { path: string; label: string }[];   // the project's best.pt files
   sets: SetSummary[];                                // predictions/<name>/videos.toml
 };
-export type SetSummary = { name: string; videos: number; placed: number; predicted: number };
+export type SetSummary = { name: string; videos: number; placed: number; predicted: number;
+  checkpoint: string | null };                       // the network the set is for (crops.json), if it says
+export type CopyPlan = {                             // what a copy of a set for another network holds
+  videos: number; placed: number;
+  carry: boolean;                                    // the crops come along: same frame and crop size
+  why: string | null;                                // why they do not
+  frame: [[number, number], [number, number]];       // the set's frame, the network's
+  crop: [number | null, number];                     // the set's crop (null: none placed), the network's
+};
+export type CopyMade = CopyPlan & { name: string; carried: boolean; job: Job | null };
 export type FileEntry = { name: string; path: string; kind: "dir" | "video" | "checkpoint" | "file"; size: number | null };
 export type Listing = { path: string; parent: string | null; entries: FileEntry[]; roots: string[] };
 export type Job = {                               // a chain of commands run in order; one chain runs at a time

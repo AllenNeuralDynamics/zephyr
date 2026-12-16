@@ -68,12 +68,13 @@ describe("Welcome", () => {
     render(<AppShell />);
     await screen.findByText("df-side-camera");
     const order: string[] = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       fireEvent.keyDown(document.activeElement ?? window, { key: "ArrowDown" });
       order.push((document.activeElement?.textContent ?? "").slice(0, 18));
     }
     expect(order).toEqual([
       "Measure breathing ",
+      "New inference proj",
       "Train a network on",
       "df-side-camera/hom",
       "mouse-breathing/ho",
@@ -83,7 +84,7 @@ describe("Welcome", () => {
       "Open a project…Cho",
       "Open a project…Cho", // stays on the last
     ]);
-    for (let i = 0; i < 5; i++) fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
+    for (let i = 0; i < 5; i++) fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" }); // from the last
     expect(document.activeElement?.textContent).toContain("df-side-camera");
     fireEvent.click(document.activeElement!); // Enter on a focused button clicks it
     await waitFor(() => expect(useApp.getState().screen).toBe("snout"));

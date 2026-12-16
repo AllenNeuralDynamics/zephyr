@@ -1,7 +1,9 @@
-import { ChevronDown } from "lucide-react";
+import { Box, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { openListEditor } from "@/lib/listDraft";
 import { startNewSet } from "@/lib/measureNav";
+import { openChangeNetwork } from "@/lib/network";
+import { checkpointLabel } from "@/lib/paths";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
@@ -73,7 +75,14 @@ function SetPicker() {
         {[...project.sets].reverse().map((s) => (
           <DropdownMenuItem key={s.name} onSelect={() => choose(s.name)}>
             <span className="flex items-center gap-3">
-              <span className={cn("min-w-0 flex-1 truncate", s.name === setName && "text-accent")}>{s.name}</span>
+              <span className="grid min-w-0 flex-1">
+                <span className={cn("truncate", s.name === setName && "text-accent")}>{s.name}</span>
+                {s.checkpoint && (
+                  <span className="truncate text-[11px] text-faint" title={s.checkpoint}>
+                    {checkpointLabel(s.checkpoint)}
+                  </span>
+                )}
+              </span>
               <span className="mono text-[11px] text-faint">
                 {s.predicted} of {s.videos} predicted
               </span>
@@ -82,6 +91,34 @@ function SetPicker() {
         ))}
         {project.sets.length > 0 && <DropdownMenuSeparator />}
         <DropdownMenuItem onSelect={startNewSet}>New set of videos…</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The open set's network, whole on hover; opens Change network…. */
+function NetworkChip() {
+  const set = useApp(currentSet);
+  if (!set?.checkpoint) return null;
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="none"
+          aria-label={`Network: ${checkpointLabel(set.checkpoint)}`}
+          title={set.checkpoint}
+          className="h-auto max-w-[28%] min-w-0 gap-1.5 rounded-md border-0 px-2.5 py-1.5 text-[13px] data-[state=open]:bg-raise data-[state=open]:text-text"
+        >
+          <Box size={13} className="flex-none text-accent" />
+          <span className="truncate">{checkpointLabel(set.checkpoint)}</span>
+          <ChevronDown size={13} className="flex-none" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-w-[420px]">
+        <div className="mono px-2 py-1.5 text-[11px] break-all text-faint">{set.checkpoint}</div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={openChangeNetwork}>Change network…</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -112,6 +149,9 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
         <DropdownMenuItem disabled={!hasVideos} onSelect={openListEditor}>
           Edit the set's list as text…
         </DropdownMenuItem>
+        <DropdownMenuItem disabled={!hasVideos} onSelect={openChangeNetwork}>
+          Change network…
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => go("welcome")}>Start page</DropdownMenuItem>
       </Menu>
@@ -124,6 +164,7 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
         <DropdownMenuItem onSelect={() => setAbout(true)}>About zephyr</DropdownMenuItem>
       </Menu>
       <span className="flex-1" />
+      {project && <NetworkChip />}
       {project && <SetPicker />}
 
       <Dialog open={about} onOpenChange={setAbout}>

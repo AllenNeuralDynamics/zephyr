@@ -192,6 +192,7 @@ export class MockState {
       videos: set.videos.length,
       placed: set.videos.filter((v) => v.placed).length,
       predicted: set.videos.filter((v) => v.predicted).length,
+      checkpoint: set.checkpoint,
     };
     const others = this.project.sets.filter((s) => s.name !== set.name);
     this.project = { ...this.project, sets: [...others, summary] };

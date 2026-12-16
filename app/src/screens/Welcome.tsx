@@ -77,13 +77,15 @@ function RecentRow({ recent }: { recent: Recent }) {
 export type WelcomeProps = {
   /** Open the folder browser to choose or create a project folder. */
   onChooseProject: () => void;
+  /** Open the folder browser for a new inference project (then its network, then videos). */
+  onNewProject?: () => void;
 };
 
 /**
  * "I want to…": measure, train (not yet), resume one of the recent projects, or open a
  * project folder. Up and Down move through every entry, Enter takes it.
  */
-export function Welcome({ onChooseProject }: WelcomeProps) {
+export function Welcome({ onChooseProject, onNewProject }: WelcomeProps) {
   const session = useApp((s) => s.session);
   const project = useApp((s) => s.project);
   const go = useApp((s) => s.go);
@@ -136,6 +138,14 @@ export function Welcome({ onChooseProject }: WelcomeProps) {
             sub="Uses a network you already have"
             onClick={() => (project ? go(resumeStep(currentSet(useApp.getState()))) : onChooseProject())}
           />
+          {onNewProject && (
+            <Choice
+              icon={<Icon d="M3 6h7l2 2h11v9H3zM13 10v5M10.5 12.5h5" stroke="var(--dim)" />}
+              title="New inference project…"
+              sub="A folder, a network, then the videos"
+              onClick={onNewProject}
+            />
+          )}
           <Tooltip
             content={
               <>

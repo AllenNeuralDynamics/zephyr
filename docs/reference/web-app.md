@@ -81,7 +81,8 @@ can be opened again. The status bar shows the running step, its progress, and a 
 that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes the log.
 
 1. **Welcome.** Choose **Measure breathing in my videos**, then a project folder on
-   the server, or a recent project.
+   the server, or a recent project. **New inference project…** asks, in turn, for the
+   folder (and to make it a project), the network, and the videos, then opens Snout.
 2. **Videos.** Choose a folder of videos on the server; the folder view shows only
    folders and videos. **Files** is the pattern of the videos' names (`*.mp4` again
    for each new folder), to take one camera's videos from a folder of several.
@@ -139,6 +140,24 @@ choice lasts until the page is reloaded.
 A free crop size and a **Downsample to** setting belong to training a network, not to
 a set made for one: a set's crop and frame are the network's.
 
+## Changing the network
+
+The top bar shows the open set's network (its full path on hover); the set switcher
+shows each set's. **Change network…** (there, or in **File**) makes a **new** set of the
+same videos for another network: the open set, its crops, predictions and quality
+reports are only read.
+
+- Choose the network. The dialog then says the new set's name (`<set>-<network>`,
+  which you can change; a name taken asks for another), how many videos it holds, and
+  whether the crops come along.
+- The crops (and each video's input scale) come along only when the new network works
+  on the same frame size and crop size; otherwise the new set opens on Snout with
+  nothing placed. Frame rates and timestamps always come along.
+- Nothing is predicted until you ask. The project's feature cache is shared: a network
+  with the same `[preprocess]` and crop reads the frames already cut, another one cuts
+  its own (**Predict breathing** says how much space that takes).
+- A file that is not a network gives `zephyr`'s own message, and no set is made.
+
 ## Editing a set's list
 
 **Edit as text** on the Videos step of a set (or **File › Edit the set's list as
@@ -191,7 +210,8 @@ A set is a folder of the project, `predictions/<name>/`:
 | `<stem>.qc.json` | each video's quality-control report |
 | `predictions.json` | what the predictions were made with |
 
-- It writes only clip lists, `crops.json` and new experiments. The list editor writes
+- It writes only clip lists, `crops.json` and new experiments. **Change network…**
+  writes a new set's folder only, never one that exists. The list editor writes
   the set's `videos.toml` only.
 - Videos added to a set go into its `videos.toml` (a video without a timestamps file
   needs **Frames per second**, as when the set was made), and a frame of each into
@@ -225,6 +245,7 @@ It asks before it:
 - predicts a set that already has predictions: **Predict all again**, or **Only the new
   ones**;
 - saves a list over one changed on the server since it was opened;
+- makes a set for another network (**Change network…**), saying first what it holds;
 - throws away unsaved edits to a list.
 
 ## Snout keys

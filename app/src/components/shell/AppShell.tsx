@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, getSession } from "@/lib/api";
 import { loadJobs } from "@/lib/jobs";
 import { followLog } from "@/lib/log";
-import { openProjectFolder } from "@/lib/project";
+import { openProjectFolder, startInferenceProject } from "@/lib/project";
 import { isTyping } from "@/lib/utils";
 import { Review } from "@/screens/Review";
 import { Snout } from "@/screens/Snout";
@@ -11,6 +11,7 @@ import { Welcome } from "@/screens/Welcome";
 import { useApp } from "@/store";
 import { ConfirmHost } from "../ConfirmDialog";
 import { FileBrowser } from "../FileBrowser";
+import { NetworkDialogs } from "../NetworkDialogs";
 import { TooltipProvider } from "../ui/tooltip";
 import { LogDrawer } from "./LogDrawer";
 import { MenuBar } from "./MenuBar";
@@ -47,14 +48,25 @@ function Canvas() {
   const screen = useApp((s) => s.screen);
   const boot = useApp((s) => s.boot);
   const [browse, setBrowse] = useState(false);
+  const [browseNew, setBrowseNew] = useState(false);
   if (boot === "token") return <NoToken />;
   return (
     <>
-      {screen === "welcome" && <Welcome onChooseProject={() => setBrowse(true)} />}
+      {screen === "welcome" && (
+        <Welcome onChooseProject={() => setBrowse(true)} onNewProject={() => setBrowseNew(true)} />
+      )}
       {screen === "videos" && <Videos />}
       {screen === "snout" && <Snout />}
       {screen === "review" && <Review />}
       <ProjectBrowser open={browse} onOpenChange={setBrowse} />
+      <FileBrowser
+        open={browseNew}
+        onOpenChange={setBrowseNew}
+        mode="folder"
+        title="Choose a folder for the new project"
+        onChoose={(path) => void startInferenceProject(path)}
+      />
+      <NetworkDialogs />
     </>
   );
 }

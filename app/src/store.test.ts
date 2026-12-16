@@ -6,7 +6,7 @@ const project = (videos: number, placed: number, predicted: number): ProjectInfo
   root: "/p",
   name: "p",
   checkpoints: [],
-  sets: [{ name: "s", videos, placed, predicted }],
+  sets: [{ name: "s", videos, placed, predicted, checkpoint: null }],
 });
 
 const job = (state: Job["state"]): Job => ({
@@ -47,8 +47,8 @@ describe("stepMarks", () => {
 
   it("resumes a set where it was left", () => {
     expect(resumeStep(null)).toBe("videos");
-    expect(resumeStep({ name: "s", videos: 5, placed: 2, predicted: 0 })).toBe("snout");
-    expect(resumeStep({ name: "s", videos: 5, placed: 5, predicted: 5 })).toBe("review");
+    expect(resumeStep({ name: "s", videos: 5, placed: 2, predicted: 0, checkpoint: null })).toBe("snout");
+    expect(resumeStep({ name: "s", videos: 5, placed: 5, predicted: 5, checkpoint: null })).toBe("review");
   });
 });
 
