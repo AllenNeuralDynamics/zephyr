@@ -21,12 +21,12 @@ export function formatTick(seconds: number, step: number): string {
   return `${formatTime(whole)}${frac.startsWith(".") ? frac : ""}`;
 }
 
-/** A value with about three significant digits: 0.96, 0.142, 12.3, 1234. */
+/** A value with about three significant digits: 0.96, 0.142, 12.3, 1,234. */
 export function formatValue(v: number | null | undefined): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "–";
   const a = Math.abs(v);
   if (a === 0) return "0";
-  if (a >= 100) return String(Math.round(v));
+  if (a >= 100) return formatCount(v);
   if (a >= 10) return v.toFixed(1);
   if (a >= 0.1) return v.toFixed(2);
   return v.toPrecision(2);

@@ -30,7 +30,7 @@ describe("format", () => {
     expect(formatValue(0.9612)).toBe("0.96");
     expect(formatValue(0.01234)).toBe("0.012");
     expect(formatValue(12.345)).toBe("12.3");
-    expect(formatValue(1234.5)).toBe("1235");
+    expect(formatValue(1234.5)).toBe("1,235");
     expect(formatValue(0)).toBe("0");
     expect(formatValue(null)).toBe("–");
   });

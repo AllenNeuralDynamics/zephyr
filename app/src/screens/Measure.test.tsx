@@ -185,6 +185,7 @@ describe("QualityPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "All 9 measures" }));
     expect(document.querySelectorAll("[data-measure]")).toHaveLength(9);
     expect(screen.getByText("Network calibration")).toBeTruthy();
+    expect(screen.getByText("Inhales used").nextElementSibling?.textContent).toBe("5,210");
     expect(screen.queryByText(/reliable/i)).toBeNull();
   });
 

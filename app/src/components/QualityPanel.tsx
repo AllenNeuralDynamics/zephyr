@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { formatValue } from "@/lib/format";
+import { formatCount, formatValue } from "@/lib/format";
 import type { Quality, Windows } from "@/lib/types";
 import { MeasureRows } from "./MeasureRows";
 import { ReliabilityPlot } from "./ReliabilityPlot";
@@ -137,23 +137,21 @@ export function QualityPanel({ quality, stem, windows, onGoodF1 }: QualityPanelP
           <hr className="m-0 w-full border-0 border-t border-line" />
           <div className="grid gap-2">
             <h3 className="m-0 text-[12.5px] font-semibold">Network calibration</h3>
-            <div className="flex min-w-0 items-center gap-2">
-              <ReliabilityPlot points={cal.reliability} size={76} />
-              <dl className="m-0 grid min-w-0 grid-cols-[auto_auto] content-center gap-x-1.5 gap-y-1 text-[11.5px] text-dim">
-                <dt>Precision</dt>
-                <dd className="mono m-0 text-text">{formatValue(cal.precision)}</dd>
-                <dt>
-                  <Tooltip content="Expected calibration error: before and after the fitted correction" side="left">
-                    <span>ECE</span>
-                  </Tooltip>
-                </dt>
-                <dd className="mono m-0 whitespace-nowrap text-text">
-                  {formatValue(cal.ece_raw)} → {formatValue(cal.ece)}
-                </dd>
-                <dt>Inhales</dt>
-                <dd className="mono m-0">{cal.events}</dd>
-              </dl>
-            </div>
+            <ReliabilityPlot points={cal.reliability} />
+            <dl className="m-0 grid min-w-0 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11.5px] text-dim">
+              <dt>Precision</dt>
+              <dd className="mono m-0 text-text">{formatValue(cal.precision)}</dd>
+              <dt>
+                <Tooltip content="Expected calibration error: before and after the fitted correction" side="left">
+                  <span>ECE</span>
+                </Tooltip>
+              </dt>
+              <dd className="mono m-0 whitespace-nowrap text-text">
+                {formatValue(cal.ece_raw)} → {formatValue(cal.ece)}
+              </dd>
+              <dt>Inhales used</dt>
+              <dd className="mono m-0 text-text">{formatCount(cal.events)}</dd>
+            </dl>
           </div>
         </>
       )}
