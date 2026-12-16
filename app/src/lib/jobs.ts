@@ -3,7 +3,7 @@ import { isFinished, useApp } from "../store";
 import { jobEvents, jobLog, listJobs } from "./api";
 import type { Job } from "./types";
 
-const following = new Map<string, () => void>();
+const following = new Set<string>();
 const waiters = new Map<string, ((job: Job) => void)[]>();
 
 function settle(job: Job) {
@@ -12,31 +12,30 @@ function settle(job: Job) {
 }
 
 /**
- * Follow a job's log, progress and state. Pass `resume` for a job started before this page
- * loaded: its log so far is fetched first.
+ * Follow a job's log, progress and state through `GET /jobs/{id}/events`. The stream
+ * replays the log from the start on each connect, so the stored log is replaced then.
  */
-export async function followJob(job: Job, resume = false): Promise<void> {
+export function followJob(job: Job): void {
   const app = useApp.getState();
   app.upsertJob(job);
   if (following.has(job.id)) return;
-  following.set(job.id, () => undefined);
-  if (resume) {
-    const chunk = await jobLog(job.id).catch(() => null);
-    if (chunk) app.appendLog(job.id, chunk.lines);
-  }
-  if (isFinished(job)) {
-    following.delete(job.id);
-    settle(job);
-    return;
-  }
+  following.add(job.id);
   let current = job;
-  const stop = jobEvents(job.id, {
-    log: (line) => useApp.getState().appendLog(job.id, [line]),
+  let fresh = true;
+  const lines = (line: string) => {
+    const s = useApp.getState();
+    if (fresh) s.setLog(job.id, [line]);
+    else s.appendLog(job.id, [line]);
+    fresh = false;
+  };
+  jobEvents(job.id, {
+    log: lines,
     progress: (progress) => {
       current = { ...current, progress };
       useApp.getState().upsertJob(current);
     },
     state: (next) => {
+      fresh = false;
       current = next;
       useApp.getState().upsertJob(next);
       if (isFinished(next)) {
@@ -45,17 +44,27 @@ export async function followJob(job: Job, resume = false): Promise<void> {
       }
     },
     error: () => {
-      // The stream dropped: read the state once more from the job list.
+      // The stream dropped before the end: read the job again and reconnect if it still runs.
       following.delete(job.id);
       void listJobs()
         .then((jobs) => {
           const latest = jobs.find((j) => j.id === job.id);
-          if (latest) void followJob(latest, true);
+          if (!latest) return;
+          if (isFinished(latest)) {
+            useApp.getState().upsertJob(latest);
+            settle(latest);
+            void loadLog(latest.id);
+          } else followJob(latest);
         })
         .catch(() => undefined);
     },
   });
-  following.set(job.id, stop);
+}
+
+/** Read a finished job's whole log (for one that ended before this page loaded). */
+export async function loadLog(id: string): Promise<void> {
+  const chunk = await jobLog(id).catch(() => null);
+  if (chunk) useApp.getState().setLog(id, chunk.lines);
 }
 
 /** Resolves with the job once it is done, failed or cancelled. */
@@ -67,9 +76,9 @@ export function waitForJob(job: Job): Promise<Job> {
   });
 }
 
-/** Start following a job the server just started (`{job}` from a POST) and wait for its end. */
-export async function runJob(job: Job): Promise<Job> {
-  void followJob(job);
+/** Follow a job the server just started (`{job}` from a POST) and wait for its end. */
+export function runJob(job: Job): Promise<Job> {
+  followJob(job);
   return waitForJob(job);
 }
 
@@ -78,6 +87,6 @@ export async function loadJobs(): Promise<void> {
   const jobs = await listJobs();
   useApp.getState().setJobs(jobs);
   for (const job of jobs) {
-    if (!isFinished(job)) void followJob(job, true);
+    if (!isFinished(job)) followJob(job);
   }
 }

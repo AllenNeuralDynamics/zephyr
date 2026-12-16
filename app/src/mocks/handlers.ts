@@ -232,6 +232,8 @@ export function createHandlers(state = new MockState()) {
           }
         },
       };
+      // As the server: replay the log so far, then the current state.
+      for (const line of job.lines) send("log", { line });
       send("state", job.job);
       if (finished()) {
         setTimeout(() => client.close(), 0);

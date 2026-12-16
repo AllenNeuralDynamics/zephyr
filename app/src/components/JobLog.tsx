@@ -1,6 +1,7 @@
 import { Check, Copy, Square, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cancelJob } from "@/lib/api";
+import { loadLog } from "@/lib/jobs";
 import { cn } from "@/lib/utils";
 import { isFinished, shownJob, useApp } from "@/store";
 import { Button } from "./ui/button";
@@ -33,6 +34,12 @@ export function JobLog() {
   useEffect(() => {
     setStopping(false);
   }, [job?.id, job?.state]);
+
+  // A job that ended before this page loaded is not followed: read its log once.
+  const ended = !!job && isFinished(job);
+  useEffect(() => {
+    if (job && ended && !useApp.getState().logs[job.id]) void loadLog(job.id);
+  }, [job?.id, ended]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

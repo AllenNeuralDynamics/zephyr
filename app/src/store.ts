@@ -40,6 +40,8 @@ export type AppState = {
   upsertJob: (job: Job) => void;
   setJobs: (jobs: Job[]) => void;
   appendLog: (id: string, lines: string[]) => void;
+  /** Replace a job's log (the event stream replays it from the start on each connect). */
+  setLog: (id: string, lines: string[]) => void;
   showJob: (id: string | null) => void;
   setLogOpen: (open: boolean) => void;
   setHints: (hints: string[]) => void;
@@ -82,6 +84,7 @@ export const useApp = create<AppState>()((set) => ({
     }),
   setJobs: (jobs) => set((s) => ({ jobs, jobId: s.jobId ?? jobs[0]?.id ?? null })),
   appendLog: (id, lines) => set((s) => ({ logs: { ...s.logs, [id]: [...(s.logs[id] ?? []), ...lines] } })),
+  setLog: (id, lines) => set((s) => ({ logs: { ...s.logs, [id]: lines } })),
   showJob: (jobId) => set({ jobId }),
   setLogOpen: (logOpen) => set({ logOpen }),
   setHints: (hints) => set({ hints }),
