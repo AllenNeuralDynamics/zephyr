@@ -1,0 +1,162 @@
+# The served app
+
+`zephyr app` serves a browser app from the machine that holds the videos and the GPU.
+The browser only shows it: every step runs on that machine as a `zephyr` command. Use
+it on the machine itself, or from your desktop over SSH.
+
+It measures breathing in your videos with a network you already have: choose the
+videos, place the snout crop, predict, and review each trace with its quality control.
+Training still lives in the desktop app, [`zephyr gui`](app.md), for now.
+
+It needs the `app` extra ([Installation](../installation.md)). It is not
+[Try it online](../online.md), which runs in your own browser with no server.
+
+Screenshots of each screen follow.
+
+## Launching
+
+```bash
+uv run zephyr app                          # choose or create a project in the browser
+uv run zephyr app my-project/              # a project folder; a new one becomes a project
+uv run zephyr app --no-browser --port 8123 # print the link only
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `path` | a project folder. A folder that is not a project yet becomes one |
+| `--host` | the address to listen on (default `127.0.0.1`, this machine only) |
+| `--port` | the port (default 8000). A busy port is skipped: the next ten are tried, and each one taken is named |
+| `--no-browser` | print the link, open nothing |
+
+It prints one line and opens it in your browser:
+
+```text
+zephyr app: http://127.0.0.1:8000/?token=<token>
+```
+
+Stop it with ++ctrl+c++. A running step is stopped with it.
+
+## The link
+
+The token in the link is made anew each time the app starts. Every request to the
+server needs it, so only someone with the link can use the app. The page keeps the
+token for its tab and removes it from the address bar. A tab opened without it shows
+"open the link `zephyr app` printed".
+
+With `--host` set to an address other than this machine's, anyone who can reach that
+address and has the link can use the app; the app says so when it starts. Prefer SSH.
+
+## On another machine
+
+Run the app where the videos are and open it from your desktop through an SSH tunnel.
+
+On the machine with the videos:
+
+```bash
+uv run zephyr app my-project/ --no-browser
+```
+
+On your desktop:
+
+```bash
+ssh -L 8000:localhost:8000 <host>
+```
+
+Then open the printed link on your desktop. If the app took another port because 8000
+was busy, forward that port instead.
+
+The app keeps running when the tab closes; open the link again to see the step it is
+on. It stops when the shell it was started from closes, so a dropped SSH connection
+stops it too. To keep it running across one, start it inside `tmux` (or `screen`) on
+Linux and macOS: `tmux new -s zephyr`, start the app, detach with ++ctrl+b++ ++d++,
+and `tmux attach -t zephyr` later. On Windows, start it in a Remote Desktop session and
+disconnect from the session instead of signing out, or run it under WSL in `tmux`.
+
+## Measure breathing in your videos
+
+The steps are listed on the left: **Videos**, **Snout** and **Breathing**. A done step
+can be opened again. The status bar shows the running step, its progress, and a button
+that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes the log.
+
+1. **Welcome.** Choose **Measure breathing in my videos**, then a project folder on
+   the server, or a recent project.
+2. **Videos.** Choose a folder of videos on the server. **Files** is the pattern of
+   the videos' names (default `*.mp4`), to take one camera's videos from a folder of
+   several. The app lists them and how many have no timestamps file. When some have none, **Frames per second** is
+   required: it is given to every video of the folder, and frame *i* is taken at
+   *i* / rate seconds (this assumes no dropped frames). Choose the **Network**: a
+   `best.pt` of the project's runs, or any `.pt` file on the server. **Use these N
+   videos** makes a set: `zephyr clips scan --checkpoint`, then `zephyr annotate
+   --prepare`.
+3. **Snout.** Each video's frame, with the crop at the network's size. Click the snout
+   to place the crop. The strip below has a dot per video: placed by you, placed
+   automatically, or still to place. **Place the rest for me** places the unplaced
+   crops where the ones you placed match their frame. **Predict breathing** runs
+   `zephyr predict --quality-control`, keeping the cropped frames in the project's
+   `cache/`.
+4. **Breathing.** One video at a time: the crop at the playhead, the breathing trace,
+   the inhales marked along the top, and a bar of the whole video. **Quality** opens
+   the quality-control panel. **Export** downloads the set's predictions and reports
+   as a zip.
+
+## Quality control
+
+The panel shows each video's quality-control scores beside the network's own
+validation windows: those with a true F1 at or above the split you set (**Split at
+true F1 ≥**) and those below. **Network calibration**, from the reference, plots the onset
+head's predicted probability against how often an inhale was there, with its precision
+and calibration error. The header counts
+the video's windows that lie outside the good range, and the trace shades them.
+
+It shows scores, never a verdict. What to make of them is your call
+([Quality control](../guides/quality-control.md)). A network without a reference
+(`qc-reference.json` beside its checkpoint) shows videos against each other only.
+
+## What the app writes
+
+A set is a folder of the project, `predictions/<name>/`:
+
+| File | Holds |
+| --- | --- |
+| `videos.toml` | the set's clip list: its videos and their crops |
+| `crops.json` | the set's network, and which crops were placed automatically |
+| `<stem>.prediction.parquet` | each video's prediction ([Output files](outputs.md)) |
+| `<stem>.qc.json` | each video's quality-control report |
+| `predictions.json` | what the predictions were made with |
+
+- It writes only clip lists, `crops.json` and new experiments.
+- One frame per video goes into the project's `frames/`, and the cropped frames into
+  its `cache/`.
+- It runs every step as a `zephyr` command in a child process on the server. A failed
+  step opens its log.
+- Its own settings (recent projects) live in your user settings, never in a project.
+
+It asks before it:
+
+- makes a folder a project;
+- replaces a set of the same name;
+- fills the feature cache, saying how much space it takes and how much the drive has;
+- predicts a set that already has predictions: **Predict all again**, or **Only the new
+  ones**.
+
+## Snout keys
+
+| Key | Does |
+| --- | --- |
+| click | place the crop, centred where you click |
+| arrows | nudge by 1 pixel (++shift++: 10) |
+| ++n++ / ++p++ | next / previous video |
+| ++r++ | remove the crop |
+| ++a++ | place the rest for me |
+
+## Breathing keys
+
+| Key | Does |
+| --- | --- |
+| ++space++ | play / pause |
+| ++n++ / ++p++ | next / previous video |
+| ++q++ | open / close the quality panel |
+| wheel | zoom about the cursor (++shift++ + wheel: pan) |
+| drag | pan |
+| click | move the playhead |
+| double-click | show the whole video |

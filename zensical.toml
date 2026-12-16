@@ -41,6 +41,7 @@ nav = [
   ] },
   { "Reference" = [
     { "The app" = "reference/app.md" },
+    { "The served app" = "reference/web-app.md" },
     { "Commands" = "reference/commands.md" },
     { "Clip lists" = "reference/clip-lists.md" },
     { "Experiments" = "reference/experiments.md" },

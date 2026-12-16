@@ -34,11 +34,28 @@ models; this file only says what must not be done.
   `web/models.json`.
 - A change to what `zephyr predict --video` does is a change here too.
 
+## The served app (`zephyr.app`, `app/`)
+
+- No Qt import under `zephyr/app/`; it reuses `gui/`'s headless modules.
+- It only runs `zephyr` commands (`gui/worker.py`'s `COMMANDS`) in a local child
+  process, as `zephyr.gui` does.
+- It writes only clip lists, a set's `crops.json` and new experiments.
+- It never re-predicts, fills the cache or makes a project without asking: the server
+  answers `409` with a `reason`, the UI asks, then repeats the call with the confirming
+  field.
+- Quality control never shows a verdict ("reliable", "pass", "fail"): scores only.
+- `app/PLAN.md`'s API contract and `app/src/lib/types.ts` never change one without the
+  other.
+- Never commit the build output (`packages/zephyr/src/zephyr/app/static/`).
+- Every `/api` route needs the token; never add one that skips it. Paths from the client
+  go through `files.checked_path`, never straight to `Path`.
+
 ## Making a change
 
 - New behaviour is a new pydantic field with a default that keeps current behaviour.
 - Add a test, then run `uv run ruff format . && uv run ruff check . && uv run pytest -q`
-  from the root.
+  from the root; a change under `app/` also runs `npm run check && npm test && npm run
+  build` there.
 - Update the relevant README, `docs/` page and this file in the same change. Screenshots
   and the demo come only from `scripts/docs_screenshots.py` and `scripts/demo_media.sh`,
   never mocked or hand-edited.

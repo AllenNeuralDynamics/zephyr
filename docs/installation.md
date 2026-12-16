@@ -9,7 +9,8 @@ including the app, runs on any desktop.
 - **[uv](https://docs.astral.sh/uv/)**, the package manager the repository is set up
   for.
 - **`ffmpeg` and `ffprobe`** on your `PATH`. Zephyr decodes video with them.
-- **A display**, for the app only. Training, prediction and scoring run headless.
+- **A display**, for the desktop app only. Training, prediction, scoring and the served
+  app (`zephyr app`, used from a browser) run headless.
 
 ??? tip "Installing ffmpeg"
 
@@ -60,17 +61,25 @@ Then pick the extras you need:
     uv sync --locked --all-packages --extra gpu
     ```
 
+=== "GPU server + served app"
+
+    ```bash
+    uv sync --locked --all-packages --extra gpu --extra app
+    ```
+
 | Extra | Adds | Needed for |
 | --- | --- | --- |
 | `gpu` | PyTorch built for CUDA 12.6 | training and prediction on an NVIDIA GPU |
 | `cpu` | PyTorch for CPU | machines without a GPU (`gpu` and `cpu` exclude each other) |
 | `ui` | PySide6 and pyqtgraph | the app (`zephyr gui`) |
+| `app` | FastAPI and uvicorn | the served app (`zephyr app`), used in a browser; needs no display |
 
 Check the install:
 
 ```bash
 uv run zephyr --help
 uv run zephyr gui        # opens the app
+uv run zephyr app        # opens the served app in your browser (the `app` extra)
 ```
 
 !!! note "Run commands through `uv run`"
@@ -87,6 +96,8 @@ wheel of the `zephyr` package. Install it into your own environment with PyTorch
 pip install torch                       # the build for your platform and CUDA
 pip install "zephyr[ui] @ <url of the .whl from the release>"
 ```
+
+The wheel holds the served app's front end; `zephyr[app]` adds what it needs.
 
 ## Hardware
 

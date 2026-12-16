@@ -90,6 +90,25 @@ scoring it sends the app a window of a few validation clips (the true and predic
 traces, their inhales and the crop frames to play along): those snippets are shown,
 never saved.
 
+### The served app
+
+`zephyr app` serves the predicting half to a browser, from the machine that holds the
+videos and the GPU: choose a folder of videos and a network, place the snout crop,
+predict, and review each trace with its quality control (scores, never a verdict). It
+needs the `app` extra and no display; from another machine, `zephyr app --no-browser`
+there and `ssh -L 8000:localhost:8000 <host>` on your desktop, then open the printed
+link (its token is needed by every request). A set is `predictions/<name>/`: its
+`videos.toml`, `crops.json`, predictions and reports. It runs the same commands
+(`clips scan --checkpoint`, `annotate --prepare`, `predict --quality-control`) and asks
+before it makes a project, fills the cache or predicts a set again. Its front end is
+`app/` in the repository, built into `zephyr/app/static/`. Training stays in
+`zephyr gui` for now.
+
+```bash
+uv sync --locked --all-packages --extra gpu --extra app
+uv run zephyr app my-project/ --no-browser --port 8000
+```
+
 ## Clone to an evaluated network
 
 1. **Install** (from the repository root; `--extra gpu` for CUDA):

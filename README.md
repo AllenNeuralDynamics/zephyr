@@ -106,6 +106,11 @@ network chooses on its own validation clips.
 The app only runs these commands, so anything done in it can be repeated from the
 command line (its **Copy command** button gives the exact one).
 
+For videos on another machine, `zephyr app` (the `app` extra) serves the predicting
+half to a browser: choose the videos, place the snout crop, predict and review, from
+your desktop through `ssh -L`. See [The served
+app](https://allenneuraldynamics.github.io/zephyr/reference/web-app/).
+
 ## Your own data
 
 Zephyr trains on videos with frame timestamps and a breathing sensor recorded on the same

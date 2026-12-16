@@ -33,6 +33,12 @@ uv sync --locked --all-packages --extra gpu
 The app's **Copy command** gives you the exact command line of any step, to paste into a
 job script.
 
+To measure breathing in videos that live on a GPU machine, run the served app there
+(`--extra app`, no display needed) and open it from your desktop through an SSH tunnel:
+`zephyr app --no-browser` on the machine, `ssh -L 8000:localhost:8000 <host>` on your
+desktop. The videos never leave the machine. See
+[The served app](../reference/web-app.md#on-another-machine).
+
 ## A copy of a dataset elsewhere
 
 Cache keys, the training record in each checkpoint and the run outputs name clips by

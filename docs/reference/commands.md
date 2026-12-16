@@ -7,6 +7,7 @@ every flag.
 | Command | Does |
 | --- | --- |
 | [`gui`](#gui) | the desktop app |
+| [`app`](#app) | the served app, in a browser, here or over SSH |
 | [`clips scan`](#clips-scan) | make a clip list from a folder of videos |
 | [`clips check`](#clips-check) | read every file of a list and report what would be refused |
 | [`clips frame`](#clips-frame) | put clips on a frame of their own, their boxes carried across |
@@ -31,6 +32,22 @@ zephyr gui [path] [--page {project,clips,boxes,breathing,train,results,predict}]
 | `--page` | open on this page (default: Clips, or Project without a path) |
 
 Needs the `ui` extra. See [The app](app.md).
+
+## app
+
+```text
+zephyr app [path] [--host 127.0.0.1] [--port 8000] [--no-browser]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `path` | a project folder. A new folder becomes a project |
+| `--host` | the address to listen on (default `127.0.0.1`, this machine only) |
+| `--port` | the port (default 8000); when it is busy, the first free of the next ten |
+| `--no-browser` | print the link, open nothing |
+
+Prints `http://127.0.0.1:8000/?token=...`, the link with this session's token, and
+opens it. Needs the `app` extra. See [The served app](web-app.md).
 
 ## clips scan
 

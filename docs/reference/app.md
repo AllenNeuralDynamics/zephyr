@@ -1,7 +1,8 @@
 # The app
 
 `zephyr gui` is a desktop app (Qt) that walks a project from videos to predictions. It
-runs on Windows, macOS and Linux, and needs the `ui` extra.
+runs on Windows, macOS and Linux, and needs the `ui` extra. To predict on videos from a
+browser, here or on another machine, see [The served app](web-app.md).
 
 ```bash
 uv run zephyr gui                          # choose or create a project
