@@ -1,5 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import type { Listing } from "@/lib/types";
+import { server } from "@/test/setup";
 import { FileBrowser, FolderView } from "./FileBrowser";
 
 const names = () => screen.getAllByRole("option").map((o) => o.textContent);
@@ -36,6 +39,32 @@ describe("FolderView", () => {
     fireEvent.change(field, { target: { value: "../etc" } });
     fireEvent.keyDown(field, { key: "Enter" });
     expect(await screen.findByText("Paths must be absolute")).toBeTruthy();
+  });
+
+  it("reaches another drive from the first crumb when the server has several", async () => {
+    const listings: Record<string, Listing> = {
+      "C:/Users/ana": { path: "C:/Users/ana", parent: "C:/Users", entries: [], roots: ["C:/", "D:/"] },
+      "D:/": {
+        path: "D:/",
+        parent: null,
+        entries: [{ name: "videos", path: "D:/videos", kind: "dir", size: null }],
+        roots: ["C:/", "D:/"],
+      },
+    };
+    server.use(
+      http.get("*/api/files", ({ request }) => {
+        const path = new URL(request.url).searchParams.get("path") ?? "C:/Users/ana";
+        return HttpResponse.json(listings[path]);
+      }),
+    );
+    const onFolder = vi.fn();
+    render(<FolderView mode="folder" onFolder={onFolder} />);
+    await waitFor(() => expect(onFolder).toHaveBeenLastCalledWith("C:/Users/ana"));
+    const drive = screen.getByTitle("Another drive");
+    fireEvent.pointerDown(drive, { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "D:" }));
+    await waitFor(() => expect(onFolder).toHaveBeenLastCalledWith("D:/"));
+    expect(names()).toEqual(["videos"]);
   });
 
   it("in checkpoint mode, Enter on a .pt chooses it", async () => {

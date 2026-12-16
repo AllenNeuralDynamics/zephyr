@@ -4,7 +4,9 @@ Every path from the client goes through :func:`checked_path`: absolute, no ``..`
 Hidden entries are left out; folders come first, in natural order.
 """
 
+import os
 import stat
+import string
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from ..clips import natural_key
@@ -43,8 +45,25 @@ def _hidden(path: Path, info) -> bool:
     )
 
 
+def roots() -> list[str]:
+    """Where the server's folders start: each drive on Windows (``C:/``), else ``/``."""
+    if os.name != "nt":
+        return ["/"]
+    if hasattr(os, "listdrives"):  # Python 3.12
+        drives = os.listdrives()
+    else:
+        import ctypes
+
+        mask = ctypes.windll.kernel32.GetLogicalDrives()
+        drives = [
+            f"{c}:\\" for i, c in enumerate(string.ascii_uppercase) if mask >> i & 1
+        ]
+    return [Path(d).as_posix() for d in drives]
+
+
 def listing(folder: Path | None) -> dict:
-    """The contract's ``Listing`` of *folder* (default: the user's home)."""
+    """The contract's ``Listing`` of *folder* (default: the user's home), with the
+    server's ``roots`` so a browser can reach another drive."""
     folder = (Path.home() if folder is None else folder).resolve()
     if not folder.is_dir():
         raise ApiError(404, f"{posix(folder)} is not a folder")
@@ -77,4 +96,5 @@ def listing(folder: Path | None) -> dict:
         "path": folder.as_posix(),
         "parent": None if parent == folder else parent.as_posix(),
         "entries": entries,
+        "roots": roots(),
     }

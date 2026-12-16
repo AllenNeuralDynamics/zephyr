@@ -116,7 +116,8 @@ type ProjectInfo = {
 };
 type SetSummary = { name: string; videos: number; placed: number; predicted: number };
 type FileEntry = { name: string; path: string; kind: "dir" | "video" | "checkpoint" | "file"; size: number | null };
-type Listing = { path: string; parent: string | null; entries: FileEntry[] };
+type Listing = { path: string; parent: string | null; entries: FileEntry[];
+                 roots: string[] };          // each drive on Windows ("C:/", "D:/"), else ["/"]
 type Job = {                               // a chain of commands run in order; one chain runs at a time
   id: string; command: string; command_line: string; label: string;  // command: the running (or stopping) step; command_line: every step, joined with " && "
   state: "queued" | "running" | "done" | "failed" | "cancelled";

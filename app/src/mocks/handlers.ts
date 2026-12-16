@@ -220,7 +220,7 @@ export function createHandlers(state = new MockState()) {
           .filter(([name]) => !name.startsWith("."))
           .map(([name, n]) => ({ name, path: `${at === "/" ? "" : at}/${name}`, kind: n.kind, size: n.kind === "dir" ? null : (n.size ?? null) }))
           .sort((a, b) => (a.kind === "dir") !== (b.kind === "dir") ? (a.kind === "dir" ? -1 : 1) : collator.compare(a.name, b.name));
-        return HttpResponse.json({ path: at, parent: parentPath, entries });
+        return HttpResponse.json({ path: at, parent: parentPath, entries, roots: ["/"] });
       }),
     ),
 
@@ -270,14 +270,15 @@ export function createHandlers(state = new MockState()) {
     http.post(
       `${API}/measure/preview`,
       guard(async ({ request }) => {
-        const { folder } = (await request.json()) as { folder: string; glob?: string };
+        const { folder, glob = "*.mp4" } = (await request.json()) as { folder: string; glob?: string };
         const bad = badPath(folder);
         if (bad) return err(400, bad);
         const node = state.node(folder);
         if (!node?.children) return err(404, `No folder ${folder}`);
         const names = Object.keys(node.children);
+        const pattern = new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`);
         const videos = names
-          .filter((n) => n.endsWith(".mp4"))
+          .filter((n) => pattern.test(n))
           .map((n) => ({ path: `${folder}/${n}`, name: n, has_timestamps: names.includes(n.replace(/\.mp4$/, "_timestamps.csv")) }));
         return HttpResponse.json({ videos });
       }),

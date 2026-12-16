@@ -134,6 +134,16 @@ def test_files_without_a_path_lists_home_and_a_missing_folder_is_404(client, tmp
     assert client.get("/api/files", params={"path": missing}).status_code == 404
 
 
+def test_files_names_the_roots_so_every_drive_can_be_reached(client, tmp_path):
+    from pathlib import Path
+
+    listing = client.get("/api/files", params={"path": tmp_path.as_posix()}).json()
+    anchor = Path(tmp_path.resolve().anchor).as_posix()
+    assert anchor in listing["roots"]
+    top = client.get("/api/files", params={"path": anchor}).json()
+    assert top["parent"] is None and top["roots"] == listing["roots"]
+
+
 def test_opening_a_folder_that_is_not_a_project_asks_first(client, tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()

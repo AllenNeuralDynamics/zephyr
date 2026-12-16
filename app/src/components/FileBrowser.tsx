@@ -1,4 +1,4 @@
-import { ArrowUp, Box, File, FileVideo, Folder } from "lucide-react";
+import { ArrowUp, Box, ChevronDown, File, FileVideo, Folder } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, listFiles } from "@/lib/api";
 import { crumbs, formatBytes } from "@/lib/paths";
@@ -6,6 +6,7 @@ import type { FileEntry, Listing } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "./ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Input } from "./ui/input";
 
 export type BrowseMode = "folder" | "checkpoint";
@@ -149,6 +150,30 @@ export function FolderView({
           {crumbs(listing?.path ?? "").map((c, i, all) => (
             <span key={c.path} className="flex min-w-0 items-center">
               {i > 0 && all[i - 1]?.label !== "/" && <span className="text-faint">/</span>}
+              {i === 0 && (listing?.roots.length ?? 0) > 1 ? (
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      title="Another drive"
+                      className={cn(
+                        "flex items-center gap-0.5 rounded-sm px-1 py-0.5 hover:bg-raise hover:text-text",
+                        all.length === 1 && "text-text",
+                      )}
+                    >
+                      {c.label}
+                      <ChevronDown size={12} className="text-faint" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {listing!.roots.map((root) => (
+                      <DropdownMenuItem key={root} onSelect={() => void go(root)}>
+                        <span className={root === c.path ? "text-accent" : undefined}>{root.replace(/\/$/, "")}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
               <button
                 type="button"
                 className={cn(
@@ -159,6 +184,7 @@ export function FolderView({
               >
                 {c.label}
               </button>
+              )}
             </span>
           ))}
         </nav>
