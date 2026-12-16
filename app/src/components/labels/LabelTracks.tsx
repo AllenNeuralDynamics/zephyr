@@ -242,14 +242,15 @@ class LabelStack {
       const typed = typedRange(this.live.limits.rate, seen);
       if (typed) return typed;
       if (!seen) return [0, 15];
-      const pad = 0.15 * (hi - lo || 2);
+      // At least half a hertz each side: a steady rate would otherwise fill the track with one value.
+      const pad = Math.max(0.15 * (hi - lo), 0.5);
       return [Math.max(0, lo - pad), Math.min(HIST_MAX_HZ, hi + pad)];
     }
     const seen = seenRange(d.amplitude.t, d.amplitude.v, t0, t1);
     const typed = typedRange(this.live.limits.amp, seen);
     if (typed) return typed;
     if (!seen) return [0, 1];
-    const pad = 0.15 * (seen[1] - seen[0] || 1);
+    const pad = Math.max(0.15 * (seen[1] - seen[0]), 0.05 * Math.max(Math.abs(seen[0]), Math.abs(seen[1])), 1e-6);
     return [seen[0] - pad, seen[1] + pad];
   }
 

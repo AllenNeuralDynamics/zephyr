@@ -696,6 +696,9 @@ def labels_router(state: AppState, lists: Lists) -> APIRouter:
             if not indices:
                 raise ApiError(400, "no videos to clear")
             cleared = draft.state.clear_spans(indices)
+            state.log.add(
+                "app", f"Cleared the spans of {cleared} video(s) of {draft.path.name}"
+            )
             return labels_json(draft) | {"cleared": cleared}
 
     @router.get("/metrics")
@@ -780,7 +783,13 @@ def labels_router(state: AppState, lists: Lists) -> APIRouter:
 
             took = bulk(draft, "Scoring every video in rolling windows", n, compute)
             draft.suggestions = found["table"]
-            return suggestions_json(draft) | {"took_s": round(took, 2)}
+            out = suggestions_json(draft)
+            state.log.add(
+                "app",
+                f"Suggested for {draft.path.name}: include {out['include']}, "
+                f"exclude {out['exclude']} ({took:.1f} s)",
+            )
+            return out | {"took_s": round(took, 2)}
 
     @router.get("/suggestions")
     def last_suggestions(name: str) -> dict:
@@ -803,6 +812,11 @@ def labels_router(state: AppState, lists: Lists) -> APIRouter:
                 changed = session_selection.apply(draft.state, table)
             except ValueError as exc:
                 raise ApiError(400, f"not applied: {exc}") from None
+            state.log.add(
+                "app",
+                f"Applied the suggestions to {changed} unreviewed video(s) of "
+                f"{draft.path.name}",
+            )
             return labels_json(draft) | {"changed": changed}
 
     @router.post("/videos")

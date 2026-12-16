@@ -221,6 +221,10 @@ def test_bulk_tools_metrics_and_suggestions(client):
     ok(client.post(f"{BASE}/videos/{keys[0]}/spans", json={"start": 1, "end": 2}))
     cleared = ok(client.post(f"{BASE}/spans/clear", json={"unreviewed": True}))
     assert cleared["cleared"] >= 1 and cleared["videos"][0]["spans"]["exclude"] == 0
+    # The bulk tools say what they did in the log drawer.
+    texts = [e["text"] for e in client.zephyr.log.since(0)[0]]
+    assert any(t.startswith("Suggested for clips.toml: include") for t in texts)
+    assert any(t.startswith("Cleared the spans of") for t in texts)
 
     ok(client.post(f"{BASE}/marks", json={"keys": keys, "selection": "include"}))
     removed = ok(client.post(f"{BASE}/videos/remove", json={"keys": [keys[2]]}))

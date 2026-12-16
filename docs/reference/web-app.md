@@ -298,11 +298,27 @@ View); each step only says it is not built yet. Until they land, train in
   size and frame ("Downsample to": native, 1/2, 1/3, 1/4 or any size) are free, unlike
   a Measure set's, which the network fixes. Every crop change is saved to the list at
   once, as in the desktop Boxes window.
-- **Labels.** The desktop Breathing page's editor: per video its detector and
-  parameters, Include/Exclude, Reviewed, exclude and include spans (with undo), the
-  bulk tools (a detector for all, Auto, suggestions and their thresholds, clearing
-  spans) and the same numbers and distributions. Changes stay on the server until
-  **Save**, which writes the list exactly as the desktop Save does, comments kept.
+- **Labels** (built). The desktop Breathing page's editor in one window that does not
+  scroll, with its three tabs. **Editor**: the list's videos (● unsaved, ✓ reviewed,
+  the mark) and its events or spans (filters for inhale, exhale and violations; click
+  an event to go to it; add, delete, or double-click a span's start or end to type
+  it), the five counts, the mark, the window and the y limits of each track, then the
+  raw trace with its inhale and exhale marks, the processed trace, the rate with the
+  raw amplitude and the breaths out of band, and the overview. Spans are drawn on the
+  traces: drag an edge to move it, right-click to delete it. On the right are the rate,
+  inhale-to-exhale and exhale-to-inhale distributions (drag the band's edges; **Reset
+  band to 2-15 Hz**) and the detector with each parameter's bounds. A parameter
+  changed runs the detector on the video once typing pauses (one request at a time);
+  **Apply to this clip** runs it at once. **Methods**: the detector for the picked
+  videos or for all, the marks, Reviewed, clearing spans and removing videos, over a
+  sortable table of every video's numbers and their mean (double-click a row to open
+  it in the Editor; right-click for the marks). **Selection**: **Auto** (the default
+  detector for all), the suggestions and their thresholds, **Apply suggestions to
+  unreviewed videos**, the marks and clearing spans, over the scores per video. These
+  are scores only, never a verdict. Bulk tools show their progress in the header and
+  write a line to the log. Changes stay on the server until **Save** (++ctrl+s++),
+  which writes the list exactly as the desktop Save does, comments kept. Leaving the
+  step with unsaved changes asks to save first.
 - **Split.** An experiment is `experiments/<name>.toml`: written from the form (train,
   stop-early and test sessions, seeds, epochs, steps per epoch, device, precision, data
   workers) or from the text editor, which checks it with zephyr's own loader first.
@@ -354,3 +370,26 @@ It never trains into a folder outside the project's `runs/`.
 | overview: ++left++ / ++right++ | move the window by a tenth of it (++shift++: by all of it) |
 | overview: ++home++ / ++end++ | the window at the start / the end |
 | overview: ++plus++ / ++minus++ | halve / double the window |
+
+## Labels keys
+
+| Key | Does |
+| --- | --- |
+| ++ctrl+s++ | save into the clip list |
+| ++x++ | start an exclude span at the pointer; again to end it |
+| ++i++ | the same for an include span |
+| ++shift+x++, right-click | delete the span at the pointer |
+| ++escape++ | drop the span started |
+| ++ctrl+z++ | undo the last span change |
+| ++ctrl+e++ | the next mark (unset, include, exclude) |
+| ++ctrl+r++ | Reviewed on or off |
+| ++ctrl+enter++ | apply the detector to this video |
+| ++ctrl+alt+enter++ | apply it to the picked videos (Methods) |
+| ++ctrl+shift+enter++ | apply it to every video in use |
+| ++alt+1++ / ++2++ / ++3++ | Editor, Methods, Selection (++ctrl++ + digit where the browser leaves it) |
+| ++ctrl+shift+a++ | add videos |
+| ++delete++ | remove the video shown (Methods, Selection: the picked ones) |
+| ++n++ / ++p++ | next / previous video |
+| ++left++ / ++right++ | pan by half the window (++shift++: all of it) |
+| ++up++ / ++down++ | zoom in / out |
+| wheel, drag, ++shift++ + drag, double-click | as on the Breathing step |
