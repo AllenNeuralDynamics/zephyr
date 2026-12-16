@@ -629,3 +629,11 @@ type Outputs = { folder: string;      // the set's folder on the server
 | Route | Does |
 | --- | --- |
 | `GET /measure/sets/{name}/outputs` | `Outputs`: the set's folder (`predictions/<name>/`, found by the set's name, never a client path), its files only (hidden ones and subfolders skipped). Read-only: nothing is moved, deleted or sent; the files themselves download only through `export.zip`. A file of a video taken out of the list stays, `listed: false` |
+
+UI, the list editor: the textarea becomes CodeMirror 6 (`components/TomlEditor.tsx`,
+`@codemirror/legacy-modes`' TOML mode, the theme tokens, IBM Plex Mono, line numbers),
+loaded with `React.lazy` so it is a chunk of its own fetched the first time a list is
+edited. Save, Reload, Check files, the `list_changed` ask and the unsaved-text guard are
+unchanged. When the `invalid_list` message names a line (tomllib's `(at line N, column
+M)`, tomlkit's `at line N col M`), that line is marked; a message naming none (a field
+error) marks none.

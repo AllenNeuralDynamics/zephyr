@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { outdatedNotice } from "@/components/ListEditor";
+import { errorLine } from "@/lib/tomlError";
 import { countTip, QualityPanel, stepSplit } from "@/components/QualityPanel";
 import { AppShell } from "@/components/shell/AppShell";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -80,11 +82,28 @@ describe("Timestamps pattern", () => {
 });
 
 describe("The list as text", () => {
+  /** The editor (CodeMirror) by its label, read and typed into through its own API. */
+  async function editorOf() {
+    const content = (await screen.findByLabelText("The list as text")) as HTMLElement;
+    const view = EditorView.findFromDOM(content);
+    if (!view) throw new Error("no editor under the label");
+    return {
+      content,
+      get value() {
+        return view.state.doc.toString();
+      },
+      /** Replace the whole text, as typing would (the change goes through the editor). */
+      type(text: string) {
+        act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, userEvent: "input" }));
+      },
+    };
+  }
+
   async function openEditor() {
     await openProject();
     useApp.getState().go("videos");
     fireEvent.click(await screen.findByRole("button", { name: "Edit as text" }));
-    const area = (await screen.findByLabelText("The list as text")) as HTMLTextAreaElement;
+    const area = await editorOf();
     await waitFor(() => expect(area.value).toContain("[[clip]]"));
     return area;
   }
@@ -92,26 +111,61 @@ describe("The list as text", () => {
   it("refuses an invalid list with the loader's message and leaves the file as it was", async () => {
     const area = await openEditor();
     const before = (await readList("2024-06")).text;
-    fireEvent.change(area, { target: { value: area.value.replace("[preprocess]", "[preprocess\nwhat") } });
+    const bad = area.value.replace("[preprocess]", "[preprocess\nwhat");
+    area.type(bad);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Expected '='");
     expect((await readList("2024-06")).text).toBe(before);
     expect(screen.getByText("not saved")).toBeTruthy();
+    // The line the message names is marked, and only that one.
+    const named = errorLine(alert.textContent)!;
+    expect(bad.split("\n")[named - 1]).toBe("[preprocess");
+    await waitFor(() => expect(area.content.querySelectorAll("[data-error-line]")).toHaveLength(1));
+    expect(area.content.querySelector("[data-error-line]")!.textContent).toBe("[preprocess");
+  });
+
+  it("marks no line for an error that names none", async () => {
+    const area = await openEditor();
+    area.type(area.value.replace(/box = \[[^\]]+\]/, "box = [1, 2]"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("box must be four whole numbers");
+    expect(area.content.querySelector("[data-error-line]")).toBeNull();
+  });
+
+  it("highlights the TOML and numbers its lines", async () => {
+    const area = await openEditor();
+    const editor = area.content.closest(".cm-editor")!;
+    expect(editor.querySelector(".cm-lineNumbers")).toBeTruthy();
+    // Table headers, keys, strings and comments each get a highlighting class.
+    const clip = [...area.content.querySelectorAll(".cm-line")].find((l) => l.textContent === "[[clip]]")!;
+    expect(clip.querySelector("span[class]")).toBeTruthy();
+    const video = [...area.content.querySelectorAll(".cm-line")].find((l) => l.textContent!.startsWith("video = "))!;
+    expect(video.querySelectorAll("span[class]").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("saves with Ctrl+S from the editor", async () => {
+    const area = await openEditor();
+    const saves = bodiesOf("PUT", /\/list$/);
+    area.type(`${area.value}# saved by key\n`);
+    fireEvent.keyDown(area.content, { key: "s", code: "KeyS", ctrlKey: true });
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect((saves[0] as { text: string }).text.endsWith("# saved by key\n")).toBe(true);
+    await waitFor(() => expect(screen.queryByText("not saved")).toBeNull());
   });
 
   it("saves a valid list, then guards a file changed on disk", async () => {
     const area = await openEditor();
     const saves = bodiesOf("PUT", /\/list$/);
     const moved = area.value.replace(/box = \[[^\]]+\]/, "box = [1, 2, 160, 160]");
-    fireEvent.change(area, { target: { value: moved } });
+    area.type(moved);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mockState.sets.get("2024-06")!.videos[0]!.box).toEqual([1, 2, 160, 160]));
     await waitFor(() => expect(screen.queryByText("not saved")).toBeNull());
     expect(saves[0]).not.toHaveProperty("overwrite");
 
     measureMock.touchList("2024-06");
-    fireEvent.change(area, { target: { value: moved.replace("[1, 2,", "[3, 4,") } });
+    area.type(moved.replace("[1, 2,", "[3, 4,"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const ask = await screen.findByRole("dialog", { name: "The list changed on disk" });
     fireEvent.click(within(ask).getByRole("button", { name: "Overwrite it" }));
@@ -121,11 +175,11 @@ describe("The list as text", () => {
 
   it("keeps unsaved text when leaving the step, and asks before discarding it", async () => {
     const area = await openEditor();
-    fireEvent.change(area, { target: { value: `${area.value}# mine\n` } });
+    area.type(`${area.value}# mine\n`);
     useApp.getState().go("snout");
     await waitFor(() => expect(screen.queryByLabelText("The list as text")).toBeNull());
     useApp.getState().go("videos");
-    const again = (await screen.findByLabelText("The list as text")) as HTMLTextAreaElement;
+    const again = await editorOf();
     expect(again.value.endsWith("# mine\n")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     const ask = await screen.findByRole("dialog", { name: "Discard your changes?" });
@@ -151,6 +205,14 @@ describe("The list as text", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit the set's list as text…" }));
     expect(await screen.findByLabelText("The list as text")).toBeTruthy();
     expect(useApp.getState().screen).toBe("videos");
+  });
+
+  it("reads the line a loader's message names, and none when it names none", () => {
+    expect(errorLine("x is not saved: Expected '=' after a key in a key/value pair (at line 7, column 3)")).toBe(7);
+    expect(errorLine("Unexpected character: 'x' at line 12 col 4")).toBe(12);
+    expect(errorLine("1 validation error for ClipList\nclip.0.box\n  Value error")).toBeNull();
+    expect(errorLine("a clip on line 3 of the folder")).toBeNull();
+    expect(errorLine(null)).toBeNull();
   });
 
   it("words what a save made outdated", () => {

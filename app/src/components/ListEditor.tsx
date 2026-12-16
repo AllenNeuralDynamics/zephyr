@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { confirm } from "@/components/ConfirmDialog";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
@@ -6,8 +6,12 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { ApiError, checkFiles, readList, saveList } from "@/lib/api";
 import { runJob } from "@/lib/jobs";
 import { closeListEditor, isDirty, setDraft, useListEditor } from "@/lib/listDraft";
+import { errorLine } from "@/lib/tomlError";
 import type { ListSaved } from "@/lib/types";
 import { useApp } from "@/store";
+
+/** CodeMirror and its TOML mode, fetched the first time a list is edited. */
+const TomlEditor = lazy(() => import("./TomlEditor"));
 
 /** "2 predicted videos changed: a, b. Predict them again to match." */
 export function outdatedNotice(stems: string[]): string | null {
@@ -151,21 +155,21 @@ export function ListEditor({ setName, onSaved }: ListEditorProps) {
         </Button>
       </Bar>
       <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-2 p-3">
-        <textarea
-          aria-label="The list as text"
-          spellCheck={false}
-          wrap="off"
-          disabled={!draft}
-          value={draft?.text ?? ""}
-          onChange={(e) => draft && setDraft(setName, { ...draft, text: e.target.value })}
-          onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-              e.preventDefault();
-              if (dirty) void save();
-            }
-          }}
-          className="mono min-h-0 w-full resize-none rounded-md border border-line bg-bg p-2.5 text-[12px] leading-[1.5] text-text outline-none focus:border-accent"
-        />
+        <Suspense fallback={<div className="min-h-0 rounded-md border border-line bg-bg" aria-busy="true" />}>
+          <TomlEditor
+            label="The list as text"
+            disabled={!draft}
+            value={draft?.text ?? ""}
+            onChange={(text) => {
+              const now = useListEditor.getState().drafts[setName];
+              if (now) setDraft(setName, { ...now, text });
+            }}
+            onSave={() => {
+              if (isDirty(useListEditor.getState().drafts[setName])) void save();
+            }}
+            errorLine={errorLine(error)}
+          />
+        </Suspense>
         {error && (
           <pre
             role="alert"
