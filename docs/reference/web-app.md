@@ -25,7 +25,7 @@ uv run zephyr app --no-browser --port 8123 # print the link only
 | --- | --- |
 | `path` | a project folder. A folder that is not a project yet becomes one |
 | `--host` | the address to listen on (default `127.0.0.1`, this machine only) |
-| `--port` | the port (default 8000). A busy port is skipped: the next ten are tried, and each one taken is named |
+| `--port` | the port (default 8000). A busy port is skipped: the next ten are tried, and each one taken is named. With the default host a port must be free on both `127.0.0.1` and `::1`, so a tunnel to `localhost` reaches the app and no other program |
 | `--no-browser` | print the link, open nothing |
 
 It prints one line and opens it in your browser:
@@ -42,7 +42,8 @@ started; an open page holds the stop for two seconds at most.
 The token in the link is made anew each time the app starts. Every request to the
 server needs it, so only someone with the link can use the app. The page keeps the
 token for its tab and removes it from the address bar. A tab opened without it shows
-"open the link `zephyr app` printed".
+"open the link `zephyr app` printed", and so does an open tab once the app has been
+restarted (the new token is in the new link); a step it was following shows as stopped.
 
 With `--host` set to an address other than this machine's, anyone who can reach that
 address and has the link can use the app; the app says so when it starts. Prefer SSH.
