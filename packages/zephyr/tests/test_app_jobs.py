@@ -156,3 +156,22 @@ def test_events_reach_subscribers_and_end_with_the_final_state(manager, tmp_path
     assert ("log", {"line": "hello"}) in events
     assert kinds[-1] == "state"
     assert events[-1][1]["state"] == "done"
+
+
+def test_clips_decoding_side_by_side_report_progress_from_the_first_frames():
+    from zephyr.progress import PartsProgress
+
+    out = io.StringIO()
+    progress = PartsProgress("decoding", 3, "frames", stream=out)
+    progress.expect(1000)  # the first clip starts: the others count as much
+    assert progress.total == 3000
+    progress.add(600)
+    progress.expect(2000)
+    assert progress.total == 4500  # 3000 known, the third as their mean
+    progress.expect(3000)
+    progress.add(5400)
+    fractions = [parse_progress(line) for line in out.getvalue().splitlines()]
+    assert fractions and None not in fractions
+    assert (
+        fractions == sorted(fractions) and fractions[0] < 0.5 and fractions[-1] == 1.0
+    )

@@ -35,7 +35,7 @@ from .config import (
     load,
     require_videos,
 )
-from .progress import Progress
+from .progress import PartsProgress, Progress
 from .targets import load_target
 from .video import count_frames, iter_frames, keyframes, probe_size
 
@@ -241,7 +241,7 @@ def preprocess_clip(
     n_anchors = len(anchor_indices)
     anchor_times = native_times[anchor_indices]
     if progress is not None:
-        progress.total = n_expected
+        progress.expect(n_expected)
 
     box_w, box_h = clip.box[2], clip.box[3]
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -348,8 +348,14 @@ def preprocess_clips(
     ]
     # Workers go to clips; a clip has those left over, decoding in pieces side by side
     pieces = max(1, workers // max(1, len(pending)))
-    # One clip shows its frames as they decode; many show each as it finishes
-    progress = Progress("decoding", 1, "frames") if len(pending) == 1 else None
+    # Frames as they decode, over every clip decoding (the app reads this line)
+    progress = (
+        Progress("decoding", 1, "frames")
+        if len(pending) == 1
+        else PartsProgress("decoding", len(pending), "frames")
+        if pending
+        else None
+    )
     print(
         f"{len(unique)} clip(s), {len(unique) - len(pending)} already cached | "
         f"target {params.target_size[0]}x{params.target_size[1]} | select "
@@ -380,8 +386,6 @@ def preprocess_clips(
         try:
             for future in as_completed(futures):
                 entry = future.result()
-                if progress is not None:
-                    progress.close()
                 with print_lock:
                     completed += 1
                     print(
@@ -395,6 +399,8 @@ def preprocess_clips(
             for waiting in futures:
                 waiting.cancel()
             raise
+    if progress is not None:
+        progress.close()
 
     return features.require(clips, params, cache_dir)
 
