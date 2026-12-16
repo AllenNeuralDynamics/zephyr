@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { useLists } from "@/stores/lists";
 import { useTrain } from "@/stores/train";
 import { openProject } from "./api";
-import type { ListSummary, ProjectInfo, RunSummary } from "./types";
-import { enterTrain, resumeTrainStep, switchPath, trainMarks, trainOpen, type TrainNavState } from "./trainNav";
+import type { Job, ListSummary, ProjectInfo, RunSummary } from "./types";
+import { enterTrain, followRunningJob, resumeTrainStep, switchPath, trainMarks, trainOpen, type TrainNavState } from "./trainNav";
 import { useApp } from "@/store";
 
 const step = (state: "todo" | "partly" | "done") => ({ state, detail: "" });
@@ -73,5 +73,29 @@ describe("Switching path", () => {
     useApp.getState().setProject(project([]));
     expect(useTrain.getState().runs).toBeNull();
     expect(useLists.getState().listName).toBeNull();
+  });
+});
+
+describe("opening the page mid-job", () => {
+  const job = (command: string, state: Job["state"] = "running") =>
+    ({ id: "j1", command, command_line: `zephyr ${command}`, label: command, state, progress: null, returncode: null }) as Job;
+  const at = (jobs: Job[]) => useApp.setState({ project: project([list()], ["e1"]), screen: "welcome", jobs });
+
+  it("shows the Train step while a run trains, Results while one scores", async () => {
+    at([job("run")]);
+    await followRunningJob();
+    expect(useApp.getState().screen).toBe("run");
+    at([job("evaluate")]);
+    await followRunningJob();
+    expect(useApp.getState().screen).toBe("results");
+  });
+
+  it("stays on Welcome when nothing runs, and leaves a shown step alone", async () => {
+    at([job("run", "done")]);
+    await followRunningJob();
+    expect(useApp.getState().screen).toBe("welcome");
+    useApp.setState({ screen: "labels", jobs: [job("run")] });
+    await followRunningJob();
+    expect(useApp.getState().screen).toBe("labels");
   });
 });

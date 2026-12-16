@@ -143,3 +143,34 @@ useApp.subscribe((s, prev) => {
   if (entered || (onTrain && s.project !== prev.project)) void loadTrain();
   if (s.project?.root !== prev.project?.root) useTrain.setState({ experiments: null, runs: null, experiment: null, runId: null });
 });
+
+/** The screen that follows a job of each command when the page is opened mid-job. */
+const FOLLOWS: Record<string, "run" | "results" | "measure"> = {
+  run: "run",
+  preprocess: "run",
+  evaluate: "results",
+  predict: "measure",
+};
+
+/**
+ * The page opened (or reloaded) while a job of the open project runs: show the step
+ * that follows it (training on Train, scoring on Results, predicting on Measure) rather
+ * than Welcome. Nothing changes when no job runs or a step is shown already.
+ */
+export async function followRunningJob(): Promise<void> {
+  const app = useApp.getState();
+  if (app.screen !== "welcome" || !app.project) return;
+  const job = app.jobs.find((j) => j.state === "running" || j.state === "queued");
+  const where = job && FOLLOWS[job.command];
+  if (!where) return;
+  if (where === "measure") {
+    app.go(resumeStep(currentSet(app)));
+    return;
+  }
+  const list = currentList(app.project, useLists.getState().listName ?? rememberedList(app.project));
+  if (list) setListName(list.name);
+  await loadTrain().catch(() => undefined);
+  const running = (useTrain.getState().runs ?? []).find((r) => r.running);
+  if (running?.experiment) useTrain.setState({ experiment: running.experiment });
+  if (useApp.getState().screen === "welcome") useApp.getState().go(where);
+}

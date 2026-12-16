@@ -3,7 +3,7 @@ import { ApiError, getSession } from "@/lib/api";
 import { loadJobs } from "@/lib/jobs";
 import { followLog } from "@/lib/log";
 import { openProjectFolder, startInferenceProject } from "@/lib/project";
-import { enterTrain } from "@/lib/trainNav";
+import { enterTrain, followRunningJob } from "@/lib/trainNav";
 import { isTyping } from "@/lib/utils";
 import { Review } from "@/screens/Review";
 import { Snout } from "@/screens/Snout";
@@ -36,6 +36,7 @@ async function boot() {
     app.setSession(await getSession());
     followLog();
     await loadJobs().catch(() => undefined);
+    await followRunningJob();
   } catch (e) {
     app.setBoot(e instanceof ApiError && e.status === 401 ? "token" : "offline");
   }
