@@ -48,7 +48,10 @@ models; this file only says what must not be done.
   other.
 - Never commit the build output (`packages/zephyr/src/zephyr/app/static/`).
 - Every `/api` route needs the token; never add one that skips it. Paths from the client
-  go through `files.checked_path`, never straight to `Path`.
+  go through `files.checked_path`, never straight to `Path`. A file sent to the browser
+  (`media`) is found by stem through the set's list, never from a client path.
+- An event stream that does not end by itself ends on `ActivityLog.close` (the server
+  stopping), or it holds the exit.
 
 ## Making a change
 

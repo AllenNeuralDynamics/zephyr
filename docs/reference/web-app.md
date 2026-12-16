@@ -133,11 +133,24 @@ A set is a folder of the project, `predictions/<name>/`:
 | `predictions.json` | what the predictions were made with |
 
 - It writes only clip lists, `crops.json` and new experiments.
+- Videos added to a set go into its `videos.toml` (a video without a timestamps file
+  needs **Frames per second**, as when the set was made), and a frame of each into
+  `frames/`. A video taken out of a set leaves the list only: its prediction and
+  report stay in the folder, but no longer count as the set's or go into the export.
 - One frame per video goes into the project's `frames/`, and the cropped frames into
   its `cache/`.
 - It runs every step as a `zephyr` command in a child process on the server. A failed
   step opens its log.
-- Its own settings (recent projects) live in your user settings, never in a project.
+- The activity log (what the app did, each command line it ran and what the commands
+  printed) is kept in the server's memory, its last 5000 entries; nothing is written.
+- The **Breathing** view plays the set's original video from the server, read as it
+  plays. The video is placed on the trace by the frame numbers in the prediction and
+  the frame count and duration in the video file, never by a frame rate.
+- A set's name is its folder's: letters, digits, `.`, `_` and `-`, starting and ending
+  with a letter or digit, and not a name Windows keeps for a device (`con`, `nul`,
+  `com1`…).
+- Its own settings (the five most recent projects, and when each was opened) live in
+  your user settings, never in a project.
 
 It asks before it:
 
