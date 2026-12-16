@@ -1,4 +1,4 @@
-import { useApp } from "@/store";
+import { currentSet, resumeStep, useApp } from "@/store";
 import { openProjectFolder } from "@/lib/project";
 import { Tooltip } from "@/components/ui/tooltip";
 
@@ -57,7 +57,7 @@ export function Welcome({ onChooseProject }: WelcomeProps) {
           }
           title="Measure breathing in my videos"
           sub="Uses a ready-made network"
-          onClick={() => (project ? go("videos") : onChooseProject())}
+          onClick={() => (project ? go(resumeStep(currentSet(useApp.getState()))) : onChooseProject())}
         />
         <Tooltip content={<>Coming soon: use <code className="mono">zephyr gui</code> for now</>}>
           <span className="block" tabIndex={0}>

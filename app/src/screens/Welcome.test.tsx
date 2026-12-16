@@ -29,6 +29,15 @@ describe("Welcome", () => {
     expect(useApp.getState().setName).toBe("2024-06");
   });
 
+  it("with a project open already, Measure picks its set up where it was left", async () => {
+    render(<AppShell />);
+    fireEvent.click(await screen.findByText("df-side-camera"));
+    await waitFor(() => expect(useApp.getState().screen).toBe("snout"));
+    useApp.getState().go("welcome");
+    fireEvent.click(await screen.findByText("Measure breathing in my videos"));
+    await waitFor(() => expect(useApp.getState().screen).toBe("snout"));
+  });
+
   it("shows the token page when the server refuses the token", async () => {
     const { setToken } = await import("@/lib/api");
     setToken("wrong");
