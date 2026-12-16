@@ -320,7 +320,12 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
         <span className="min-w-0 truncate text-dim" title={row?.video}>
           {row?.label}
         </span>
-        {row?.by === "auto" && !row.excluded && <span className="whitespace-nowrap text-[11.5px] text-warn">Placed automatically</span>}
+        {row?.by === "auto" && !row.excluded && (
+          // Shrinks first, so the controls on the right stay in the bar beside Settings' panel.
+          <span className="min-w-0 truncate text-[11.5px] text-warn" title="Placed automatically">
+            Placed automatically
+          </span>
+        )}
         <span className="flex-1" />
         {missing > 0 && (
           <Button size="sm" disabled={!!busy} onClick={() => void prepare()} title="Cache one frame of each video without one (annotate --prepare)">
