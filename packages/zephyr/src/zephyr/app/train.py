@@ -306,6 +306,7 @@ def experiment_summary(training: Training, path: Path, owners=None) -> dict:
         "output_dir": None,
         "inside": True,
         "runs": {"real": 0, "smoke": 0, "trained": 0, "scored": 0},
+        "machine": None,
     }
     try:
         experiment = load(Experiment, path)

@@ -290,6 +290,10 @@ def test_a_smoke_run_through_the_api(client, data):
     started = client.post("/api/train/runs", json=body | {"confirm_cache": True})
     record = finished(client, started)
     assert [j.command for j in record.jobs] == ["preprocess", "run"]
+    shown = ok(client.get(f"/api/jobs/{record.id}/snippets"))["snippets"]
+    assert (
+        shown and {"epoch", "clips"} <= set(shown[0]) and shown[0]["clips"][0]["signal"]
+    )
     runs = ok(client.get("/api/train/runs"))
     assert len(runs) == 1
     run = runs[0]
