@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>zephyr: label editor, two options</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: var(--background, #fff); color: var(--foreground, #171717);
+         font-family: var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); }
+  h2 { font-size: 15px; font-weight: 600; margin: 22px 0 4px; }
+  h2:first-child { margin-top: 0; }
+  p.lede { font-size: 13px; margin: 0 0 10px; color: var(--muted-foreground, #666); max-width: 78ch; }
+  .scroll { overflow-x: auto; }
+
+  /* The mock keeps the app's own fixed palette. */
+  .frame { background: #08090A; padding: 16px; border-radius: var(--radius, 8px); min-width: 980px; box-sizing: border-box; }
+  .win { --bg:#0D0E10; --panel:#15171A; --raise:#1D2024; --line:#272B30; --text:#E9ECEF; --dim:#8A9199;
+         --faint:#5B626A; --acc:#6CC4FF; --good:#4CC98A; --poor:#F0706A; --warn:#F2B950;
+         background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+         font: 12px/1.35 "IBM Plex Sans", system-ui, sans-serif; overflow: hidden;
+         display: grid; grid-template-rows: 40px 1fr 24px; height: 560px; }
+  .win * { box-sizing: border-box; }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  .menubar { display: flex; align-items: center; gap: 14px; padding: 0 12px; background: var(--panel);
+             border-bottom: 1px solid var(--line); }
+  .menubar b { font-weight: 600; font-size: 13.5px; margin-right: 6px; }
+  .menubar span { color: var(--dim); }
+  .menubar .right { margin-left: auto; color: var(--dim); }
+  .status { display: flex; align-items: center; gap: 16px; padding: 0 12px; background: var(--panel);
+            border-top: 1px solid var(--line); color: var(--faint); font-size: 11px; }
+  .rail { background: var(--panel); border-right: 1px solid var(--line); padding: 10px 0; }
+  .rail div { padding: 7px 14px; color: var(--dim); display: flex; gap: 8px; align-items: center; }
+  .rail div i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--faint); flex: none; }
+  .rail div.done i { background: var(--good); border-color: var(--good); }
+  .rail div.on { color: var(--text); background: var(--raise); box-shadow: inset 2px 0 0 var(--acc); }
+  .rail div.on i { background: var(--acc); border-color: var(--acc); }
+  .rail small { display: block; padding: 12px 14px 4px; color: var(--faint); font-size: 10.5px; }
+
+  .btn { border: 1px solid var(--line); background: var(--raise); color: var(--text); border-radius: 4px;
+         padding: 4px 10px; font: inherit; white-space: nowrap; }
+  .btn.pri { background: var(--acc); border-color: var(--acc); color: #07212F; font-weight: 500; }
+  .btn.ghost { background: transparent; color: var(--dim); }
+  .kbd { color: var(--faint); font-size: 10.5px; margin-left: 5px; }
+  .field { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 4px;
+           padding: 3px 6px; font: inherit; min-width: 0; }
+  .chip { font-size: 10.5px; padding: 0 5px; border-radius: 3px; border: 1px solid var(--line); color: var(--dim); }
+  .chip.inc { color: var(--good); border-color: #2c5a44; }
+  .chip.exc { color: var(--poor); border-color: #6a3836; }
+  .vid { display: flex; align-items: center; gap: 6px; padding: 5px 10px; color: var(--dim); }
+  .vid .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vid.on { background: var(--raise); color: var(--text); }
+  .vid .ok { color: var(--good); width: 10px; }
+  .track { position: relative; border-bottom: 1px solid var(--line); min-height: 0; }
+  .track svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .track label { position: absolute; left: 8px; top: 4px; color: var(--faint); font-size: 10.5px; z-index: 1; }
+
+  /* A */
+  .a .body { display: grid; grid-template-columns: 124px 200px 1fr 104px; min-height: 0; }
+  .a .list { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .a .list header { display: flex; align-items: center; padding: 8px 10px; color: var(--dim); border-bottom: 1px solid var(--line); }
+  .a .list header .btn { margin-left: auto; padding: 2px 7px; font-size: 11px; }
+  .a .main { display: grid; grid-template-rows: 34px 1fr 42px; min-width: 0; min-height: 0; }
+  .a .head { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+  .a .head .nm { font-weight: 500; }
+  .a .head .num b { font-weight: 500; }
+  .a .head .num { color: var(--dim); }
+  .a .head .win-len { margin-left: auto; color: var(--dim); display: flex; gap: 6px; align-items: center; }
+  .a .tracks { display: grid; grid-template-rows: 2.2fr 1.6fr 1fr 44px; min-height: 0; }
+  .a .acts { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--panel); }
+  .a .acts .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+  .a .acts .nav { margin-left: auto; display: flex; gap: 6px; }
+  .a .tools { border-left: 1px solid var(--line); background: var(--panel); padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .a .tools .btn { text-align: left; background: transparent; color: var(--dim); }
+  .a .tools small { color: var(--faint); font-size: 10.5px; padding: 2px 2px 4px; }
+
+  /* B */
+  .b .body { display: grid; grid-template-columns: 124px 238px 1fr 206px; min-height: 0; }
+  .b .tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); }
+  .b .tabs span { padding: 4px 10px; color: var(--dim); border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0; }
+  .b .tabs span.on { color: var(--text); background: var(--raise); border-color: var(--line); }
+  .b .left { border-right: 1px solid var(--line); display: grid; grid-template-rows: auto 106px auto auto 1fr auto auto; min-height: 0; }
+  .b .vids { overflow: hidden; border-bottom: 1px solid var(--line); }
+  .b .checks { display: flex; gap: 12px; padding: 6px 10px; color: var(--dim); }
+  .b .checks i { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--faint); border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .b .checks i.c { background: var(--acc); border-color: var(--acc); }
+  .b table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .b th { text-align: left; color: var(--faint); font-weight: 400; padding: 3px 10px; border-bottom: 1px solid var(--line); }
+  .b td { padding: 2px 10px; color: var(--dim); }
+  .b td.r, .b th.r { text-align: right; }
+  .b .ev { overflow: hidden; min-height: 0; }
+  .b .marks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 8px 4px; border-top: 1px solid var(--line); }
+  .b .marks .btn { padding: 4px 2px; text-align: center; font-size: 11px; }
+  .b .nav2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 0 8px 8px; }
+  .b .nav2 .btn { text-align: center; }
+  .b .main { display: grid; grid-template-rows: 54px 30px 2fr 1.6fr 1fr 44px; min-width: 0; min-height: 0; }
+  .b .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .b .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 3px 7px; overflow: hidden; }
+  .b .tile small { color: var(--faint); font-size: 9.5px; white-space: nowrap; }
+  .b .tile b { display: block; font-size: 15px; font-weight: 500; }
+  .b .ctl { display: flex; align-items: center; gap: 6px; padding: 0 8px; border-bottom: 1px solid var(--line); color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; }
+  .b .ctl .field { display: inline-block; width: 30px; height: 18px; padding: 1px 4px; font-size: 10.5px; flex: none; }
+  .b .ctl .field.w { width: 46px; } .b .ctl .field.mono { width: 38px; }
+  .b .side { border-left: 1px solid var(--line); display: grid; grid-template-rows: 1fr 1fr 1fr auto auto; min-height: 0; }
+  .b .hist { position: relative; border-bottom: 1px solid var(--line); min-height: 0; }
+  .b .hist svg { position: absolute; left: 8px; right: 8px; top: 18px; bottom: 6px; width: calc(100% - 16px); height: calc(100% - 24px); }
+  .b .hist label { position: absolute; left: 8px; top: 3px; color: var(--faint); font-size: 10px; }
+  .b .reset { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .b .reset .btn { width: 100%; text-align: center; font-size: 11px; }
+  .b .det { padding: 6px 8px 8px; display: grid; grid-template-columns: 1fr 64px; gap: 4px 6px; align-items: center; font-size: 11px; color: var(--dim); }
+  .b .det .full { grid-column: 1 / -1; }
+  .b .det small { color: var(--faint); font-size: 9.5px; }
+  .b .det .field { padding: 2px 5px; font-size: 11px; width: 100%; }
+</style>
+</head>
+<body>
+
+<h2>A. Sparse: the trace and the marking tools, everything else on demand</h2>
+<p class="lede">One job on screen: look at the sensor trace, mark the video. Events, spans, distributions, the detector and the all-videos table each open as a panel from the right and close again.</p>
+<div class="scroll"><div class="frame">
+<div class="win a">
+  <div class="menubar"><b>zephyr</b><span>File</span><span>Edit</span><span>View</span><span>Help</span><span class="right mono">mouse-breathing / clips.toml</span></div>
+  <div class="body">
+    <div class="rail">
+      <div class="done"><i></i>Videos</div><div class="done"><i></i>Snout</div><div class="on"><i></i>Labels</div>
+      <div><i></i>Split</div><div><i></i>Train</div><div><i></i>Results</div>
+    </div>
+    <div class="list">
+      <header>6 videos, 2 reviewed <button class="btn ghost">Table</button></header>
+      <div class="vid on"><span class="ok">✓</span><span class="n mono">789903_10-29</span><span class="chip inc">include</span></div>
+      <div class="vid"><span class="ok">✓</span><span class="n mono">789907_10-23</span><span class="chip inc">include</span></div>
+      <div class="vid"><span class="ok"></span><span class="n mono">789917_10-22</span><span class="chip">unset</span></div>
+      <div class="vid"><span class="ok"></span><span class="n mono">794591_10-14</span><span class="chip">unset</span></div>
+      <div class="vid"><span class="ok"></span><span class="n mono">798279_10-20</span><span class="chip exc">exclude</span></div>
+      <div class="vid"><span class="ok"></span><span class="n mono">806527_10-24</span><span class="chip">unset</span></div>
+    </div>
+    <div class="main">
+      <div class="head">
+        <span class="nm mono">789903_10-29</span>
+        <span class="num"><b class="mono" style="color:var(--text)">1,508</b> inhales</span>
+        <span class="num"><b class="mono" style="color:var(--text)">5.20 Hz</b> mean</span>
+        <span class="num"><b class="mono" style="color:var(--text)">0</b> out of band</span>
+        <span class="win-len">Window <span class="field mono">10 s</span></span>
+      </div>
+      <div class="tracks">
+        <div class="track"><label>sensor, with detected inhales</label><svg data-p="raw" data-span="1" preserveAspectRatio="none"></svg></div>
+        <div class="track"><label>processed</label><svg data-p="proc" data-span="1" preserveAspectRatio="none"></svg></div>
+        <div class="track"><label>rate (Hz)</label><svg data-p="rate" preserveAspectRatio="none"></svg></div>
+        <div class="track" style="border-bottom:0"><svg data-p="over" preserveAspectRatio="none"></svg></div>
+      </div>
+      <div class="acts">
+        <button class="btn">Include</button><button class="btn">Exclude</button>
+        <button class="btn pri">Reviewed<span class="kbd" style="color:#07212F">Ctrl+R</span></button>
+        <span class="sep"></span>
+        <button class="btn ghost">Exclude span<span class="kbd">X</span></button>
+        <button class="btn ghost">Include span</button>
+        <span class="nav"><button class="btn">‹ P</button><button class="btn">N ›</button></span>
+      </div>
+    </div>
+    <div class="tools">
+      <small>Open a panel</small>
+      <button class="btn">Events</button><button class="btn">Spans</button>
+      <button class="btn">Distributions</button><button class="btn">Detector</button>
+      <button class="btn">Suggestions</button>
+    </div>
+  </div>
+  <div class="status"><span>wheel: zoom</span><span>drag: pan</span><span>X: span start and end</span><span>right-click: delete span</span><span style="margin-left:auto">saved</span></div>
+</div>
+</div></div>
+
+<h2>B. Everything visible, as in the desktop app</h2>
+<p class="lede">The same controls the Qt label editor shows at once: the event table, the five counts, axis limits, three distributions and the detector's parameters, in the new theme.</p>
+<div class="scroll"><div class="frame">
+<div class="win b">
+  <div class="menubar"><b>zephyr</b><span>File</span><span>Edit</span><span>View</span><span>Help</span><span class="right mono">mouse-breathing / clips.toml</span></div>
+  <div class="body">
+    <div class="rail">
+      <div class="done"><i></i>Videos</div><div class="done"><i></i>Snout</div><div class="on"><i></i>Labels</div>
+      <div><i></i>Split</div><div><i></i>Train</div><div><i></i>Results</div>
+    </div>
+    <div class="left">
+      <div class="tabs"><span class="on">Editor</span><span>Methods</span><span>Selection</span></div>
+      <div class="vids">
+        <div class="vid on"><span class="n mono">789903_10-29</span><span class="chip inc">include</span></div>
+        <div class="vid"><span class="n mono">789907_10-23</span><span class="chip inc">include</span></div>
+        <div class="vid"><span class="n mono">789917_10-22</span><span class="chip">unset</span></div>
+        <div class="vid"><span class="n mono">794591_10-14</span><span class="chip">unset</span></div>
+      </div>
+      <div class="tabs"><span class="on">Events</span><span>Spans</span></div>
+      <div class="checks"><span><i class="c"></i>inhale</span><span><i class="c"></i>exhale</span><span><i></i>violations</span></div>
+      <div class="ev"><table class="mono">
+        <tr><th>time</th><th>kind</th><th class="r">rate</th></tr>
+        <tr><td>4048148.76</td><td>inhale</td><td class="r">6.58</td></tr><tr><td>4048148.81</td><td>exhale</td><td></td></tr>
+        <tr><td>4048148.91</td><td>inhale</td><td class="r">8.33</td></tr><tr><td>4048148.95</td><td>exhale</td><td></td></tr>
+        <tr><td>4048149.03</td><td>inhale</td><td class="r">4.03</td></tr><tr><td>4048149.08</td><td>exhale</td><td></td></tr>
+        <tr><td>4048149.28</td><td>inhale</td><td class="r">3.16</td></tr><tr><td>4048149.34</td><td>exhale</td><td></td></tr>
+        <tr><td>4048149.60</td><td>inhale</td><td class="r">2.40</td></tr><tr><td>4048149.66</td><td>exhale</td><td></td></tr>
+        <tr><td>4048150.01</td><td>inhale</td><td class="r">5.68</td></tr><tr><td>4048150.06</td><td>exhale</td><td></td></tr>
+        <tr><td>4048150.19</td><td>inhale</td><td class="r">2.58</td></tr><tr><td>4048150.24</td><td>exhale</td><td></td></tr>
+      </table></div>
+      <div class="marks"><button class="btn">Unset</button><button class="btn">Include</button><button class="btn">Exclude</button><button class="btn pri">Reviewed</button></div>
+      <div class="nav2"><button class="btn">‹</button><button class="btn">›</button></div>
+    </div>
+    <div class="main">
+      <div class="tiles">
+        <div class="tile"><small>inhales</small><b class="mono">1508</b></div>
+        <div class="tile"><small>mean rate</small><b class="mono">5.20 Hz</b></div>
+        <div class="tile"><small>out of band</small><b class="mono">0</b></div>
+        <div class="tile"><small>inhale &gt; inhale</small><b class="mono">0</b></div>
+        <div class="tile"><small>exhale &gt; exhale</small><b class="mono">0</b></div>
+      </div>
+      <div class="ctl">This video <span class="field w">unset</span> Window (s) <span class="field mono">10.0</span>
+        y: raw <span class="field"></span><span class="field"></span> proc <span class="field"></span><span class="field"></span>
+        rate <span class="field"></span><span class="field"></span> amp <span class="field"></span><span class="field"></span></div>
+      <div class="track"><label>raw</label><svg data-p="raw" data-ex="1" preserveAspectRatio="none"></svg></div>
+      <div class="track"><label>processed (z)</label><svg data-p="proc" data-ex="1" preserveAspectRatio="none"></svg></div>
+      <div class="track"><label>rate (Hz), raw amplitude, out of band</label><svg data-p="rate" data-amp="1" preserveAspectRatio="none"></svg></div>
+      <div class="track" style="border-bottom:0"><svg data-p="over" preserveAspectRatio="none"></svg></div>
+    </div>
+    <div class="side">
+      <div class="hist"><label>instantaneous breathing rate (Hz)</label><svg data-p="hist" data-k="1" preserveAspectRatio="none"></svg></div>
+      <div class="hist"><label>inhale to exhale (s)</label><svg data-p="hist" data-k="2" preserveAspectRatio="none"></svg></div>
+      <div class="hist"><label>exhale to inhale (s)</label><svg data-p="hist" data-k="3" preserveAspectRatio="none"></svg></div>
+      <div class="reset"><button class="btn">Reset band to 2-15 Hz</button></div>
+      <div class="det">
+        <small class="full">Detector</small>
+        <span class="field full mono">adaptive_prominence</span>
+        <span class="mono">highpass_hz</span><span class="field mono">1.0</span>
+        <span class="mono">distance_s</span><span class="field mono">0.05</span>
+        <span class="mono">prominence_frac</span><span class="field mono">0.2</span>
+        <span class="mono">window_s</span><span class="field mono">1.5</span>
+        <button class="btn pri full" style="text-align:center">Apply to this clip</button>
+      </div>
+    </div>
+  </div>
+  <div class="status"><span>wheel: zoom</span><span>shift+wheel: pan</span><span>drag: pan</span><span>X: span start/end</span><span>right-click: delete span</span><span>N/P: clip</span></div>
+</div>
+</div></div>
+
+<script>
+(function () {
+  var NS = "http://www.w3.org/2000/svg", W = 1000, H = 100;
+  var C = { acc: "#6CC4FF", good: "#4CC98A", poor: "#F0706A", warn: "#F2B950", faint: "#5B626A", line: "#272B30" };
+  function rng(seed) { var s = seed; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+  function el(svg, tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; }
+  // One breathing-like signal shared by every plot: a phase that speeds up and slows down.
+  var r = rng(7), N = 1000, y = [], inh = [], exh = [], rates = [], phase = 0, f = 5, last = -1, amp = 0.9, cyc = -1;
+  for (var i = 0; i < N; i++) {
+    if (i % 60 === 0) f = 3.2 + r() * 4.5;
+    var quiet = i > 430 && i < 520, before = phase;
+    phase += (quiet ? f * 1.5 : f) * 2 * Math.PI / 420;
+    var c = Math.floor(phase / (2 * Math.PI));
+    if (c !== cyc) { cyc = c; amp = quiet ? 0.22 : 0.75 + 0.25 * r(); }
+    var s = Math.sin(phase);
+    y.push((s > 0 ? Math.pow(s, 0.6) : -Math.pow(-s, 1.4)) * amp);
+    var a = (before + Math.PI * 1.5) % (2 * Math.PI), b = (phase + Math.PI * 1.5) % (2 * Math.PI);
+    if (b < a) { inh.push(i); if (last >= 0) rates.push([last, i, 42 / (i - last) * 10]); last = i; }
+    var a2 = (before + Math.PI * 0.5) % (2 * Math.PI), b2 = (phase + Math.PI * 0.5) % (2 * Math.PI);
+    if (b2 < a2) exh.push(i);
+  }
+  function path(vals, top, bot, drift) {
+    var d = "";
+    for (var i = 0; i < vals.length; i++) {
+      var yy = top + (1 - (vals[i] + 1) / 2) * (bot - top) + (drift ? Math.sin(i / 160) * 5 : 0);
+      d += (i ? "L" : "M") + (i * W / (vals.length - 1)).toFixed(1) + " " + yy.toFixed(1);
+    }
+    return d;
+  }
+  function line(svg, d, colour, width) { el(svg, "path", { d: d, fill: "none", stroke: colour, "stroke-width": width || 1.2, "vector-effect": "non-scaling-stroke" }); }
+  document.querySelectorAll("svg[data-p]").forEach(function (svg) {
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    var p = svg.dataset.p;
+    if (p === "raw" || p === "proc") {
+      if (svg.dataset.span) {
+        el(svg, "rect", { x: 430, y: 0, width: 90, height: H, fill: "rgba(240,112,106,0.13)" });
+        el(svg, "rect", { x: 430, y: 0, width: 1.5, height: H, fill: C.poor });
+        el(svg, "rect", { x: 519, y: 0, width: 1.5, height: H, fill: C.poor });
+      }
+      line(svg, path(y, 26, 92, p === "raw"), p === "raw" ? "#C9D1D9" : C.acc);
+      inh.forEach(function (i) { el(svg, "rect", { x: i - 0.8, y: 17, width: 2, height: 8, fill: C.good }); });
+      if (svg.dataset.ex) exh.forEach(function (i) { el(svg, "rect", { x: i - 0.8, y: 93, width: 1.6, height: 6, fill: C.poor }); });
+    } else if (p === "rate") {
+      el(svg, "rect", { x: 0, y: 30, width: W, height: 52, fill: "rgba(76,201,138,0.07)" });
+      var d = "";
+      rates.forEach(function (b, k) {
+        var yy = 92 - Math.min(b[2], 12) / 12 * 66;
+        d += (k ? "L" : "M") + b[0] + " " + yy.toFixed(1) + "L" + b[1] + " " + yy.toFixed(1);
+      });
+      line(svg, d, C.acc, 1.3);
+      if (svg.dataset.amp) {
+        var a = "", q = rng(3);
+        for (var i = 0; i <= 50; i++) a += (i ? "L" : "M") + i * 20 + " " + (40 + Math.sin(i / 5) * 18 + q() * 10).toFixed(1);
+        line(svg, a, "#B79CFF", 1);
+      }
+    } else if (p === "over") {
+      var q2 = rng(11);
+      for (var i = 0; i < 250; i++) { var h = 12 + q2() * 26; el(svg, "rect", { x: i * 4, y: 50 - h, width: 3, height: h * 2, fill: "#3A4149" }); }
+      el(svg, "rect", { x: 0, y: 4, width: 34, height: 92, fill: "rgba(108,196,255,0.18)", stroke: C.acc, "stroke-width": 1, "vector-effect": "non-scaling-stroke" });
+    } else if (p === "hist") {
+      var k = +svg.dataset.k, q3 = rng(20 + k), n = 26, peak = k === 1 ? 7 : k === 2 ? 5 : 11, wdt = k === 2 ? 2.2 : 5;
+      for (var i = 0; i < n; i++) {
+        var hh = Math.exp(-Math.pow((i - peak) / wdt, 2)) * 84 * (0.8 + q3() * 0.3) + (i > peak ? 6 * Math.exp(-(i - peak) / 6) : 0);
+        el(svg, "rect", { x: i * W / n + 2, y: 98 - hh, width: W / n - 4, height: hh, fill: C.acc, opacity: 0.8 });
+      }
+      el(svg, "rect", { x: peak * W / n + W / n / 2, y: 2, width: 3, height: 96, fill: "#E9ECEF" });
+      el(svg, "rect", { x: 0, y: 98, width: W, height: 1.5, fill: C.line });
+    }
+  });
+})();
+</script>
+</body>
+</html>
