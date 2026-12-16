@@ -57,8 +57,10 @@ describe("jobs", () => {
     const app = useApp.getState();
     app.upsertJob(job("running"));
     expect(useApp.getState().logOpen).toBe(false);
+    app.setLogFilter("warnings");
     app.upsertJob(job("failed"));
     expect(useApp.getState().logOpen).toBe(true);
+    expect(useApp.getState().logFilter).toBe("all");
     expect(useApp.getState().logJob).toBe("j1");
     expect(useApp.getState().jobId).toBe("j1");
   });

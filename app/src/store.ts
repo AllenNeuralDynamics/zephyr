@@ -170,6 +170,7 @@ export const useApp = create<AppState>()((set) => ({
         jobId: i < 0 || failed ? job.id : s.jobId,
         logOpen: failed ? true : s.logOpen,
         logJob: failed ? job.id : s.logJob,
+        logFilter: failed ? "all" : s.logFilter,
       };
     }),
   setJobs: (jobs) => set((s) => ({ jobs, jobId: s.jobId ?? jobs[0]?.id ?? null })),
@@ -177,7 +178,8 @@ export const useApp = create<AppState>()((set) => ({
   showJob: (jobId) => set({ jobId }),
   setLogOpen: (logOpen) => set({ logOpen }),
   setLogFilter: (logFilter) => set({ logFilter }),
-  showJobLog: (logJob) => set((s) => ({ logJob, logOpen: true, jobId: logJob ?? s.jobId })),
+  showJobLog: (logJob) =>
+    set((s) => ({ logJob, logOpen: true, jobId: logJob ?? s.jobId, logFilter: logJob === null ? s.logFilter : "all" })),
   setHints: (hints) => set({ hints }),
   setNotice: (notice) => set({ notice }),
 }));

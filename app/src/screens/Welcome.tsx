@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Tooltip } from "@/components/ui/tooltip";
 import { openProjectFolder } from "@/lib/project";
 import type { Recent } from "@/lib/types";
@@ -11,6 +11,10 @@ export const RECENT_SHOWN = 5;
 
 const ENTRY = "[data-entry]";
 
+/** Below this canvas height (a short window with the log open) entries drop their second line. */
+export const COMPACT_BELOW = 480;
+const Compact = createContext(false);
+
 function Icon({ d, stroke = "var(--accent)" }: { d: string; stroke?: string }) {
   return (
     <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true" className="flex-none">
@@ -20,7 +24,7 @@ function Icon({ d, stroke = "var(--accent)" }: { d: string; stroke?: string }) {
 }
 
 const choice =
-  "flex w-full items-center gap-3 rounded-lg border border-line bg-panel px-3.5 py-3 text-left text-[13.5px] text-text";
+  "flex w-full items-center gap-3 rounded-lg border border-line bg-panel px-3.5 text-left text-[13.5px] text-text";
 
 function Choice({
   icon,
@@ -35,18 +39,19 @@ function Choice({
   onClick?: () => void;
   disabled?: boolean;
 }) {
+  const compact = useContext(Compact);
   return (
     <button
       type="button"
       data-entry={disabled ? undefined : ""}
       onClick={onClick}
       disabled={disabled}
-      className={`${choice} enabled:hover:border-accent disabled:opacity-55`}
+      className={`${choice} ${compact ? "py-2" : "py-3"} enabled:hover:border-accent disabled:opacity-55`}
     >
       {icon}
       <span>
         {title}
-        <span className="block text-[12px] text-dim">{sub}</span>
+        {!compact && <span className="block text-[12px] text-dim">{sub}</span>}
       </span>
     </button>
   );
@@ -83,6 +88,8 @@ export function Welcome({ onChooseProject }: WelcomeProps) {
   const project = useApp((s) => s.project);
   const go = useApp((s) => s.go);
   const list = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLElement>(null);
+  const [compact, setCompact] = useState(false);
   const recent = (session?.recent ?? []).slice(0, RECENT_SHOWN);
 
   useEffect(() => {
@@ -93,7 +100,8 @@ export function Welcome({ onChooseProject }: WelcomeProps) {
       if (!entries.length) return;
       const at = entries.indexOf(document.activeElement as HTMLElement);
       const down = e.key === "ArrowDown";
-      const next = at < 0 ? (down ? 0 : entries.length - 1) : Math.min(entries.length - 1, Math.max(0, at + (down ? 1 : -1)));
+      const next =
+        at < 0 ? (down ? 0 : entries.length - 1) : Math.min(entries.length - 1, Math.max(0, at + (down ? 1 : -1)));
       e.preventDefault();
       entries[next]!.focus();
     };
@@ -101,47 +109,72 @@ export function Welcome({ onChooseProject }: WelcomeProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const measure = () => setCompact(el.clientHeight > 0 && el.clientHeight < COMPACT_BELOW);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <section
-      className="chrome grid h-full place-items-center overflow-hidden"
-      style={{ background: "radial-gradient(ellipse at 50% 40%, #16191D 0, var(--bg) 70%)" }}
-    >
-      <div ref={list} className="grid w-[min(400px,92%)] gap-2">
-        <h1 className="m-0 mb-2 text-[22px] font-semibold">I want to…</h1>
-        <Choice
-          icon={<Icon d="M1 10c3 0 3-8 6-8s3 16 6 16 3-12 6-12 3 4 6 4" />}
-          title="Measure breathing in my videos"
-          sub="Uses a network you already have"
-          onClick={() => (project ? go(resumeStep(currentSet(useApp.getState()))) : onChooseProject())}
-        />
-        <Tooltip content={<>Coming soon: use <code className="mono">zephyr gui</code> for now</>}>
-          <span className="block rounded-lg" tabIndex={0} data-entry="">
-            <Choice
-              disabled
-              icon={<Icon d="M2 17 9 10l5 4 10-11" stroke="var(--dim)" />}
-              title="Train a network on my setup"
-              sub="Needs recordings with a breathing sensor"
-            />
-          </span>
-        </Tooltip>
-        {recent.length > 0 && (
-          <div role="group" aria-label="Resume a project" className="overflow-hidden rounded-lg border border-line bg-panel">
-            <div className="flex items-center gap-3 px-3.5 py-3 text-[13.5px]">
-              <Icon d="M13 4a6.5 6.5 0 1 1-6.2 4.5M6 3v6h6" stroke="var(--dim)" />
-              Resume a project
+    <Compact.Provider value={compact}>
+      <section
+        ref={canvas}
+        className="chrome grid h-full place-items-center overflow-y-auto"
+        style={{ background: "radial-gradient(ellipse at 50% 40%, #16191D 0, var(--bg) 70%)" }}
+      >
+        <div ref={list} className="grid w-[min(400px,92%)] gap-2">
+          <h1 className={compact ? "m-0 text-[18px] font-semibold" : "m-0 mb-2 text-[22px] font-semibold"}>
+            I want to…
+          </h1>
+          <Choice
+            icon={<Icon d="M1 10c3 0 3-8 6-8s3 16 6 16 3-12 6-12 3 4 6 4" />}
+            title="Measure breathing in my videos"
+            sub="Uses a network you already have"
+            onClick={() => (project ? go(resumeStep(currentSet(useApp.getState()))) : onChooseProject())}
+          />
+          <Tooltip
+            content={
+              <>
+                Coming soon: use <code className="mono">zephyr gui</code> for now
+              </>
+            }
+          >
+            <span className="block rounded-lg" tabIndex={0} data-entry="">
+              <Choice
+                disabled
+                icon={<Icon d="M2 17 9 10l5 4 10-11" stroke="var(--dim)" />}
+                title="Train a network on my setup"
+                sub="Needs recordings with a breathing sensor"
+              />
+            </span>
+          </Tooltip>
+          {recent.length > 0 && (
+            <div
+              role="group"
+              aria-label="Resume a project"
+              className="overflow-hidden rounded-lg border border-line bg-panel"
+            >
+              <div className={`flex items-center gap-3 px-3.5 text-[13.5px] ${compact ? "py-2" : "py-3"}`}>
+                <Icon d="M13 4a6.5 6.5 0 1 1-6.2 4.5M6 3v6h6" stroke="var(--dim)" />
+                Resume a project
+              </div>
+              {recent.map((r) => (
+                <RecentRow key={r.path} recent={r} />
+              ))}
             </div>
-            {recent.map((r) => (
-              <RecentRow key={r.path} recent={r} />
-            ))}
-          </div>
-        )}
-        <Choice
-          icon={<Icon d="M3 6h7l2 2h11v9H3z" stroke="var(--dim)" />}
-          title="Open a project…"
-          sub="Choose its folder"
-          onClick={onChooseProject}
-        />
-      </div>
-    </section>
+          )}
+          <Choice
+            icon={<Icon d="M3 6h7l2 2h11v9H3z" stroke="var(--dim)" />}
+            title="Open a project…"
+            sub="Choose its folder"
+            onClick={onChooseProject}
+          />
+        </div>
+      </section>
+    </Compact.Provider>
   );
 }

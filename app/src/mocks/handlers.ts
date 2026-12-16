@@ -270,6 +270,9 @@ export function createHandlers(state = new MockState()) {
           state.logListeners.delete(listener);
         }
       };
+      // One app per mock: a new stream replaces the old one (MSW does not say when a
+      // page closed its EventSource, and writing to a closed one logs an error).
+      state.logListeners.clear();
       state.logListeners.add(listener);
       request.signal.addEventListener("abort", () => state.logListeners.delete(listener));
     });
