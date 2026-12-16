@@ -90,6 +90,14 @@ export function measureHandlers(state: MockState) {
       return ranged(request, measureMock.undecodable.has(stem) ? garbage : await faceBytes());
     }),
 
+    // The mock's video is an ordinary MP4: the browser reads it whole.
+    http.get(`${API}/measure/sets/:name/videos/:stem/fragments`, ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      const set = state.set(String(params.name));
+      if (!set?.videos.some((v) => v.stem === String(params.stem))) return err(404, "No such video");
+      return HttpResponse.json(null);
+    }),
+
     http.get(`${API}/measure/sets/:name/videos/:stem/clock`, ({ request, params }) => {
       if (!authed(request)) return err(401, "Open the link zephyr app printed");
       const stem = String(params.stem);

@@ -53,6 +53,11 @@ export type Clock = {            // maps trace time to the original video, witho
   frames: number;         // the container's frame count
   t: number[]; frame: number[];   // at most 2000 points of (trace time, frame index) from the prediction's `frame` column
 };
+export type Fragments = {       // a fragmented MP4's pieces, which the client fetches itself (Media Source Extensions)
+  mime: string;                 // 'video/mp4; codecs="avc1.64002a"'
+  init: [number, number];       // byte range [start, end) of ftyp + moov
+  fragments: [number, number, number][];   // [decode time in seconds, start byte, end byte) per moof + mdat, in file order
+};
 export type Quality = {
   has_reference: boolean; split: boolean; good_f1: number;
   measures: { name: string; label: string;          // SHOWN first

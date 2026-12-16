@@ -47,6 +47,7 @@ from ..rates import breath_rates
 from ..signal import trace_events
 from .decimate import envelope, means
 from .files import checked_path
+from .mp4 import fragments
 from .state import PREDICTION_SUFFIX, VIDEO_LIST, ApiError, AppState, posix
 
 NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$")
@@ -282,6 +283,7 @@ class Sets:
         self._entries: OrderedDict = OrderedDict()
         self._videos: OrderedDict = OrderedDict()
         self._probes: OrderedDict = OrderedDict()
+        self._fragments: OrderedDict = OrderedDict()
 
     @property
     def project(self) -> Project:
@@ -522,6 +524,18 @@ class Sets:
                 ) from None
             self._remember(self._probes, key, found)
         return found
+
+    def fragments(self, video: Path) -> dict | None:
+        """Where the video's fragments are (:func:`.mp4.fragments`; cached while the
+        file is unchanged)."""
+        key = (video, _stamp(video))
+        if key in self._fragments:
+            return self._fragments[key]
+        try:
+            found = fragments(video)
+        except OSError as exc:
+            raise ApiError(400, f"cannot read {video.name}: {exc}") from None
+        return self._remember(self._fragments, key, found)
 
     def origin(self, files: SetFiles, stem: str) -> float | None:
         """Where the video's trace starts (its clock), or None before a prediction."""
@@ -924,6 +938,17 @@ def measure_router(state: AppState) -> APIRouter:
         if kind is None:
             kind = mimetypes.guess_type(video.name)[0] or "application/octet-stream"
         return FileResponse(video, media_type=kind)
+
+    @router.get("/sets/{name}/videos/{stem}/fragments")
+    def media_fragments(name: str, stem: str) -> dict | None:
+        """The byte ranges of the video's fragments when it is a fragmented MP4 (a
+        browser then fetches them itself rather than reading every one before the
+        first frame); null for any other video."""
+        files = sets.files(name)
+        video = sets.video(files, stem)
+        if not video.is_file():
+            raise ApiError(404, f"{posix(video)} is gone")
+        return sets.fragments(video)
 
     @router.get("/sets/{name}/videos/{stem}/clock")
     def clock(name: str, stem: str) -> dict:

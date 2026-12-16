@@ -470,6 +470,12 @@ type Clock = {            // maps trace time to the original video, without any 
   frames: number;         // the container's frame count
   t: number[]; frame: number[];   // at most 2000 points of (trace time, frame index) from the prediction's `frame` column
 };
+
+type Fragments = {        // a fragmented MP4's pieces (zephyr.app.mp4)
+  mime: string;           // 'video/mp4; codecs="avc1.64002a"'
+  init: [number, number]; // byte range [start, end) of ftyp + moov
+  fragments: [number, number, number][];   // [decode time in seconds, start byte, end byte) per moof + mdat, in file order
+};
 ```
 
 | Route | Does |
@@ -478,6 +484,7 @@ type Clock = {            // maps trace time to the original video, without any 
 | `GET /log/events?after=` | `text/event-stream`, `event: entry` with a `LogEntry` (its `id:` is the `seq`); only what comes next unless `after` (or `Last-Event-ID` on a reconnect) asks for the kept entries after it first |
 | `GET /measure/sets/{name}/videos/{stem}/media` | the original video file, with HTTP `Range` support, for a `<video>` element |
 | `GET /measure/sets/{name}/videos/{stem}/clock` | `Clock`; `404` before the video is predicted |
+| `GET /measure/sets/{name}/videos/{stem}/fragments` | `Fragments \| null`: a fragmented MP4 of one H.264 track lists its pieces, which the client fetches from `/media` by `Range` and feeds to Media Source Extensions (a `<video>` reading such a file itself reads every `moof` first: minutes through a tunnel); `null` for any other video, which the browser reads whole |
 | `POST /measure/sets/{name}/videos {paths, frame_rate?}` | add videos to the set's list (`clips.update_clip_list`), then `annotate --prepare`; `{job: Job}` |
 | `DELETE /measure/sets/{name}/videos/{key}` | take a video out of the set's list (its prediction files are kept); `MeasureSet` |
 

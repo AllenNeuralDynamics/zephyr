@@ -1,5 +1,5 @@
 // One typed function per route of the API contract (app/PLAN.md).
-import type { Clock } from "./types";
+import type { Clock, Fragments } from "./types";
 import type {
   ApiErrorBody,
   Job,
@@ -251,6 +251,10 @@ export const exportUrl = (name: string) => apiUrl(`${setPath(name)}/export.zip`)
 
 /** The original video file, for a `<video>` element (the server answers `Range` requests). */
 export const mediaUrl = (name: string, stem: string) => apiUrl(`${setPath(name)}/videos/${enc(stem)}/media`);
+
+/** Where a fragmented MP4's pieces are, or null for a video the browser reads whole. */
+export const getFragments = (name: string, stem: string, signal?: AbortSignal) =>
+  request<Fragments | null>("GET", `${setPath(name)}/videos/${enc(stem)}/fragments`, { signal });
 
 /** Trace time to the original video's frames; `404` before the video is predicted. */
 export const getClock = (name: string, stem: string, signal?: AbortSignal) =>

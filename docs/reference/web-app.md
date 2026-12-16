@@ -145,7 +145,12 @@ A set is a folder of the project, `predictions/<name>/`:
   printed) is kept in the server's memory, its last 5000 entries; nothing is written.
 - The **Breathing** view plays the set's original video from the server, read as it
   plays. The video is placed on the trace by the frame numbers in the prediction and
-  the frame count and duration in the video file, never by a frame rate.
+  the frame count and duration in the video file, never by a frame rate. While it
+  plays, the video is the clock: the playhead follows the frame on screen, so the
+  trace stays in step even when a slow link makes the video wait. A fragmented MP4
+  (as many recording programs write) is fetched a fragment at a time around the
+  playhead, so a long recording opens in about a second over SSH instead of being
+  read through first.
 - A set's name is its folder's: letters, digits, `.`, `_` and `-`, starting and ending
   with a letter or digit, and not a name Windows keeps for a device (`con`, `nul`,
   `com1`…).

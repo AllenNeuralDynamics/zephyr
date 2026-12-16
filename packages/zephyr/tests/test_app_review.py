@@ -158,3 +158,54 @@ def test_the_clock_maps_trace_time_to_frames_of_the_container(client, listed):
 
     (folder / "video_face_1_part_1.prediction.parquet").unlink()
     assert client.get(url).status_code == 404
+
+
+def fragmented(path, seconds: float = 3.0):
+    """An H.264 MP4 of one fragment per keyframe (every 30 frames at 60 per second), as
+    recording software writes them."""
+    import subprocess
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi"]
+        + ["-i", f"testsrc=size=64x48:rate=60:duration={seconds}"]
+        + ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30"]
+        + ["-movflags", "frag_keyframe+empty_moov+default_base_moof", str(path)],
+        check=True,
+    )
+    return path
+
+
+def test_fragments_lists_a_fragmented_mp4s_pieces(tmp_path):
+    from _synthetic import HAS_FFMPEG
+
+    from zephyr.app.mp4 import fragments
+
+    if not HAS_FFMPEG:
+        pytest.skip("needs ffmpeg")
+    video = fragmented(tmp_path / "frag.mp4")
+    found = fragments(video)
+    assert found["mime"].startswith('video/mp4; codecs="avc1.')
+    pieces = found["fragments"]
+    assert len(pieces) == 6  # 3 s, a keyframe each half second
+    assert found["init"] == [0, pieces[0][1]]
+    assert pieces[-1][2] <= video.stat().st_size  # an mfra may follow
+    for (_, _, end), (_, start, _) in zip(pieces, pieces[1:], strict=False):
+        assert end == start  # each fragment ends where the next starts
+    assert [t for t, _, _ in pieces] == pytest.approx([0, 0.5, 1, 1.5, 2, 2.5])
+    data = video.read_bytes()
+    assert data[4:8] == b"ftyp"
+    assert all(data[s + 4 : s + 8] == b"moof" for _, s, _ in pieces)
+
+
+def test_fragments_is_null_for_a_video_the_browser_reads_whole(client, listed):
+    from zephyr.app.mp4 import fragments
+
+    assert fragments(listed) is None  # an ordinary MP4: its moov indexes every frame
+    url = "/api/measure/sets/review/videos/video_face_1_part_1/fragments"
+    response = client.get(url)
+    assert response.status_code == 200 and response.json() is None
+    fragmented(listed)  # the same video, now fragmented
+    found = client.get(url).json()
+    assert found["fragments"] and found["init"][0] == 0
+    assert client.get(url.replace("face_1", "face_2")).status_code == 404
