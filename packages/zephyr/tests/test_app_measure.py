@@ -284,7 +284,8 @@ def test_the_measure_path_end_to_end(client, trained, tmp_path):
     table = pd.read_parquet(out / f"{STEMS[0]}{measure.PREDICTION_SUFFIX}")
     peaks, troughs = trace_events(table["time"].to_numpy(), table["signal"].to_numpy())
     assert (len(trace["peaks"]), len(trace["troughs"])) == (len(peaks), len(troughs))
-    assert len(trace["rate"]["t"]) == len(trace["rate"]["hz"]) <= 50
+    rate = trace["rate"]
+    assert len(rate["start"]) == len(rate["end"]) == len(rate["hz"]) <= 50
     assert all(0 <= t <= trace["duration"] for t in trace["peaks"] + trace["troughs"])
     span = client.get(
         f"/api/measure/sets/mice/videos/{STEMS[0]}/trace?t0=5&t1=6&px=1200"

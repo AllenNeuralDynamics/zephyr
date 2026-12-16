@@ -4,6 +4,7 @@ import {
   centreOn,
   clampView,
   covers,
+  envelopePath,
   fetchSpan,
   follow,
   lowerBound,
@@ -145,5 +146,52 @@ describe("nextRange", () => {
     expect(nextRange([-1, 1], [-1, 2])).toEqual([-1, 2]); // the trace would leave the plot
     expect(nextRange([-10, 10], [-1, 1])).toEqual([-1, 1]); // a quiet stretch fills it again
     expect(nextRange([-1, 1], [3, 3])).toEqual([-1, 1]);
+  });
+});
+
+describe("envelopePath", () => {
+  const isSorted = (xs: number[]) => xs.every((x, i) => i === 0 || x >= xs[i - 1]!);
+
+  it("climbs a rising slope and falls down a falling one as one line, no zigzag", () => {
+    // Two or three samples per bucket on a slope: the case that read as two lines.
+    const t = [0, 1, 2, 3];
+    const [xr, yr] = envelopePath(t, [0, 2, 4, 6], [1, 3, 5, 7]);
+    expect(yr).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(xr).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+    const [xf, yf] = envelopePath(t, [6, 4, 2, 0], [7, 5, 3, 1]);
+    expect(yf).toEqual([7, 6, 5, 4, 3, 2, 1, 0]);
+    expect(isSorted(xf)).toBe(true);
+  });
+
+  it("goes over a peak and down into a trough without doubling back", () => {
+    const [, y] = envelopePath([0, 1, 2, 3, 4], [0, 2, 3, 1, -1], [2, 3, 4, 3, 1]);
+    // Up to the peak bucket, then each bucket enters at its top on the way down.
+    expect(y).toEqual([0, 2, 2, 3, 3, 4, 3, 1, 1, -1]);
+    const steps = y.slice(1).map((v, i) => Math.sign(v! - y[i]!));
+    expect(steps.filter((d, i) => i > 0 && d !== 0 && d === -steps[i - 1]! && steps[i - 1] !== 0).length).toBe(1);
+  });
+
+  it("is the samples themselves where lo equals hi", () => {
+    expect(envelopePath([0, 0.5, 1], [1, 2, 3], [1, 2, 3])).toEqual([
+      [0, 0.5, 1],
+      [1, 2, 3],
+    ]);
+  });
+
+  it("keeps a spike one sample wide when far out", () => {
+    const n = 1000;
+    const t = Array.from({ length: n }, (_, i) => i);
+    const lo = new Array(n).fill(-1);
+    const hi = new Array(n).fill(1);
+    hi[537] = 9;
+    const [, y] = envelopePath(t, lo, hi);
+    expect(Math.max(...(y as number[]))).toBe(9);
+    expect(y.length).toBe(2 * n);
+  });
+
+  it("leaves a gap at a null bucket", () => {
+    const [x, y] = envelopePath([0, 1, 2], [0, null, 1], [0, null, 2]);
+    expect(x).toEqual([0, 1, 2, 2]);
+    expect(y).toEqual([0, null, 1, 2]);
   });
 });

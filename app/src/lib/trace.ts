@@ -208,6 +208,57 @@ export function visibleRange(
   return valueRange(lo.slice(a, b), hi.slice(a, b), tail);
 }
 
+/**
+ * One line through a min/max envelope, as uPlot data (`x` non-decreasing, `null` a
+ * gap): a bucket whose `lo` and `hi` are equal (the samples themselves) gives one
+ * point; any other gives two at its time, `lo` and `hi`, the one nearer the point
+ * before first (for the first bucket: the one farther from the next bucket), so the
+ * line climbs a rising slope and falls down a falling one without zigzagging, and a
+ * spike one sample wide still reaches its top. Drawn as a single stroke it reads as
+ * the signal at any zoom; with many samples per bucket it fills the envelope.
+ */
+export function envelopePath(
+  t: ArrayLike<number>,
+  lo: ArrayLike<number | null>,
+  hi: ArrayLike<number | null>,
+): [number[], (number | null)[]] {
+  const xs: number[] = [];
+  const ys: (number | null)[] = [];
+  let prev: number | null = null;
+  const n = t.length;
+  for (let i = 0; i < n; i++) {
+    const a = lo[i];
+    const b = hi[i];
+    const x = t[i]!;
+    if (a === null || b === null || a === undefined || b === undefined || !Number.isFinite(a) || !Number.isFinite(b)) {
+      xs.push(x);
+      ys.push(null);
+      prev = null;
+      continue;
+    }
+    if (a === b) {
+      xs.push(x);
+      ys.push(a);
+      prev = a;
+      continue;
+    }
+    let loFirst: boolean;
+    if (prev !== null) loFirst = Math.abs(prev - a) <= Math.abs(prev - b);
+    else {
+      const na = lo[i + 1];
+      const nb = hi[i + 1];
+      const next = na !== null && na !== undefined && nb !== null && nb !== undefined ? (na + nb) / 2 : null;
+      loFirst = next === null ? true : Math.abs(next - b) <= Math.abs(next - a);
+    }
+    const first: number = loFirst ? a : b;
+    const second: number = loFirst ? b : a;
+    xs.push(x, x);
+    ys.push(first, second);
+    prev = second;
+  }
+  return [xs, ys];
+}
+
 /** How far either edge of the vertical range may be from the one needed before the plot rescales, as a fraction of the needed height. */
 export const RESCALE_TOLERANCE = 0.15;
 

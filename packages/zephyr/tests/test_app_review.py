@@ -57,14 +57,20 @@ def test_the_trace_carries_the_dsp_peaks_troughs_and_the_rate(client):
     assert whole["peaks"] == pytest.approx(list(time[peaks] - ORIGIN))
     assert whole["troughs"] == pytest.approx(list(time[troughs] - ORIGIN))
     assert 55 <= len(whole["peaks"]) <= 65  # 3 Hz for 20 s
-    assert whole["rate"]["t"] == pytest.approx(list(inhales[:-1] - ORIGIN))
+    # 20 s in 1200 buckets: each breath is its own bin.
+    assert whole["rate"]["start"] == pytest.approx(list(inhales[:-1] - ORIGIN))
+    assert whole["rate"]["end"] == pytest.approx(list(inhales[1:] - ORIGIN))
     assert whole["rate"]["hz"] == pytest.approx(list(breath_rates(inhales)))
 
     span = trace(client, t0=5, t1=8, px=2)
-    for series in (span["peaks"], span["troughs"], span["rate"]["t"]):
+    for series in (span["peaks"], span["troughs"]):
         assert series and all(5 <= t <= 8 for t in series)
-    assert len(span["rate"]["t"]) == len(span["rate"]["hz"]) <= 2
-    assert span["rate"]["hz"] == pytest.approx([3.0] * len(span["rate"]["hz"]))
+    rate = span["rate"]
+    assert len(rate["start"]) == len(rate["end"]) == len(rate["hz"]) > 0
+    assert all(e > 5 and s < 8 for s, e in zip(rate["start"], rate["end"]))
+    # 3 s in 2 buckets: 16 of them are 24 s, so 15 s bins.
+    assert all(e - s == pytest.approx(15.0) for s, e in zip(rate["start"], rate["end"]))
+    assert rate["hz"] == pytest.approx([3.0] * len(rate["hz"]))
 
 
 def test_a_trace_whose_peaks_cannot_be_found_has_none(client):
@@ -74,7 +80,7 @@ def test_a_trace_whose_peaks_cannot_be_found_has_none(client):
     write_prediction(folder, signal=signal)
     found = trace(client)
     assert (found["peaks"], found["troughs"]) == ([], [])
-    assert len(found["rate"]["t"]) > 0  # from the network's inhales, not the DSP
+    assert len(found["rate"]["hz"]) > 0  # from the network's inhales, not the DSP
 
 
 def test_the_trace_route_stays_fast_on_a_long_video(client):
@@ -87,7 +93,7 @@ def test_the_trace_route_stays_fast_on_a_long_video(client):
         start = time.perf_counter()
         found = trace(client, t0=t0, t1=t0 + 30, px=1200)
         took.append(time.perf_counter() - start)
-    assert len(found["rate"]["t"]) <= 1200
+    assert len(found["rate"]["hz"]) <= 1200
     assert np.median(took) < 0.05, took
 
 

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/shell/AppShell";
 import { countTip, QualityPanel, type QualityPanelProps } from "@/components/QualityPanel";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { qualityOf, traceOf, windowsOf } from "@/mocks/signal";
+import { PAUSE, qualityOf, traceOf, windowsOf } from "@/mocks/signal";
 import { mockState, server } from "@/test/setup";
 import { startNewSet } from "@/lib/measureNav";
 import { useApp } from "@/store";
@@ -397,7 +397,19 @@ describe("mock trace", () => {
     expect(near.lo).toEqual(near.hi);
     expect(near.inhales.every((t) => t >= 10 && t <= 11)).toBe(true);
     const gaps = whole.inhales.slice(1).map((t, i) => t - whole.inhales[i]!);
+    const breathing = gaps.filter((_, i) => whole.inhales[i + 1]! <= PAUSE[0] || whole.inhales[i]! >= PAUSE[1]);
     expect(Math.min(...gaps)).toBeGreaterThan(1 / 11);
-    expect(Math.max(...gaps)).toBeLessThan(1 / 1.8);
+    expect(Math.max(...breathing)).toBeLessThan(1 / 1.8);
+    expect(Math.max(...gaps)).toBeGreaterThan(PAUSE[1] - PAUSE[0]); // the held breath
+  });
+
+  it("bins the rate as the server does: each breath zoomed in, fixed bins zoomed out, the held breath a gap", () => {
+    const near = traceOf("806527_span1", 10, 20, 1200).rate;
+    expect(near.start.length).toBeGreaterThan(10);
+    near.start.forEach((s, i) => expect(near.hz[i]).toBeCloseTo(1 / (near.end[i]! - s)));
+    const whole = traceOf("806527_span1", null, null, 1600).rate;
+    const widths = new Set(whole.start.map((s, i) => +(whole.end[i]! - s).toFixed(6)));
+    expect([...widths]).toEqual([2]);
+    expect(whole.start.some((s, i) => s >= PAUSE[0] && whole.end[i]! <= PAUSE[1])).toBe(false);
   });
 });

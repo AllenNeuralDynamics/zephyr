@@ -45,14 +45,36 @@ def test_an_empty_span_returns_empty_arrays():
     assert len(centres) == 0
 
 
-def test_means_keep_few_points_and_average_many_per_bucket():
-    from zephyr.app.decimate import means
+def test_rate_bins_are_the_breaths_when_zoomed_in():
+    from zephyr.app.decimate import rate_bins
 
-    t = np.array([0.5, 1.0, 2.0, 9.0])
-    y = np.array([1.0, 2.0, 3.0, 4.0])
-    assert [list(a) for a in means(t, y, 0.8, 9.0, 10)] == [[1, 2, 9], [2, 3, 4]]
-    t = np.arange(1000) / 10
-    found_t, found_y = means(t, 2 * t, 0, 100, 7)
-    assert len(found_t) == len(found_y) <= 7
-    assert np.allclose(found_y, 2 * found_t)  # a mean of a line stays on it
-    assert all(len(a) == 0 for a in means(t, t, 50, 40, 7))
+    onsets = np.array([0.0, 0.25, 0.75, 1.0, 4.0, 4.5])  # 1.0..4.0 is a pause
+    start, end, hz = rate_bins(onsets, 0.0, 5.0, 1000)
+    assert list(start) == [0.0, 0.25, 0.75, 4.0]
+    assert list(end) == [0.25, 0.75, 1.0, 4.5]
+    assert list(hz) == [4.0, 2.0, 4.0, 2.0]
+    start, end, hz = rate_bins(onsets, 0.5, 0.8, 1000)  # breaths touching the span
+    assert (list(start), list(end)) == ([0.25, 0.75], [0.75, 1.0])
+
+
+def test_rate_bins_widen_with_the_view_on_fixed_edges_and_keep_gaps():
+    from zephyr.app.decimate import RATE_BIN_PX, rate_bins
+
+    onsets = np.r_[np.arange(0, 30, 0.25), np.arange(40, 60, 0.5)]  # 30..40: a pause
+    px = 300  # 60 s in 300 buckets: 16 of them are 3.2 s, so 2 s bins
+    start, end, hz = rate_bins(onsets, 0.0, 60.0, px)
+    assert RATE_BIN_PX * 60 / px >= 2 > RATE_BIN_PX * 60 / px / 2.5
+    assert np.allclose(end - start, 2.0) and np.allclose(start % 2.0, 0)
+    assert np.all(np.diff(start) > 0)
+    assert not np.any((start >= 30) & (start < 40))  # the pause stays a gap
+    assert np.allclose(hz[start < 30], 4.0) and np.allclose(hz[start >= 40], 2.0)
+    # Panned by 1 s the bins keep their edges.
+    moved = rate_bins(onsets, 1.0, 61.0, px)[0]
+    assert set(moved) <= set(start) | {60.0}
+
+
+def test_rate_bins_of_too_few_onsets_or_an_empty_span_are_empty():
+    from zephyr.app.decimate import rate_bins
+
+    for args in ((np.array([1.0]), 0, 5, 10), (np.arange(5.0), 3, 3, 10)):
+        assert all(len(a) == 0 for a in rate_bins(*args))

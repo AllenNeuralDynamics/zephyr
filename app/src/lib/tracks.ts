@@ -103,25 +103,25 @@ export function saveMarks(marks: Marks): void {
   }
 }
 
-/**
- * The breathing rate at `t` (Hz) from `Trace.rate`: interpolated between its points,
- * null outside them or across a gap longer than `gap` seconds (no inhales there).
- */
-export function rateAt(rate: Trace["rate"] | undefined, t: number, gap = 2): number | null {
-  if (!rate || !rate.t.length) return null;
-  const xs = rate.t;
-  const i = lowerBound(xs, t);
-  if (i < xs.length && xs[i] === t) return rate.hz[i] ?? null;
-  if (i <= 0 || i >= xs.length) return null;
-  const x0 = xs[i - 1]!;
-  const x1 = xs[i]!;
-  if (x1 - x0 > gap) return null;
-  const y0 = rate.hz[i - 1]!;
-  const y1 = rate.hz[i]!;
-  return y0 + ((t - x0) / (x1 - x0)) * (y1 - y0);
+/** The breathing rate at `t` (Hz) from `Trace.rate`: its bin's, null in a gap or outside them. */
+export function rateAt(rate: Trace["rate"] | undefined, t: number): number | null {
+  if (!rate?.start?.length) return null;
+  const i = lowerBound(rate.start, t + 1e-9) - 1; // the last bin starting at or before t
+  if (i < 0 || !(t < rate.end[i]!)) return null;
+  return rate.hz[i] ?? null;
 }
 
-/** The vertical range of the rate track: the overview's rates, padded, from 0 when near it. */
+/** The rate of each breath (Hz) from sorted inhales: a breath longer than `maxBreath` seconds is a pause and left out (as the server's bins). */
+export function breathRates(inhales: readonly number[], maxBreath = 2): number[] {
+  const out: number[] = [];
+  for (let i = 1; i < inhales.length; i++) {
+    const d = inhales[i]! - inhales[i - 1]!;
+    if (d > 0 && d <= maxBreath) out.push(1 / d);
+  }
+  return out;
+}
+
+/** The vertical range of the rate track: the given rates (each breath's), padded, from 0 when near it. */
 export function rateRange(hz: readonly number[]): [number, number] {
   const ok = hz.filter((x) => Number.isFinite(x) && x > 0);
   if (!ok.length) return [0, 10];

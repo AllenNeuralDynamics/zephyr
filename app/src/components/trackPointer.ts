@@ -19,6 +19,9 @@ export type TrackPointerParts = {
   /** The cursor line, and its time label. */
   hover: HTMLElement | null;
   hoverTime: HTMLElement | null;
+  /** A label on the cursor line for what it is over, placed at `describe`'s `top` (px from the element's top). */
+  hoverValue?: HTMLElement | null;
+  describe?: (t: number, y: number) => { text: string; top: number } | null;
   /** The band a Shift+drag shows over the tracks. */
   band: HTMLElement | null;
 };
@@ -28,11 +31,13 @@ type Drag = { x: number; t0: number; t1: number; moved: boolean; id: number; sel
 /** Listen on `over`; returns the function that stops listening. */
 export function bindTrackPointer(over: HTMLElement, model: TraceModel, parts: () => TrackPointerParts): () => void {
   let lastX: number | null = null;
+  let lastY: number | null = null;
   let drag: Drag | null = null;
 
-  const showHover = (clientX: number | null) => {
+  const showHover = (clientX: number | null, clientY: number | null = lastY) => {
     lastX = clientX;
-    const { hover: h, hoverTime } = parts();
+    lastY = clientY;
+    const { hover: h, hoverTime, hoverValue, describe } = parts();
     if (!h) return;
     if (clientX === null) {
       h.style.display = "none";
@@ -46,9 +51,18 @@ export function bindTrackPointer(over: HTMLElement, model: TraceModel, parts: ()
     }
     h.style.display = "";
     h.style.transform = `translateX(${x - 0.5}px)`;
-    if (hoverTime) {
-      const { t0, t1 } = model.view;
-      hoverTime.textContent = formatTick(timeAt(over, clientX, t0, t1), (t1 - t0) / 10 < 1 ? 0.01 : 1);
+    const { t0, t1 } = model.view;
+    const t = timeAt(over, clientX, t0, t1);
+    if (hoverTime) hoverTime.textContent = formatTick(t, (t1 - t0) / 10 < 1 ? 0.01 : 1);
+    if (hoverValue) {
+      const said = clientY !== null && describe ? describe(t, clientY - r.top) : null;
+      hoverValue.style.display = said ? "" : "none";
+      if (said) {
+        hoverValue.textContent = said.text;
+        hoverValue.style.top = `${said.top}px`;
+        // Kept inside the tracks: to the cursor's left near the right edge.
+        hoverValue.style.transform = x > r.width / 2 ? "translateX(calc(-100% - 8px))" : "";
+      }
     }
   };
 
@@ -80,7 +94,7 @@ export function bindTrackPointer(over: HTMLElement, model: TraceModel, parts: ()
     const dy = e.shiftKey ? 0 : e.deltaY * unit;
     if (Math.abs(dx) > Math.abs(dy)) model.pan((dx / w) * span);
     else if (dy !== 0) model.zoom(timeAt(over, e.clientX, t0, t1), Math.exp(dy * 0.0015));
-    showHover(e.clientX);
+    showHover(e.clientX, e.clientY);
   };
   const onDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
@@ -90,7 +104,7 @@ export function bindTrackPointer(over: HTMLElement, model: TraceModel, parts: ()
   };
   const onMove = (e: PointerEvent) => {
     if (!drag || drag.id !== e.pointerId) {
-      showHover(e.clientX);
+      showHover(e.clientX, e.clientY);
       return;
     }
     const dx = e.clientX - drag.x;

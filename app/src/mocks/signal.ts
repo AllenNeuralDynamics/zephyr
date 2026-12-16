@@ -1,7 +1,8 @@
 // A made-up but breathing-like recording for the mock server: a 60 Hz signal whose
 // rate wanders between about 2 and 10 Hz, its inhales, an onset probability, and a few
-// noisy stretches that the quality windows mark as beyond the good range. A stem
-// ending in `_noisy` is noisy throughout, so every one of its windows is flagged.
+// noisy stretches that the quality windows mark as beyond the good range, and a held
+// breath (`PAUSE`). A stem ending in `_noisy` is noisy throughout, so every one of its
+// windows is flagged.
 import type { QRow, Quality, Trace, Windows } from "@/lib/types";
 
 export const FS = 60;
@@ -9,6 +10,8 @@ export const FS = 60;
 export const mockFlags = { onsetHead: true };
 export const ORIGIN = 12.5;
 const WINDOW = 10;
+/** A breath held (no inhales) in every recording but a noisy one: the rate has a gap there. */
+export const PAUSE: [number, number] = [95, 99.5];
 
 function rng(seed: number) {
   let s = seed >>> 0 || 1;
@@ -31,8 +34,8 @@ export type Recording = {
   /** DSP-like peaks and troughs of the signal: its highest and lowest sample per breath. */
   peaks: number[];
   troughs: number[];
-  /** The rate from the inhales: 1 / interval, at each interval's midpoint. */
-  rate: { t: number[]; hz: number[] };
+  /** Each breath, from one inhale to the next, at 1 / its length. */
+  breaths: { start: number; end: number; hz: number }[];
   /** Indices of the 10 s windows made noisy. */
   noisy: Set<number>;
 };
@@ -71,7 +74,8 @@ export function recording(stem: string): Recording {
     }
     f += (target - f) * (dt / 1.5);
     amp += (ampTarget - amp) * (dt / 2);
-    ph += 2 * Math.PI * f * dt;
+    const held = !stem.endsWith("_noisy") && t >= PAUSE[0] && t < PAUSE[1];
+    if (!held) ph += 2 * Math.PI * f * dt;
     if (ph >= 2 * Math.PI) {
       ph -= 2 * Math.PI;
       inhales.push(t);
@@ -106,13 +110,12 @@ export function recording(stem: string): Recording {
     peaks.push(hi / FS);
     troughs.push(lo / FS);
   }
-  const rate = { t: [] as number[], hz: [] as number[] };
+  const breaths: Recording["breaths"] = [];
   for (let k = 1; k < inhales.length; k++) {
     const gap = inhales[k]! - inhales[k - 1]!;
-    rate.t.push((inhales[k]! + inhales[k - 1]!) / 2);
-    rate.hz.push(1 / gap);
+    breaths.push({ start: inhales[k - 1]!, end: inhales[k]!, hz: 1 / gap });
   }
-  const rec = { duration: n / FS, y, onset, inhales, peaks, troughs, rate, noisy };
+  const rec = { duration: n / FS, y, onset, inhales, peaks, troughs, breaths, noisy };
   cache.set(stem, rec);
   return rec;
 }
@@ -174,33 +177,47 @@ export function traceOf(stem: string, t0q: number | null, t1q: number | null, px
   };
 }
 
-/** The rate within `[t0, t1]`, at most `px` points: the mean per bucket when there are more. */
-function rateOf(rec: Recording, t0: number, t1: number, px: number): Trace["rate"] {
-  const a = rec.rate.t.findIndex((x) => x >= t0);
-  if (a < 0 || !(t1 > t0)) return { t: [], hz: [] };
-  let b = a;
-  while (b < rec.rate.t.length && rec.rate.t[b]! <= t1) b++;
-  if (b - a <= px) return { t: rec.rate.t.slice(a, b), hz: rec.rate.hz.slice(a, b) };
-  const w = (t1 - t0) / px;
-  const t: number[] = [];
-  const hz: number[] = [];
-  let k = -1;
+const MAX_BREATH = 2;
+const RATE_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60];
+const RATE_BIN_PX = 16;
+
+/** The rate over `[t0, t1]` as the server bins it (`decimate.rate_bins`): each breath, or zoomed out the mean per fixed-width bin. */
+export function rateOf(rec: Pick<Recording, "breaths">, t0: number, t1: number, px: number): Trace["rate"] {
+  const out: Trace["rate"] = { start: [], end: [], hz: [] };
+  if (!(t1 > t0) || px < 1) return out;
+  const breaths = rec.breaths.filter((b) => b.end - b.start > 0 && b.end - b.start <= MAX_BREATH && b.end > t0 && b.start < t1);
+  const target = (RATE_BIN_PX * (t1 - t0)) / px;
+  const step = RATE_STEPS.filter((x) => x <= target).pop();
+  if (step === undefined) {
+    for (const b of breaths) {
+      out.start.push(b.start);
+      out.end.push(b.end);
+      out.hz.push(b.hz);
+    }
+    return out;
+  }
+  let k: number | null = null;
   let n = 0;
   let sum = 0;
-  for (let i = a; i < b; i++) {
-    const kk = Math.min(px - 1, Math.floor((rec.rate.t[i]! - t0) / w));
+  const flush = () => {
+    if (k === null || !n) return;
+    out.start.push(k * step);
+    out.end.push((k + 1) * step);
+    out.hz.push(sum / n);
+  };
+  for (const b of breaths) {
+    const kk = Math.floor((b.start + b.end) / 2 / step);
     if (kk !== k) {
-      if (n) hz.push(sum / n);
+      flush();
       k = kk;
       n = 0;
       sum = 0;
-      t.push(t0 + (k + 0.5) * w);
     }
-    sum += rec.rate.hz[i]!;
+    sum += b.hz;
     n++;
   }
-  if (n) hz.push(sum / n);
-  return { t, hz };
+  flush();
+  return out;
 }
 
 /** The signal at `t` (seconds from origin), for the mock's crop images. */

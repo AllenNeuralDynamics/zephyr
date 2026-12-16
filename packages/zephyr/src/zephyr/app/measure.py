@@ -47,9 +47,8 @@ from ..clips import EACH_VIDEO, checkpoint_recipe, update_clip_list
 from ..config import ClipList, Derive, canonical
 from ..gui.jobs import Job
 from ..gui.project import Project, cache_need, preview_scan
-from ..rates import breath_rates
 from ..signal import TIME_COLUMN, trace_events
-from .decimate import envelope, means
+from .decimate import envelope, rate_bins
 from .files import checked_path
 from .mp4 import fragments
 from .state import PREDICTION_SUFFIX, VIDEO_LIST, ApiError, AppState, posix
@@ -632,8 +631,6 @@ class Sets:
             "frame": frame["frame"].to_numpy(np.int64) if "frame" in frame else None,
             "peaks": peaks,
             "troughs": troughs,
-            "rate_t": inhale[:-1],
-            "rate_hz": breath_rates(inhale) if len(inhale) > 1 else np.empty(0),
         }
         return self._remember(self._tables, path, (stamp, columns))[1]
 
@@ -1498,8 +1495,8 @@ def measure_router(state: AppState) -> APIRouter:
             else np.empty(0)
         )
         inhales = _within(table["inhale"] - origin, lo_t, hi_t)
-        rate_t, rate_hz = means(
-            table["rate_t"] - origin, table["rate_hz"], lo_t, hi_t, px
+        rate_start, rate_end, rate_hz = rate_bins(
+            table["inhale"] - origin, lo_t, hi_t, px
         )
         return {
             "origin": origin,
@@ -1512,7 +1509,11 @@ def measure_router(state: AppState) -> APIRouter:
             "threshold": _number(_threshold(files.folder)),
             "peaks": _finite(_within(table["peaks"] - origin, lo_t, hi_t)),
             "troughs": _finite(_within(table["troughs"] - origin, lo_t, hi_t)),
-            "rate": {"t": _finite(rate_t), "hz": _finite(rate_hz)},
+            "rate": {
+                "start": _finite(rate_start),
+                "end": _finite(rate_end),
+                "hz": _finite(rate_hz),
+            },
         }
 
     @router.get("/sets/{name}/videos/{stem}/media")

@@ -132,6 +132,15 @@ that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes t
    and inside the video, or one of 1 s, 5 s, 10 s, 30 s, 1 min and All. Every track,
    the video and the crop follow the one window.
 
+   The breathing trace is one line at every zoom: zoomed out it fills the range each
+   pixel covers (a one-frame spike still shows), zoomed in it is the samples. The
+   rate and the quality measure are drawn as bars, one per bin from its start to its
+   end, as in the quality-control dashboard. The rate's bins are the breaths (inhale
+   to inhale, at 1 / its length) when zoomed in, and fixed bins of 0.5 s to 1 min,
+   each the mean rate of its breaths, when zoomed out; a pause over 2 s leaves a gap.
+   The quality measure has a bar per quality-control window. Hover either to see the
+   bin's span and value.
+
 ## The output folder
 
 **See output folder** on the Breathing step lists what is in the set's folder,

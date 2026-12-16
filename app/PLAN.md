@@ -202,6 +202,13 @@ Measure details (Task 3):
 - `Trace`: `t`, `lo`, `hi`, `onset` hold at most `px` points; with no more samples than
   `px` in the span they are the samples (`lo == hi`). `onset` is `[]` for a network
   without an onset head. A non-finite value is `null`.
+- `Trace.rate` (`decimate.rate_bins`): bins with their own `start` and `end`. A breath
+  runs from one inhale onset to the next at `1 / its length`; one over 2 s is a pause
+  and has no bin (a gap). While 16 of the span's `px` buckets are under 0.5 s every
+  breath touching the span is its own bin; wider, the bins are the widest of 0.5, 1,
+  2, 5, 10, 15, 30, 60 s that fits in 16 buckets, on multiples of it from 0 (still
+  while panning), each the mean rate of the breaths whose middle falls in it (as the
+  QC dashboard's rolling mean, which follows the zoom the same way). At most `px`.
 - `crop` is `404` until the video is predicted with `keep_frames` and its crop is the
   one it was predicted with (a crop moved since misses the cache).
 
@@ -333,6 +340,7 @@ the reader, `predict.SETTINGS` / `SUFFIX`, `quality_control.reference.Reference`
   change saves the list.
 - `decimate.envelope(t, y, t0, t1, px) -> (centres, lo, hi)`: `px` equal-width buckets
   over `[t0, t1]`, min and max per bucket, empty buckets dropped.
+- `decimate.rate_bins(onsets, t0, t1, px) -> (start, end, hz)`: `Trace.rate` above.
 - Calibration comes from the reference's JSON (`onset_calibration`); read
   `quality_control/reference.py` for where it lives and return `null` without it.
 
@@ -385,8 +393,10 @@ the reader, `predict.SETTINGS` / `SUFFIX`, `quality_control.reference.Reference`
   folder). Body: `CropView` (image from `/crop?t=` at the playhead; hidden when `404`)
   and `TraceView`. Bottom: play, `SeekBar` (whole-video envelope, windows `outside`
   as a thin `poor` strip under it, the visible span as a handle), time.
-- [ ] `TraceView` on uPlot: envelope as a band while a bucket spans more than one
-  sample, a line when zoomed in; inhales as ticks along the top; windows `outside`
+- [ ] `TraceView` on uPlot: one stroked line through each bucket's min and max
+  (`lib/trace.ts` `envelopePath`: the extreme nearer the point before first, so a slope
+  is one line and a one-sample spike still shows; a filled envelope far out, the
+  samples when zoomed in), never two lines with a band between them; inhales as ticks along the top; windows `outside`
   as a 4px `poor` strip along the bottom edge; a playhead. Wheel zooms about the cursor, drag pans, double-click resets.
   It refetches `/trace` for the visible span (debounced 80 ms, stale replies dropped)
   and keeps the last data on screen meanwhile. Play advances the playhead in real
@@ -463,7 +473,7 @@ type LogEntry = {
 
 // Trace gains (all times seconds from origin, within the requested span):
 //   peaks: number[]; troughs: number[];           // DSP peaks and troughs of the trace, [] when not available
-//   rate: { t: number[]; hz: number[] };          // breathing rate from the network's inhales, at most px points
+//   rate: { start: number[]; end: number[]; hz: number[] };  // breathing rate from the network's inhales as bins (below)
 
 type Clock = {            // maps trace time to the original video, without any frame rate
   duration: number;       // the container's duration, seconds
@@ -541,6 +551,13 @@ across steps and asked about before it is dropped or the page closed. Snout has
 **Advanced** beside **Predict breathing** (onset threshold, device), in memory only.
 The quality panel has a **Measure** picker (shared with the quality track) and the
 split field steps by 0.05 with the arrow keys.
+
+The rate and quality tracks are square bins, as the QC dashboard's per-window strip:
+each bin (a `Trace.rate` bin, a `Windows` window) is a bar from its own start to its
+own end, up from the track's bottom to its value (`lib/bins.ts` `binRects`), so a
+missing one is a gap and overlapping ones overlap; quality bars beyond the good range
+are `poor` with the strip under them, the good range stays a faint band. Hovering
+either track names the bin's span and value (scores only).
 
 ## Round 4: choosing several videos, a list view, per-video settings
 

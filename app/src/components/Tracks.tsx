@@ -3,11 +3,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { getTrace } from "@/lib/api";
-import { formatTick, formatValue } from "@/lib/format";
+import { type Bin, binAt, binRects, binSpan, rateBins } from "@/lib/bins";
+import { formatHz, formatTick, formatValue } from "@/lib/format";
 
 export { PAD_X } from "./trackPointer";
 import {
   covers,
+  envelopePath,
   type Fetched,
   fetchSpan,
   lowerBound,
@@ -16,7 +18,17 @@ import {
   valueRange,
   visibleRange,
 } from "@/lib/trace";
-import { layoutTracks, type Marks, type Measure, rateRange, type Slot, type TrackId, windowLabel, windowsRange } from "@/lib/tracks";
+import {
+  breathRates,
+  layoutTracks,
+  type Marks,
+  type Measure,
+  rateRange,
+  type Slot,
+  type TrackId,
+  windowLabel,
+  windowsRange,
+} from "@/lib/tracks";
 import type { Trace, Windows } from "@/lib/types";
 import { countTip, outsideCount } from "./QualityPanel";
 import { bindTrackPointer, PAD_X } from "./trackPointer";
@@ -44,6 +56,8 @@ const MONO = "'IBM Plex Mono', ui-monospace, monospace";
 const INCRS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
 /** Height of the strips marking windows beyond the good range (CSS px). */
 const STRIP = 4;
+/** What a bar wide enough gives up so neighbouring bins read apart (CSS px). */
+const BIN_GAP = 2;
 
 /** What each track's plot is padded by at the top and bottom (CSS px). */
 const PAD_Y: Record<TrackId, [number, number]> = {
@@ -79,6 +93,7 @@ class TrackStack {
   private fetched: Fetched;
   private off: () => void;
   private readonly rateY: [number, number];
+  private rate: Bin[];
   readonly live: Live;
 
   constructor(
@@ -97,7 +112,8 @@ class TrackStack {
     this.y = this.need();
     this.yFrom = this.y;
     this.yTo = this.y;
-    this.rateY = rateRange(overview.rate?.hz ?? []);
+    this.rateY = rateRange(breathRates(overview.inhales));
+    this.rate = rateBins(overview.rate);
     const xScale: uPlot.Scale = { time: false, auto: false, range: () => [model.view.t0, model.view.t1] };
     const yGrid: uPlot.Axis = {
       show: true,
@@ -120,18 +136,17 @@ class TrackStack {
       axes: [{ show: false }, ...(extra.axes ?? [{ show: false }])],
     });
 
-    // The trace: a band (min/max per bucket) narrowing to a line, its marks, the flagged windows.
-    const band: uPlot.Series = { stroke: ACCENT, width: 1.25, points: { size: 3.5, width: 0, fill: ACCENT, stroke: ACCENT } };
+    // The trace: one line through each bucket's min and max (the samples when zoomed
+    // in, a filled envelope when far out), its marks, the flagged windows.
     this.make(
       "trace",
       base("trace", {
         scales: { x: xScale, y: { auto: false, range: () => [this.y[0], this.y[1]] } },
         axes: [{ ...yGrid, splits: (_u, _i, min, max) => [0.25, 0.5, 0.75].map((k) => min + (max - min) * k) }],
-        series: [{}, { ...band }, { ...band }],
-        bands: [{ series: [2, 1], fill: "rgba(108,196,255,0.32)" }],
+        series: [{}, { stroke: ACCENT, width: 1.25, points: { size: 3.5, width: 0, fill: ACCENT, stroke: ACCENT } }],
         hooks: { draw: [(u) => this.strip(u), (u) => this.drawMarks(u)] },
       }),
-      [overview.t, overview.lo, overview.hi],
+      envelopePath(overview.t, overview.lo, overview.hi),
     );
 
     // The onset probability, 0 to 1, with the threshold dashed.
@@ -148,19 +163,22 @@ class TrackStack {
       );
     }
 
-    // The breathing rate (Hz), on a range fixed per video so its level reads across views.
+    // The breathing rate (Hz) as bins drawn by hand (a bar per breath, or per bin of
+    // breaths zoomed out), on a range fixed per video so its level reads across views.
     this.make(
       "rate",
       base("rate", {
         scales: { x: xScale, y: { auto: false, range: () => this.rateY } },
         axes: [{ ...yGrid, splits: () => rateTicks(this.rateY) }],
-        series: [{}, { stroke: TEXT, width: 1.4, points: { show: false } }],
-        hooks: { draw: [(u) => this.yLabels(u, rateTicks(this.rateY), (v) => `${+v.toFixed(1)} Hz`)] },
+        series: [{}, { show: false }],
+        hooks: {
+          draw: [(u) => this.drawRate(u), (u) => this.yLabels(u, rateTicks(this.rateY), (v) => `${+v.toFixed(1)} Hz`)],
+        },
       }),
-      [overview.rate?.t ?? [], overview.rate?.hz ?? []],
+      [[0, model.duration], [null, null]],
     );
 
-    // One quality measure per window, drawn by hand (a step per window, coloured by its flag).
+    // One quality measure per window, drawn by hand (a bar per window, coloured by its flag).
     this.make(
       "quality",
       base("quality", {
@@ -279,9 +297,12 @@ class TrackStack {
         this.retarget(performance.now());
         // setData rescales too (both ranges come from the model and `y`), so uPlot
         // recomputes which points are visible; `false` would keep stale indices.
-        this.plots.get("trace")?.u.setData([tr.t, tr.lo, tr.hi]);
+        this.plots.get("trace")?.u.setData(envelopePath(tr.t, tr.lo, tr.hi));
         if (tr.onset?.length) this.plots.get("onset")?.u.setData([tr.t, tr.onset]);
-        if (tr.rate) this.plots.get("rate")?.u.setData([tr.rate.t, tr.rate.hz]);
+        if (tr.rate) {
+          this.rate = rateBins(tr.rate);
+          this.plots.get("rate")?.u.redraw(false, false);
+        }
         if (this.yTo !== this.y) this.frame();
       })
       .catch(() => undefined); // aborted, or failed: the last data stay on screen
@@ -420,49 +441,91 @@ class TrackStack {
     ctx.restore();
   }
 
-  /** The measure per window: the good range as a faint band, a step per window, flagged ones in `poor`. */
+  /** Bars of `bins` from the plot's bottom up to each value, filled faintly and edged on top in `color(bin)`. */
+  private drawBins<B extends Bin>(u: uPlot, bins: readonly B[], color: (b: B) => string, fill: (b: B) => string) {
+    const r = pr();
+    const { left, top, width, height } = u.bbox;
+    const base = top + height;
+    const rects = binRects(
+      bins,
+      (t) => u.valToPos(t, "x", true),
+      (v) => u.valToPos(v, "y", true),
+      base,
+      left,
+      left + width,
+      BIN_GAP * r,
+    );
+    const ctx = u.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, width, height);
+    ctx.clip();
+    for (const q of rects) {
+      const b = bins[q.i]!;
+      ctx.fillStyle = fill(b);
+      ctx.fillRect(q.x, q.y, q.w, q.h);
+      ctx.fillStyle = color(b);
+      ctx.fillRect(q.x, q.y - 0.75 * r, q.w, 1.5 * r);
+    }
+    ctx.restore();
+  }
+
+  /** The rate's bins. */
+  private drawRate(u: uPlot) {
+    this.drawBins(
+      u,
+      this.rate,
+      () => TEXT,
+      () => "rgba(233,236,239,0.16)",
+    );
+  }
+
+  /** The measure per window: the good range as a faint band, a bar per window, flagged ones in `poor` with a strip under them. */
   private drawWindows(u: uPlot) {
     const w = this.live.windows;
     if (!w) return;
     const ctx = u.ctx;
     const r = pr();
     const { left, top, width, height } = u.bbox;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(left, top - 2 * r, width, height + 4 * r);
-    ctx.clip();
     if (w.good_range) {
       const a = u.valToPos(w.good_range[1], "y", true);
       const b = u.valToPos(w.good_range[0], "y", true);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, top, width, height);
+      ctx.clip();
       ctx.fillStyle = "rgba(76,201,138,0.10)";
       ctx.fillRect(left, a, width, b - a);
+      ctx.restore();
     }
-    const { t0, t1 } = this.model.view;
-    ctx.lineWidth = 1.8 * r;
-    let prev: { x: number; y: number } | null = null;
+    this.drawBins(
+      u,
+      w.windows,
+      (b) => (b.outside ? POOR : ACCENT),
+      (b) => (b.outside ? "rgba(240,112,106,0.26)" : "rgba(108,196,255,0.18)"),
+    );
+    ctx.save();
+    ctx.fillStyle = POOR;
     for (const win of w.windows) {
-      if (win.end < t0 || win.start > t1 || win.value === null || !Number.isFinite(win.value)) {
-        prev = null;
-        continue;
-      }
-      const x0 = u.valToPos(win.start, "x", true);
-      const x1 = u.valToPos(win.end, "x", true);
-      const y = u.valToPos(win.value, "y", true);
-      ctx.strokeStyle = win.outside ? POOR : ACCENT;
-      ctx.beginPath();
-      if (prev && Math.abs(prev.x - x0) < 1) ctx.moveTo(x0, prev.y);
-      else ctx.moveTo(x0, y);
-      ctx.lineTo(x0, y);
-      ctx.lineTo(x1, y);
-      ctx.stroke();
-      if (win.outside) {
-        ctx.fillStyle = POOR;
-        ctx.fillRect(x0, top + height + 2 * r, Math.max(r, x1 - x0), STRIP * r);
-      }
-      prev = { x: x1, y };
+      if (!win.outside) continue;
+      const x0 = Math.max(left, u.valToPos(win.start, "x", true));
+      const x1 = Math.min(left + width, u.valToPos(win.end, "x", true));
+      if (x1 > x0) ctx.fillRect(x0, top + height + 2 * r, Math.max(r, x1 - x0), STRIP * r);
     }
     ctx.restore();
     if (w.good_range) this.yLabels(u, [w.good_range[0], w.good_range[1]], formatValue);
+  }
+
+  /** What the pointer is over on the rate or quality track: the bin's span and value; null elsewhere. */
+  describe(t: number, y: number): { text: string; top: number } | null {
+    const slot = this.slots.find((s) => y >= s.top && y < s.top + s.height);
+    if (!slot) return null;
+    const bins: readonly Bin[] = slot.id === "rate" ? this.rate : slot.id === "quality" ? (this.live.windows?.windows ?? []) : [];
+    const i = binAt(bins, t);
+    const b = bins[i];
+    if (!b || b.value === null) return null;
+    const value = slot.id === "rate" ? formatHz(b.value) : formatValue(b.value);
+    return { text: `${binSpan(b)} · ${value}`, top: slot.top + slot.height - 20 };
   }
 
   destroy() {
@@ -520,6 +583,7 @@ export function Tracks(props: TracksProps) {
   const head = useRef<HTMLDivElement>(null);
   const hover = useRef<HTMLDivElement>(null);
   const hoverTime = useRef<HTMLSpanElement>(null);
+  const hoverValue = useRef<HTMLSpanElement>(null);
   const band = useRef<HTMLDivElement>(null);
   const stack = useRef<TrackStack | null>(null);
   const live = useRef<Live>({ marks, windows });
@@ -565,7 +629,13 @@ export function Tracks(props: TracksProps) {
   useEffect(() => {
     const over = box.current?.querySelector<HTMLDivElement>("[data-over]");
     if (!over) return;
-    return bindTrackPointer(over, model, () => ({ hover: hover.current, hoverTime: hoverTime.current, band: band.current }));
+    return bindTrackPointer(over, model, () => ({
+      hover: hover.current,
+      hoverTime: hoverTime.current,
+      hoverValue: hoverValue.current,
+      describe: (t, y) => stack.current?.describe(t, y) ?? null,
+      band: band.current,
+    }));
   }, [model]);
 
   const plotsH = Math.max(0, size.h - AXIS);
@@ -592,6 +662,12 @@ export function Tracks(props: TracksProps) {
           ref={hoverTime}
           className="mono absolute left-1 rounded-[3px] bg-raise px-1 text-[10.5px] whitespace-nowrap text-dim"
           style={{ top: plotsH + 3 }}
+        />
+        <span
+          ref={hoverValue}
+          data-hover-value=""
+          className="mono absolute left-1 rounded-[3px] bg-raise px-1 text-[10.5px] whitespace-nowrap text-text"
+          style={{ display: "none" }}
         />
       </div>
       <div

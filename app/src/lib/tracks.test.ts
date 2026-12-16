@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { qualityOf, windowsOf } from "@/mocks/signal";
 import {
   ALL_SHOWN,
+  breathRates,
   chooseMeasure,
   layoutTracks,
   loadMarks,
@@ -62,14 +63,21 @@ describe("remembered choices", () => {
 });
 
 describe("rate", () => {
-  const rate = { t: [1, 2, 3, 8], hz: [4, 6, 5, 5] };
-  it("interpolates between points and is unknown outside them or across a gap", () => {
+  // Bins 1-2, 2-3 and 8-9 s: 3 to 8 s is a gap.
+  const rate = { start: [1, 2, 8], end: [2, 3, 9], hz: [4, 6, 5] };
+  it("is its bin's value, and unknown outside the bins or in a gap", () => {
     expect(rateAt(rate, 2)).toBe(6);
-    expect(rateAt(rate, 1.5)).toBeCloseTo(5);
+    expect(rateAt(rate, 1.5)).toBe(4);
+    expect(rateAt(rate, 8.99)).toBe(5);
     expect(rateAt(rate, 0.5)).toBeNull();
     expect(rateAt(rate, 9)).toBeNull();
     expect(rateAt(rate, 5)).toBeNull();
     expect(rateAt(undefined, 1)).toBeNull();
+  });
+
+  it("takes each breath's rate from the inhales, pauses left out", () => {
+    expect(breathRates([0, 0.25, 0.75, 4, 4.5])).toEqual([4, 2, 2]);
+    expect(breathRates([1])).toEqual([]);
   });
 
   it("ranges over the rates, padded", () => {

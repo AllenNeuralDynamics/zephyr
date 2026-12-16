@@ -60,7 +60,7 @@ export type Trace = {
   onset: number[];                         // max onset probability per bucket
   inhales: number[]; threshold: number | null;
   peaks: number[]; troughs: number[];      // DSP peaks and troughs of the trace, [] when not available
-  rate: { t: number[]; hz: number[] };     // breathing rate from the network's inhales, at most px points
+  rate: { start: number[]; end: number[]; hz: number[] };  // breathing rate from the network's inhales as bins, at most px (see PLAN)
 };
 export type Clock = {            // maps trace time to the original video, without any frame rate
   duration: number;       // the container's duration, seconds

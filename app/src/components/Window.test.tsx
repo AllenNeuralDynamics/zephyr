@@ -20,7 +20,7 @@ const overview: Trace = {
   threshold: null,
   peaks: [],
   troughs: [],
-  rate: { t: [], hz: [] },
+  rate: { start: [], end: [], hz: [] },
 };
 
 /** Lay `el` out `width` px wide from x = 0 (jsdom lays nothing out). */
@@ -189,6 +189,34 @@ describe("tracks' pointer", () => {
     release(over, PAD_X + 200);
     expect(model.playhead).toBeCloseTo(110);
     expect(model.view).toEqual({ t0: 100, t1: 130 });
+    off();
+  });
+
+  it("names the bin under the cursor, and nothing where there is none", () => {
+    const { model } = modelAt();
+    const over = document.createElement("div");
+    const hover = document.createElement("div");
+    const label = document.createElement("span");
+    document.body.append(over, hover);
+    layOut(over, 600 + 2 * PAD_X);
+    const asked: [number, number][] = [];
+    const off = bindTrackPointer(over, model, () => ({
+      hover,
+      hoverTime: null,
+      hoverValue: label,
+      band: null,
+      describe: (t, y) => {
+        asked.push([t, y]);
+        return y > 20 ? { text: "1:50.0–1:52.0 · 5.0 Hz", top: 40 } : null;
+      },
+    }));
+    fireEvent.pointerMove(over, { clientX: PAD_X + 200, clientY: 25, pointerId: 2 });
+    expect(asked.at(-1)![0]).toBeCloseTo(110);
+    expect(label.textContent).toBe("1:50.0–1:52.0 · 5.0 Hz");
+    expect(label.style.top).toBe("40px");
+    expect(label.style.display).toBe("");
+    fireEvent.pointerMove(over, { clientX: PAD_X + 200, clientY: 5, pointerId: 2 });
+    expect(label.style.display).toBe("none");
     off();
   });
 });
