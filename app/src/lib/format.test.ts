@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { formatHz, formatPercent, formatTick, formatTime, formatValue, isSetName, uniqueSetName } from "./format";
+import {
+  formatCount,
+  formatHz,
+  formatPercent,
+  formatTick,
+  formatTime,
+  formatValue,
+  isSetName,
+  splitTail,
+  uniqueSetName,
+} from "./format";
 
 describe("format", () => {
   it("shows times as m:ss or h:mm:ss", () => {
@@ -38,5 +48,18 @@ describe("format", () => {
     expect(uniqueSetName("..", [])).toBe("videos");
     expect(isSetName(uniqueSetName("é".repeat(100), []))).toBe(true);
     expect(isSetName("../x")).toBe(false);
+  });
+
+  it("separates thousands", () => {
+    expect(formatCount(3312)).toBe("3,312");
+    expect(formatCount(755418)).toBe("755,418");
+    expect(formatCount(12)).toBe("12");
+  });
+
+  it("keeps a long name's differing end for cutting in the middle", () => {
+    const [head, tail] = splitTail("806527_2026-02-02_17-13-41_span1_FaceCamera.mp4");
+    expect(tail).toBe("span1_FaceCamera.mp4");
+    expect(head + tail).toBe("806527_2026-02-02_17-13-41_span1_FaceCamera.mp4");
+    expect(splitTail("a.mp4")).toEqual(["", "a.mp4"]);
   });
 });

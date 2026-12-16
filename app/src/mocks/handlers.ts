@@ -276,10 +276,11 @@ export function createHandlers(state = new MockState()) {
         const node = state.node(folder);
         if (!node?.children) return err(404, `No folder ${folder}`);
         const names = Object.keys(node.children);
+        const present = new Set(names);
         const pattern = new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`);
         const videos = names
           .filter((n) => pattern.test(n))
-          .map((n) => ({ path: `${folder}/${n}`, name: n, has_timestamps: names.includes(n.replace(/\.mp4$/, "_timestamps.csv")) }));
+          .map((n) => ({ path: `${folder}/${n}`, name: n, has_timestamps: present.has(n.replace(/\.mp4$/, "_timestamps.csv")) }));
         return HttpResponse.json({ videos });
       }),
     ),

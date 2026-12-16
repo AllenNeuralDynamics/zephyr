@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import type { Listing } from "@/lib/types";
 import { server } from "@/test/setup";
-import { FileBrowser, FolderView } from "./FileBrowser";
+import { FileBrowser, FolderView, MAX_ROWS } from "./FileBrowser";
 
 const names = () => screen.getAllByRole("option").map((o) => o.textContent);
 
@@ -65,6 +65,16 @@ describe("FolderView", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "D:" }));
     await waitFor(() => expect(onFolder).toHaveBeenLastCalledWith("D:/"));
     expect(names()).toEqual(["videos"]);
+  });
+
+  it("lists only the kinds asked for, and draws a large folder's first rows only", async () => {
+    const onFolder = vi.fn();
+    render(<FolderView mode="folder" kinds={["dir", "video"]} start="/home/ana/videos/all-sessions" onFolder={onFolder} />);
+    await waitFor(() => expect(onFolder).toHaveBeenCalledWith("/home/ana/videos/all-sessions"));
+    const shown = names();
+    expect(shown).toHaveLength(MAX_ROWS);
+    expect(shown.every((n) => n?.includes(".mp4"))).toBe(true);
+    expect(screen.getByText("more", { exact: false }).textContent).toBe(`and ${(3312 - MAX_ROWS).toLocaleString("en-US")} more`);
   });
 
   it("in checkpoint mode, Enter on a .pt chooses it", async () => {

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ApiError, createSet, type CreateSet, measurePreview } from "@/lib/api";
-import { uniqueSetName } from "@/lib/format";
+import { formatCount, splitTail, uniqueSetName } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { baseName } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
@@ -19,6 +19,10 @@ const FOLDER_KEY = "zephyr.videos:";
 const CHECKPOINT_KEY = "zephyr.checkpoint:";
 const GLOB_KEY = "zephyr.glob:";
 const DEFAULT_GLOB = "*.mp4";
+/** The inline folder view lists folders and videos only; the panel sums up the rest. */
+const LISTED = ["dir", "video"] as const;
+/** Above this many videos, making the set is asked first. */
+const ASK_ABOVE = 50;
 
 function stored(key: string): string | null {
   try {
@@ -93,6 +97,17 @@ export function Videos() {
         ? "Choose a network"
         : null;
 
+  // A new folder starts from the default pattern: the last one named another folder's files.
+  const lastFolder = useRef<string | null>(null);
+  const showFolder = (path: string) => {
+    if (lastFolder.current !== null && lastFolder.current !== path) {
+      setGlob(DEFAULT_GLOB);
+      setPattern(DEFAULT_GLOB);
+    }
+    lastFolder.current = path;
+    setFolder(path);
+  };
+
   const chooseCheckpoint = (path: string) => {
     setCheckpoint(path);
     store(CHECKPOINT_KEY + root, path);
@@ -109,6 +124,10 @@ export function Videos() {
       ...(pattern !== DEFAULT_GLOB ? { glob: pattern } : {}),
       ...(missing > 0 ? { frame_rate: rate } : {}),
     };
+    if (videos.length > ASK_ABOVE) {
+      const answer = await confirm({ title: `Use all ${formatCount(videos.length)} videos?`, confirmLabel: "Use all" });
+      if (answer !== "confirm") return;
+    }
     store(FOLDER_KEY + root, folder);
     store(GLOB_KEY + root, pattern);
     setBusy(true);
@@ -144,7 +163,7 @@ export function Videos() {
   const n = videos?.length ?? 0;
   const primary = (
     <Button variant="primary" disabled={!!why || busy} onClick={() => void use()}>
-      {busy ? "Reading videos…" : n === 1 ? "Use this video" : n > 0 ? `Use these ${n} videos` : "Use these videos"}
+      {busy ? "Reading videos…" : n === 1 ? "Use this video" : n > 0 ? `Use these ${formatCount(n)} videos` : "Use these videos"}
     </Button>
   );
 
@@ -158,7 +177,7 @@ export function Videos() {
         </Tooltip>
       </Bar>
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_272px] gap-3 p-3">
-        <FolderView mode="folder" start={start} onFolder={setFolder} autoFocus />
+        <FolderView mode="folder" kinds={LISTED} start={start} onFolder={showFolder} autoFocus />
         <aside aria-label="Found" className="chrome flex min-h-0 flex-col gap-3 rounded-md border border-line bg-panel p-3">
           <div className="grid gap-0.5">
             {found && "error" in found && found.folder === shown ? (
@@ -169,7 +188,7 @@ export function Videos() {
               <span className="text-[15px] text-dim">{pattern === DEFAULT_GLOB ? "No videos here" : "No videos match"}</span>
             ) : (
               <span className="text-[20px] leading-tight font-semibold">
-                <span className="mono">{n}</span> {n === 1 ? "video" : "videos"}
+                <span className="mono">{formatCount(n)}</span> {n === 1 ? "video" : "videos"}
               </span>
             )}
             {missing > 0 && (
@@ -228,7 +247,7 @@ export function Videos() {
                     )}
                     title={v.has_timestamps ? undefined : "No timestamps file"}
                   />
-                  <span className="truncate">{v.name}</span>
+                  <Name text={v.name} />
                 </li>
               ))}
             </ul>
@@ -236,5 +255,16 @@ export function Videos() {
         </aside>
       </div>
     </section>
+  );
+}
+
+/** A name cut in the middle when too long, so its differing end stays readable. */
+function Name({ text }: { text: string }) {
+  const [head, tail] = splitTail(text);
+  return (
+    <span className="flex min-w-0">
+      <span className="truncate">{head}</span>
+      <span className="flex-none whitespace-pre">{tail}</span>
+    </span>
   );
 }

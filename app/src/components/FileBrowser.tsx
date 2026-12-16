@@ -1,5 +1,5 @@
 import { ArrowUp, Box, ChevronDown, File, FileVideo, Folder } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, listFiles } from "@/lib/api";
 import { crumbs, formatBytes } from "@/lib/paths";
 import type { FileEntry, Listing } from "@/lib/types";
@@ -12,6 +12,9 @@ import { Input } from "./ui/input";
 export type BrowseMode = "folder" | "checkpoint";
 
 const ICONS = { dir: Folder, video: FileVideo, checkpoint: Box, file: File } as const;
+
+/** The most entries drawn at once; the rest are counted on one line. */
+export const MAX_ROWS = 300;
 
 /** Entries that can be highlighted: folders, and checkpoints in checkpoint mode. */
 function pickable(entry: FileEntry, mode: BrowseMode) {
@@ -30,6 +33,8 @@ export type FolderViewProps = {
   onSelect?: (entry: FileEntry | null) => void;
   /** The path field's text when it names a folder that cannot be listed (folder mode). */
   onTyped?: (path: string | null) => void;
+  /** Only entries of these kinds are listed; all when absent. */
+  kinds?: readonly FileEntry["kind"][];
   autoFocus?: boolean;
   className?: string;
 };
@@ -42,6 +47,7 @@ export function FolderView({
   onChoose,
   onSelect,
   onTyped,
+  kinds,
   autoFocus,
   className,
 }: FolderViewProps) {
@@ -54,8 +60,16 @@ export function FolderView({
   const seq = useRef(0);
   const callbacks = useRef({ onFolder, onSelect, onTyped });
   callbacks.current = { onFolder, onSelect, onTyped };
+  const kindsRef = useRef(kinds);
+  kindsRef.current = kinds;
 
-  const entries = listing?.entries ?? [];
+  const listed = useMemo(() => {
+    const all = listing?.entries ?? [];
+    return kinds ? all.filter((e) => kinds.includes(e.kind)) : all;
+  }, [listing, kinds]);
+  // Only the first MAX_ROWS are drawn (a folder may hold thousands of files).
+  const entries = useMemo(() => listed.slice(0, MAX_ROWS), [listed]);
+  const more = listed.length - entries.length;
 
   const go = useCallback(async (path?: string, focusName?: string) => {
     const n = ++seq.current;
@@ -66,11 +80,13 @@ export function FolderView({
       setListing(next);
       setTyped(next.path);
       setError(null);
-      const i = focusName ? next.entries.findIndex((e) => e.name === focusName) : -1;
+      const k = kindsRef.current;
+      const shown = (k ? next.entries.filter((e) => k.includes(e.kind)) : next.entries).slice(0, MAX_ROWS);
+      const i = focusName ? shown.findIndex((e) => e.name === focusName) : -1;
       setSel(i);
       callbacks.current.onTyped?.(null);
       callbacks.current.onFolder?.(next.path);
-      callbacks.current.onSelect?.(next.entries[i] ?? null);
+      callbacks.current.onSelect?.(shown[i] ?? null);
     } catch (e) {
       if (n !== seq.current) return;
       setError(e instanceof ApiError ? e.detail : "Could not list this folder");
@@ -218,7 +234,11 @@ export function FolderView({
         aria-busy={loading}
         className="min-h-0 overflow-y-auto rounded-md border border-line bg-bg py-1 outline-none focus-visible:border-accent"
       >
-        {listing && entries.length === 0 && <div className="px-3 py-2 text-faint">Empty folder</div>}
+        {listing && entries.length === 0 && (
+          <div className="px-3 py-2 text-faint">
+            {listing.entries.length === 0 || !kinds ? "Empty folder" : "No folders or videos"}
+          </div>
+        )}
         {entries.map((entry, i) => {
           const Icon = ICONS[entry.kind];
           const can = pickable(entry, mode);
@@ -249,6 +269,11 @@ export function FolderView({
             </div>
           );
         })}
+        {more > 0 && (
+          <div className="px-2.5 py-1 text-faint">
+            and <span className="mono">{more.toLocaleString("en-US")}</span> more
+          </div>
+        )}
       </div>
     </div>
   );

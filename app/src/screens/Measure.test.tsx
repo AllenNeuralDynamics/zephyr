@@ -51,6 +51,28 @@ describe("Videos", () => {
   });
 });
 
+describe("Videos, large folders", () => {
+  it("resets the pattern on a new folder and asks before using many videos", async () => {
+    await openProject();
+    useApp.getState().go("videos");
+    const field = await screen.findByLabelText("Path");
+    fireEvent.change(field, { target: { value: "/home/ana/videos/2024-07" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await screen.findByRole("button", { name: "Use this video" });
+    fireEvent.change(screen.getByLabelText("Files"), { target: { value: "812*" } });
+    fireEvent.change(field, { target: { value: "/home/ana/videos/all-sessions" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    const use = (await screen.findByRole("button", { name: "Use these 3,312 videos" })) as HTMLButtonElement;
+    expect((screen.getByLabelText("Files") as HTMLInputElement).value).toBe("*.mp4");
+    await waitFor(() => expect(use.disabled).toBe(false));
+    fireEvent.click(use);
+    const ask = await screen.findByRole("dialog", { name: "Use all 3,312 videos?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(useApp.getState().screen).toBe("videos");
+  });
+});
+
 describe("Snout", () => {
   it("moves between videos, removes and places the rest with the keys", async () => {
     await openProject();

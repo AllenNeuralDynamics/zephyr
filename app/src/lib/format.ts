@@ -37,6 +37,23 @@ export function formatHz(rate: number | null): string {
   return rate === null || !Number.isFinite(rate) ? "– Hz" : `${rate.toFixed(1)} Hz`;
 }
 
+/** 3312 → "3,312" */
+export function formatCount(n: number): string {
+  return Number.isFinite(n) ? Math.round(n).toLocaleString("en-US") : "–";
+}
+
+/**
+ * A name split for cutting in the middle: the head (ellipsised by CSS when too long)
+ * and the last `keep` characters without the extension, plus the extension, always
+ * shown. "806527_..._span1_FaceCamera.mp4" keeps "span1_FaceCamera.mp4".
+ */
+export function splitTail(name: string, keep = 16): [string, string] {
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.length - dot : 0;
+  const cut = Math.max(0, name.length - ext - keep);
+  return [name.slice(0, cut), name.slice(cut)];
+}
+
 /** 0.9 → "90%" */
 export function formatPercent(p: number): string {
   return `${Math.round(p * 100)}%`;

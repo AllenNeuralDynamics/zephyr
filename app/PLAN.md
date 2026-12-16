@@ -361,9 +361,11 @@ the reader, `predict.SETTINGS` / `SUFFIX`, `quality_control.reference.Reference`
 
 **Consumes:** Task 2's shell, `api.ts`, store, `FileBrowser`, `ConfirmDialog`.
 
-- [ ] **Videos.** Bar: "Choose your videos". Canvas: the folder browser inline (left)
-  and what `/measure/preview` found (right: count, and how many lack a timestamps
-  file). When some lack one, a single field "Frames per second" appears and is
+- [ ] **Videos.** Bar: "Choose your videos". Canvas: the folder browser inline (left;
+  folders and videos only, at most 300 rows then "and N more") and what
+  `/measure/preview` found (right: count, how many lack a timestamps file, the names
+  cut in the middle). Files resets to `*.mp4` on a new folder; above 50 videos, "Use all
+  N videos?" is asked first. When some lack one, a single field "Frames per second" appears and is
   required. A checkpoint row with `CheckpointPicker` (the project's checkpoints, or
   "Choose a file…"). Primary: "Use these N videos" → `POST /measure/sets` (name: the
   folder's name, made unique), follow the job, then go to Snout. `409 set_exists` asks

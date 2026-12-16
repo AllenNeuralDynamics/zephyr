@@ -12,6 +12,27 @@ const stems = ["806527_span1", "806527_span2", "808728_span1", "808728_span2", "
 /** The predicted set also holds a video noisy throughout: every quality window flagged. */
 const doneStems = [...stems, "809114_span1_noisy"];
 
+/**
+ * A folder as large as a real one: 1,104 sessions of three cameras, each video with a
+ * timestamps file, and a thermistor file per session (7,744 entries, 3,312 videos).
+ */
+function bigFolder(): Node {
+  const children: Record<string, Node> = {};
+  for (let i = 0; i < 1104; i++) {
+    const mouse = 806000 + (i % 23) * 41;
+    const day = String(1 + (i % 28)).padStart(2, "0");
+    const month = String(1 + Math.floor(i / 92)).padStart(2, "0");
+    const stem = `${mouse}_2026-${month}-${day}_${String(9 + (i % 9)).padStart(2, "0")}-${String(i % 60).padStart(2, "0")}-41_span${1 + (i % 3)}`;
+    for (const cam of ["Face", "Front", "Side"]) {
+      children[`${stem}_${cam}Camera.mp4`] = video(270 + (i % 7) * 25);
+      children[`${stem}_${cam}Camera_timestamps.csv`] = { kind: "file", size: 58_000 };
+    }
+    children[`${stem}_thermistor.parquet`] = { kind: "file", size: 703_000 };
+  }
+  for (let i = 0; i < 16; i++) children[`notes-${i + 1}.txt`] = { kind: "file", size: 1200 };
+  return { kind: "dir", children };
+}
+
 export function makeTree(): Node {
   return dir({
       home: dir({
@@ -24,6 +45,7 @@ export function makeTree(): Node {
           videos: dir({
             "2024-06": dir(Object.fromEntries(stems.map((s, i) => [`${s}.mp4`, video(180 + i * 37)]))),
             "2024-07": dir({ "812001_span1.mp4": video(240), "812001_span1_timestamps.csv": { kind: "file", size: 91_000 } }),
+            "all-sessions": bigFolder(),
           }),
           models: dir({ "side-camera-v3.pt": { kind: "checkpoint", size: 48e6 }, "README.txt": { kind: "file", size: 1200 } }),
           "notes.txt": { kind: "file", size: 2300 },
