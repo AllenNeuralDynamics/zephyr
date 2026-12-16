@@ -23,4 +23,20 @@ describe("StepRail", () => {
     expect(useApp.getState().screen).toBe("videos");
     expect(marks()[0]?.[1]).toBe("now");
   });
+
+  it("keeps Snout and Breathing open when a video is added to a predicted set", () => {
+    useApp.setState({
+      project: { root: "/p", name: "p", checkpoints: [], sets: [{ name: "s", videos: 4, placed: 3, predicted: 3 }] },
+      setName: "s",
+      screen: "videos",
+    });
+    render(<StepRail />);
+    expect(marks()).toEqual([
+      ["1Videos", "now", true],
+      ["2Snout", "todo", false],
+      ["3Breathing", "todo", false],
+    ]);
+    fireEvent.click(screen.getByText("Breathing"));
+    expect(useApp.getState().screen).toBe("review");
+  });
 });

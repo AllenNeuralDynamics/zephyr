@@ -208,6 +208,21 @@ export function stepMarks(state: Pick<AppState, "project" | "setName" | "screen"
   return { videos: mark("videos"), snout: mark("snout"), review: mark("review") };
 }
 
+/**
+ * Which steps can be opened from the rail: a done step, and one not done whose input
+ * exists (Snout once the set has videos, Breathing once one is predicted), so a video
+ * added to a finished set does not close the steps it still needs.
+ */
+export function stepOpen(state: Pick<AppState, "project" | "setName" | "screen">): Record<Step, boolean> {
+  const set = currentSet(state);
+  const has = !!set && set.videos > 0;
+  return {
+    videos: state.screen !== "videos" && !!state.project,
+    snout: state.screen !== "snout" && has,
+    review: state.screen !== "review" && has && set.predicted > 0,
+  };
+}
+
 /** The job the status bar shows: the one chosen, else the newest. */
 export function shownJob(state: Pick<AppState, "jobs" | "jobId">): Job | null {
   return state.jobs.find((j) => j.id === state.jobId) ?? state.jobs[0] ?? null;

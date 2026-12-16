@@ -1,11 +1,12 @@
 import { Check } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { cn } from "@/lib/utils";
-import { STEPS, stepMarks, useApp } from "@/store";
+import { STEPS, stepMarks, stepOpen, useApp } from "@/store";
 
-/** The three steps of the Measure path, with done, current and to-do marks. */
+/** The three steps of the Measure path, with done, current and to-do marks; a step whose input exists opens. */
 export function StepRail() {
   const marks = useApp(useShallow(stepMarks));
+  const open = useApp(useShallow(stepOpen));
   const go = useApp((s) => s.go);
 
   return (
@@ -18,11 +19,12 @@ export function StepRail() {
             type="button"
             data-mark={mark}
             aria-current={mark === "now" ? "step" : undefined}
-            disabled={mark !== "done"}
+            disabled={!open[step.id]}
             onClick={() => go(step.id)}
             className={cn(
               "flex w-full items-center gap-[9px] rounded-md border-0 bg-transparent px-2 py-[7px] text-left text-dim",
-              mark === "done" && "text-text hover:bg-raise",
+              open[step.id] && "hover:bg-raise",
+              mark === "done" && "text-text",
               mark === "now" && "bg-raise font-medium text-text",
             )}
           >
