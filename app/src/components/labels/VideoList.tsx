@@ -1,7 +1,9 @@
 // The Editor's video list: each video's mark (unset / include / exclude), whether a person
 // reviewed it, unsaved changes (●), its detector when it has its own; in the order N / P
 // walk (the table last sorted). An excluded video is struck through, as in the Qt page.
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { Name } from "@/components/Name";
+import { distinctKeep } from "@/lib/format";
 import type { LabelVideo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { selectionLabel } from "./logic";
@@ -34,6 +36,8 @@ export function VideoList({
   const list = useRef<HTMLDivElement>(null);
   const byKey = new Map(videos.map((v) => [v.key, v]));
   const rows = order.map((k) => byKey.get(k)).filter((v): v is LabelVideo => !!v);
+  // Real names share a long start (subject, date): keep each from where they differ.
+  const keep = useMemo(() => distinctKeep(videos.map((v) => v.stem)), [videos]);
   useEffect(() => {
     const rows = list.current?.querySelectorAll<HTMLElement>("[data-key]") ?? [];
     for (const row of rows) if (row.dataset.key === current) row.scrollIntoView({ block: "nearest" });
@@ -59,7 +63,7 @@ export function VideoList({
             <span className={cn("w-[8px] flex-none text-[9px] text-warn", !v.dirty && "invisible")} aria-label={v.dirty ? "unsaved" : undefined}>
               ●
             </span>
-            <span className={cn("mono min-w-0 flex-1 truncate text-[11.5px]", v.selection === "exclude" && "text-faint line-through")}>{v.stem}</span>
+            <Name text={v.stem} keep={keep} className={cn("mono min-w-0 flex-1 text-[11.5px]", v.selection === "exclude" && "text-faint line-through")} />
             {v.custom && <span className="mono flex-none text-[10px] text-accent" title={`Its own detector: ${v.method}`}>{v.method.slice(0, 1)}</span>}
             <span className={cn("w-[10px] flex-none text-[11px] text-good", !v.reviewed && "invisible")} aria-label={v.reviewed ? "reviewed" : undefined}>
               ✓

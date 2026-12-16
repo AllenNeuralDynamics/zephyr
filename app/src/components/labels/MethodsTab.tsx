@@ -2,6 +2,8 @@
 // with its mark, detector, parameters and numbers, their mean over the videos in use on
 // top (the Qt page's Methods tab).
 import { useState } from "react";
+import { Name } from "@/components/Name";
+import { distinctKeep } from "@/lib/format";
 import type { LabelMetrics, LabelVideo, Labels } from "@/lib/types";
 import {
   applyMany,
@@ -57,6 +59,7 @@ export function MethodsTab({ labels, metrics }: { labels: Labels; metrics: Label
   const order = sortKeys(rows, sort, value);
   const keys = () => useLabels.getState().methodsPicked;
 
+  const keep = distinctKeep(labels.videos.map((v) => v.name));
   const columns: Column<Row>[] = [
     {
       id: "selection",
@@ -76,8 +79,10 @@ export function MethodsTab({ labels, metrics }: { labels: Labels; metrics: Label
       grow: 1.6,
       render: (r) => (
         <>
-          {r.dirty && <span className="text-warn">● </span>}
-          {r.name}
+          <span className="flex w-full min-w-0">
+            {r.dirty && <span className="flex-none text-warn">●&nbsp;</span>}
+            <Name text={r.name} keep={keep} />
+          </span>
         </>
       ),
       className: (r) => (r.selection === "exclude" ? "line-through text-faint" : "text-text"),

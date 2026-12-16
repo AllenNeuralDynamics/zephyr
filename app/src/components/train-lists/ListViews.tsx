@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { pathKeep } from "@/components/VideoTable";
 import { trainFrameUrl } from "@/lib/api/lists";
-import { formatTime } from "@/lib/format";
+import { formatTime, keepFor } from "@/lib/format";
 import type { Mods } from "@/lib/selection";
 import type { BoxSet, TrainVideoRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -182,7 +182,7 @@ const Card = memo(function Card({ set, v, check, x, y, w, imgH, menuOpen, onMenu
         <div className="grid gap-[3px] px-2 py-1.5">
           <span className="flex min-w-0 items-center gap-1.5">
             <SensorMark sensor={v.sensor} />
-            <Name text={v.stem} keep={14} className="flex-1" />
+            <Name text={v.stem} keep={keepFor(set.videos, "stem")} className="flex-1" />
           </span>
           <span className="flex min-w-0 gap-2.5 text-[11.5px] whitespace-nowrap text-dim">
             <span title={crop.tip} className="flex-none">
@@ -294,9 +294,9 @@ export function TrainVideoTable({ set, checks, selected, onPick, onOpen }: Omit<
                   v.excluded && "text-dim",
                 )}
               >
-                <Name text={v.stem} keep={14} className="overflow-hidden px-2" />
-                <span className="mono truncate px-2 text-dim" title={v.group}>
-                  {v.group}
+                <Name text={v.stem} keep={keepFor(set.videos, "stem")} className="overflow-hidden px-2" />
+                <span className="mono overflow-hidden px-2 text-dim" title={v.group}>
+                  <Name text={v.group} keep={keepFor(set.videos, "group")} />
                 </span>
                 <Name text={v.video} keep={Math.min(28, pathKeep(v.video))} className="overflow-hidden px-2 text-dim" />
                 <span className="mono px-2 text-dim">{v.duration === null ? "–" : formatTime(v.duration)}</span>

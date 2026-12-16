@@ -10,7 +10,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { VideoTable } from "@/components/VideoTable";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ApiError, frameUrl, getSet, removeVideo, removeVideos } from "@/lib/api";
-import { formatCount } from "@/lib/format";
+import { formatCount, keepFor } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { openListEditor, useListEditor } from "@/lib/listDraft";
 import { openVideo } from "@/lib/measureNav";
@@ -415,7 +415,7 @@ const Card = memo(function Card({ set, v, x, y, w, imgH, menuOpen, onMenu, onRem
           )}
         </div>
         <div className="grid gap-[3px] px-2 py-1.5">
-          <Name text={v.stem} keep={14} />
+          <Name text={v.stem} keep={keepFor(set.videos, "stem")} />
           <span className="flex gap-2.5 text-[11.5px] whitespace-nowrap text-dim">
             <span title={crop.tip}>
               <i className={cn("mr-1 inline-block h-[7px] w-[7px] rounded-full", crop.dot)} />

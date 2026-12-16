@@ -2,7 +2,8 @@
 // to make of them is the user's call).
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useState } from "react";
-import { formatValue } from "@/lib/format";
+import { Name } from "@/components/Name";
+import { distinctKeep, formatValue } from "@/lib/format";
 import type { RunScores } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +54,8 @@ export function ScoreTable({
         : scores.clips.map((c, i) => ({ key: c.clip_id ?? `#${i}`, text: { group: c.group, clip: c.clip_id }, values: c.values })),
     [scores, by],
   );
+  // Clip ids share a long start (a folder, a subject, a date): cut each from where they differ.
+  const clipKeep = useMemo(() => distinctKeep(scores.clips.map((c) => c.clip_id ?? "")), [scores]);
   const shown = sort ? sortRows(rows, sort.column, sort.descending, !!columns.find((c) => c.id === sort.column)?.text) : rows;
   const template = `${by === "groups" ? "minmax(150px,2fr) 84px" : "minmax(130px,1.4fr) minmax(150px,2fr)"} repeat(${scores.measures.length}, minmax(72px, 1fr))`;
 
@@ -105,7 +108,13 @@ export function ScoreTable({
                 className={cn("min-w-0 truncate px-2 py-[3px]", c.numeric ? "mono text-right" : c.id === "clip" ? "mono" : "mono text-dim")}
                 title={c.text ? String(r.text[c.id] ?? "") : undefined}
               >
-                {c.text ? (r.text[c.id] ?? "") : formatValue(r.values[c.id] ?? null)}
+                {c.id === "clip" && r.text.clip ? (
+                  <Name text={String(r.text.clip)} keep={clipKeep} />
+                ) : c.text ? (
+                  (r.text[c.id] ?? "")
+                ) : (
+                  formatValue(r.values[c.id] ?? null)
+                )}
               </span>
             ))}
           </div>

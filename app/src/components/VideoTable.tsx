@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { formatTime } from "@/lib/format";
+import { formatTime, keepFor } from "@/lib/format";
 import type { Mods } from "@/lib/selection";
 import type { MeasureSet, VideoRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -93,7 +93,7 @@ export function VideoTable({
                   on && "bg-raise hover:bg-raise",
                 )}
               >
-                <Name text={v.stem} keep={14} className="px-2" />
+                <Name text={v.stem} keep={keepFor(set.videos, "stem")} className="px-2" />
                 <Name text={v.video} keep={pathKeep(v.video)} className="px-2 text-dim" />
                 <span className="mono px-2 text-dim">{v.duration === null ? "–" : formatTime(v.duration)}</span>
                 <span className="mono px-2 text-dim">{t.fps}</span>

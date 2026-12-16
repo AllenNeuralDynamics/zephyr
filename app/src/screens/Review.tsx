@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { WindowSize } from "@/components/WindowSize";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ApiError, exportUrl, getOutside, getQuality, getSet, getTrace, getWindows } from "@/lib/api";
-import { formatCount, formatHz, formatTime } from "@/lib/format";
+import { formatCount, formatHz, formatTime, keepFor } from "@/lib/format";
 import { clearFocus, focusIndex, openVideo } from "@/lib/measureNav";
 import { summarise } from "@/lib/project";
 import { rateAt as rateFromInhales, TraceModel } from "@/lib/trace";
@@ -446,7 +446,7 @@ function VideoList({
             onClick={() => onOpen(v)}
             className={cn("flex cursor-pointer items-center gap-2 rounded-[5px] px-1.5 py-[5px] hover:bg-raise/60", sel && "bg-raise hover:bg-raise")}
           >
-            <Name text={v.stem} keep={14} className={cn("flex-1", !v.predicted && "text-dim")} />
+            <Name text={v.stem} keep={keepFor(videos, "stem")} className={cn("flex-1", !v.predicted && "text-dim")} />
             {!v.predicted ? (
               <span className="flex-none text-faint">not predicted</span>
             ) : counted && c !== undefined && c !== null ? (

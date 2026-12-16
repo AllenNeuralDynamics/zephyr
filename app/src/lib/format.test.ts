@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  distinctKeep,
   formatCount,
   formatHz,
   formatPercent,
@@ -61,5 +62,16 @@ describe("format", () => {
     expect(tail).toBe("span1_FaceCamera.mp4");
     expect(head + tail).toBe("806527_2026-02-02_17-13-41_span1_FaceCamera.mp4");
     expect(splitTail("a.mp4")).toEqual(["", "a.mp4"]);
+  });
+});
+
+describe("distinctKeep", () => {
+  it("keeps each name's end from where the list's names differ", () => {
+    const names = ["807093_2026-02-03_16-56-54_span1_FaceCamera", "807093_2026-02-10_17-02-30_span1_FaceCamera"];
+    const keep = distinctKeep(names);
+    const [, tail] = splitTail(names[0]!, keep);
+    expect(tail.startsWith("-03_16-56-54")).toBe(true);
+    expect(distinctKeep(["a", "b"])).toBe(14);
+    expect(distinctKeep(["only one name that is long"])).toBe(14);
   });
 });

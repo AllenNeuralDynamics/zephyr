@@ -4,6 +4,8 @@
 // video's own mark; they change nothing until applied, and never a reviewed video.
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { Name } from "@/components/Name";
+import { distinctKeep } from "@/lib/format";
 import type { Labels, Suggestions } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
@@ -64,8 +66,9 @@ export function SelectionTab({ labels, suggestions }: { labels: Labels; suggesti
       return typeof v === "number" ? cell(v / scale, digits) : "";
     },
   });
+  const keep = distinctKeep(labels.videos.map((v) => v.name));
   const columns: Column<Row>[] = [
-    { id: "video", label: "video", width: 220, grow: 1.6, render: (r) => r.name, className: (r) => (r.selection === "exclude" ? "line-through text-faint" : "text-text") },
+    { id: "video", label: "video", width: 220, grow: 1.6, render: (r) => <Name text={r.name} keep={keep} className="w-full" />, className: (r) => (r.selection === "exclude" ? "line-through text-faint" : "text-text") },
     { id: "current", label: "current", width: 84, render: (r) => <MarkChip selection={r.selection} /> },
     { id: "reviewed", label: "reviewed", width: 70, render: (r) => (r.reviewed ? "✓" : ""), className: () => "text-good text-center" },
     {

@@ -54,6 +54,35 @@ export function splitTail(name: string, keep = 16): [string, string] {
   return [name.slice(0, cut), name.slice(cut)];
 }
 
+/**
+ * How much of each name's end `Name` keeps so that names of one list stay told apart:
+ * from the first character where they differ (real names often share a long start,
+ * a subject and a date, and a long end, a camera). At least `min`; one name: `min`.
+ */
+export function distinctKeep(names: readonly string[], min = 14): number {
+  if (names.length < 2) return min;
+  let prefix = names[0]!.length;
+  for (const n of names) {
+    let i = 0;
+    while (i < prefix && i < n.length && n[i] === names[0]![i]) i++;
+    prefix = i;
+  }
+  // Keep the character before the first difference too, for context.
+  const longest = Math.max(...names.map((n) => n.length));
+  return Math.max(min, longest - Math.max(0, prefix - 1));
+}
+
+const keeps = new WeakMap<readonly object[], Map<string, number>>();
+
+/** `distinctKeep` of one field of a list's rows, worked out once per list (rows come as one array per answer). */
+export function keepFor<T extends object, K extends keyof T & string>(rows: readonly T[], field: K): number {
+  let byField = keeps.get(rows);
+  if (!byField) keeps.set(rows, (byField = new Map()));
+  let k = byField.get(field);
+  if (k === undefined) byField.set(field, (k = distinctKeep(rows.map((r) => String(r[field])))));
+  return k;
+}
+
 /** 0.9 → "90%" */
 export function formatPercent(p: number): string {
   return `${Math.round(p * 100)}%`;
