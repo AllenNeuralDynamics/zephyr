@@ -1,0 +1,327 @@
+"""The browser app's Measure path through its HTTP API, on a tiny real run (ffmpeg,
+CPU): a set made from a folder of videos, its crops placed, predicted, its traces,
+crops, quality control and export."""
+
+import io
+import json
+import shutil
+import zipfile
+
+import cv2
+import numpy as np
+import pytest
+from _synthetic import HAS_FFMPEG, make_dataset, write_experiment
+
+pytest_plugins = ["_app"]
+
+from zephyr.app import measure
+from zephyr.config import ClipList, load
+
+pytestmark = pytest.mark.skipif(not HAS_FFMPEG, reason="needs ffmpeg")
+
+RUN = "runs/swept/fold/seed-1"
+STEMS = ("video_face_1_part_1", "video_face_2_part_1")
+
+
+@pytest.fixture(scope="module")
+def trained(tmp_path_factory):
+    """A tiny trained run with an onset threshold and a quality-control reference."""
+    from zephyr import run
+    from zephyr.preprocess import main as preprocess
+
+    root = tmp_path_factory.mktemp("trained")
+    clips = make_dataset(root)
+    preprocess([str(clips), "--cache", str(root / "cache"), "--workers", "1"])
+    experiment = write_experiment(root, clips, name="swept")
+    experiment.write_text(
+        experiment.read_text() + "head_thresholds = [0.05, 0.3, 0.6]\n"
+    )
+    run.main([str(experiment)])
+    return root
+
+
+def checkpoint(trained) -> str:
+    return (trained / RUN / "best.pt").as_posix()
+
+
+def videos(trained, folder, *, timestamps: bool = True):
+    """A folder holding copies of two of the run's videos (and their timestamps)."""
+    folder.mkdir(parents=True)
+    for stem in STEMS:
+        names = [f"{stem}.mp4"] + ([f"{stem}.parquet"] if timestamps else [])
+        for name in names:
+            shutil.copy(trained / "data" / name, folder / name)
+    return folder
+
+
+def finished(client, response, timeout: float = 600):
+    assert response.status_code == 200, response.text
+    job = response.json()["job"]
+    record = client.zephyr.jobs.wait(job["id"], timeout)
+    assert record.state == "done", "\n".join(record.lines[-40:])
+    return record
+
+
+def make_set(client, trained, folder, name="mice", **extra):
+    body = {
+        "name": name,
+        "folder": folder.as_posix(),
+        "checkpoint": checkpoint(trained),
+    }
+    return finished(client, client.post("/api/measure/sets", json=body | extra))
+
+
+def png(response) -> np.ndarray:
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "image/png"
+    image = cv2.imdecode(np.frombuffer(response.content, np.uint8), -1)
+    assert image is not None
+    return image
+
+
+def test_the_constants_match_the_modules_that_import_torch():
+    from zephyr.gui.quality import GOOD_F1
+    from zephyr.predict import SETTINGS
+    from zephyr.quality_control.report import REPORT
+
+    assert (measure.SETTINGS, measure.QC_SUFFIX) == (SETTINGS, REPORT)
+    assert measure.GOOD_F1 == GOOD_F1
+
+
+def test_keys_are_url_safe_and_round_trip():
+    recording = "C:/data/mice 1/session#video_face_1:part"
+    key = measure.key_of(recording)
+    assert key.isascii() and not set(key) & set("/#:=+")
+    assert measure.recording_of(key) == recording
+
+
+def test_importing_measure_does_not_import_qt_or_torch():
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, zephyr.app.server, zephyr.app.measure\n"
+        "bad = [m for m in ('PySide6', 'pyqtgraph', 'torch') if m in sys.modules]\n"
+        "print(','.join(bad))"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert out.stdout.strip() == ""
+
+
+def test_preview_lists_videos_and_whether_each_has_timestamps(
+    client, trained, tmp_path
+):
+    folder = videos(trained, tmp_path / "videos")
+    (folder / f"{STEMS[1]}.parquet").unlink()
+    response = client.post("/api/measure/preview", json={"folder": folder.as_posix()})
+    assert response.status_code == 200, response.text
+    found = response.json()["videos"]
+    assert [v["name"] for v in found] == [f"{s}.mp4" for s in STEMS]
+    assert [v["has_timestamps"] for v in found] == [True, False]
+    assert found[0]["path"] == (folder / f"{STEMS[0]}.mp4").resolve().as_posix()
+    none = {"folder": folder.as_posix(), "glob": "*.avi"}
+    assert client.post("/api/measure/preview", json=none).json() == {"videos": []}
+    for bad in (
+        {"folder": "videos"},
+        {"folder": f"{folder.as_posix()}/../videos"},
+        {"folder": folder.as_posix(), "glob": "../*.mp4"},
+    ):
+        assert client.post("/api/measure/preview", json=bad).status_code == 400, bad
+    malformed = client.post("/api/measure/preview", json={})
+    assert malformed.status_code == 400
+    assert "folder" in malformed.json()["detail"]  # a string, as every error's
+
+
+def test_measure_needs_an_open_project(tmp_path):
+    from _app import make_client
+
+    with make_client(tmp_path, None) as bare:
+        response = bare.get("/api/measure/sets/mice")
+        assert (response.status_code, response.json()["reason"]) == (400, "no_project")
+
+
+def test_a_set_name_is_plain(client, trained, tmp_path):
+    folder = videos(trained, tmp_path / "videos")
+    body = {"folder": folder.as_posix(), "checkpoint": checkpoint(trained)}
+    for name in ("../x", "..", ".", "a/b", "", "x" * 65, "a b"):
+        response = client.post("/api/measure/sets", json=body | {"name": name})
+        assert response.status_code == 400, name
+    assert client.get("/api/measure/sets/..x").status_code == 404  # plain, absent
+    assert client.zephyr.jobs.all() == []
+
+
+def test_videos_without_timestamps_need_a_frame_rate(client, trained, tmp_path):
+    folder = videos(trained, tmp_path / "bare", timestamps=False)
+    body = {
+        "name": "bare",
+        "folder": folder.as_posix(),
+        "checkpoint": checkpoint(trained),
+    }
+    response = client.post("/api/measure/sets", json=body)
+    assert response.status_code == 400
+    assert all(stem in response.json()["detail"] for stem in STEMS)
+    assert response.json()["videos"] == [f"{s}.mp4" for s in STEMS]
+    assert client.zephyr.jobs.all() == []  # nothing guessed, nothing started
+    bad = client.post("/api/measure/sets", json=body | {"frame_rate": 0})
+    assert bad.status_code == 400
+    record = make_set(client, trained, folder, "bare", frame_rate=60)
+    assert record.label == "Reading the videos of bare"
+    found = client.get("/api/measure/sets/bare").json()
+    assert found["name"] == "bare"
+    assert found["checkpoint"] == checkpoint(trained)
+    assert (found["frame"], found["box_size"]) == ([64, 48], 32)
+    assert [v["stem"] for v in found["videos"]] == list(STEMS)
+    for row in found["videos"]:
+        assert (row["placed"], row["by"], row["score"], row["box"]) == (
+            False,
+            None,
+            None,
+            None,
+        )
+        assert (row["predicted"], row["has_qc"]) == (False, False)
+    listed = load(
+        ClipList, client.zephyr.project.predictions_dir / "bare" / "videos.toml"
+    )
+    assert {c.frame_rate for c in listed.resolve()} == {60.0}
+    again = client.post("/api/measure/sets", json=body | {"frame_rate": 60})
+    assert (again.status_code, again.json()["reason"]) == (409, "set_exists")
+    unplaced = client.post("/api/measure/sets/bare/predict", json={})
+    assert unplaced.status_code == 400
+    assert STEMS[0] in unplaced.json()["detail"]
+
+
+def test_the_measure_path_end_to_end(client, trained, tmp_path):
+    folder = videos(trained, tmp_path / "videos")
+    make_set(client, trained, folder)
+    project = client.zephyr.project
+    out = project.predictions_dir / "mice"
+    found = client.get("/api/measure/sets/mice").json()
+    first, second = found["videos"]
+
+    frame = png(client.get(f"/api/measure/sets/mice/frames/{first['key']}.png"))
+    assert frame.shape[:2] == (48, 64)
+    assert client.get("/api/measure/sets/mice/frames/bm9wZQ.png").status_code == 404
+    assert client.get("/api/measure/sets/mice/frames/!!.png").status_code == 404
+
+    placed = client.put(
+        f"/api/measure/sets/mice/boxes/{first['key']}", json={"cx": 32, "cy": 24}
+    )
+    assert placed.status_code == 200, placed.text
+    assert placed.json() | {"box": None} == first | {
+        "placed": True,
+        "by": "user",
+        "box": None,
+    }
+    assert placed.json()["box"] == [16, 8, 32, 32]
+    row = client.get("/api/measure/sets/mice").json()["videos"][0]
+    assert (row["placed"], row["by"], row["box"]) == (True, "user", [16, 8, 32, 32])
+    on_disk = {
+        c.video.stem: c.box for c in load(ClipList, out / "videos.toml").resolve()
+    }
+    assert on_disk == {STEMS[0]: (16, 8, 32, 32), STEMS[1]: None}
+
+    for absent in ("quality", f"videos/{STEMS[0]}/trace", f"videos/{STEMS[0]}/crop"):
+        assert client.get(f"/api/measure/sets/mice/{absent}").status_code == 404
+
+    auto = client.post("/api/measure/sets/mice/boxes/auto")
+    assert auto.status_code == 200, auto.text
+    rows = auto.json()["videos"]
+    assert [r["by"] for r in rows] == ["user", "auto"]
+    assert 0.5 <= rows[1]["score"] <= 1.0
+    assert rows[1]["box"] is not None
+    crops = json.loads((out / "crops.json").read_text())
+    assert crops["checkpoint"] == checkpoint(trained)
+    assert set(crops["crops"]) == {measure.recording_of(second["key"])}
+    listed = out / "videos.toml"
+    listed.write_text(listed.read_text())  # changed on disk: the server reads it again
+    rows = client.get("/api/measure/sets/mice").json()["videos"]
+    assert [r["by"] for r in rows] == ["user", "auto"]
+
+    (out / f"other{measure.PREDICTION_SUFFIX}").write_bytes(b"")
+    response = client.post("/api/measure/sets/mice/predict", json={})
+    assert (response.status_code, response.json()["reason"]) == (
+        409,
+        "predictions_exist",
+    )
+    response = client.post("/api/measure/sets/mice/predict", json={"restart": True})
+    assert (response.status_code, response.json()["reason"]) == (409, "cache_space")
+    assert response.json()["need_bytes"] > 0 and response.json()["free_bytes"] > 0
+    assert client.zephyr.jobs.all()[0].label == "Reading the videos of mice"
+    record = finished(
+        client,
+        client.post(
+            "/api/measure/sets/mice/predict",
+            json={"restart": True, "confirm_cache": True},
+        ),
+    )
+    assert record.label == "Predicting breathing in mice"
+    assert "--restart" in record.to_json()["command_line"]
+    rows = client.get("/api/measure/sets/mice").json()["videos"]
+    assert [(r["predicted"], r["has_qc"]) for r in rows] == [(True, True)] * 2
+    assert not (out / f"other{measure.PREDICTION_SUFFIX}").exists()
+
+    trace = client.get(f"/api/measure/sets/mice/videos/{STEMS[0]}/trace?px=50").json()
+    assert 19 < trace["duration"] <= 20 and trace["origin"] >= 100
+    for series in ("t", "lo", "hi", "onset"):
+        assert 0 < len(trace[series]) <= 100, series
+    assert 0 <= trace["t"][0] <= trace["duration"] / 50
+    assert all(0 <= t <= trace["duration"] for t in trace["inhales"])
+    assert trace["threshold"] in (0.05, 0.3, 0.6)
+    span = client.get(
+        f"/api/measure/sets/mice/videos/{STEMS[0]}/trace?t0=5&t1=6&px=1200"
+    ).json()
+    assert all(5 <= t <= 6 for t in span["t"]) and len(span["t"]) in (60, 61)
+    assert span["lo"] == span["hi"]  # fewer samples than buckets: the samples
+    assert all(5 <= t <= 6 for t in span["inhales"])
+
+    crop = png(client.get(f"/api/measure/sets/mice/videos/{STEMS[0]}/crop?t=2.5"))
+    assert crop.shape == (32, 32)
+    assert client.get("/api/measure/sets/mice/videos/nope/crop?t=0").status_code == 404
+
+    quality = client.get("/api/measure/sets/mice/quality").json()
+    assert quality["has_reference"] is True
+    assert quality["good_f1"] == measure.GOOD_F1
+    names = [m["name"] for m in quality["measures"]]
+    assert names[0] == "head_trace_f1" and set(quality["rows"]) == set(names)
+    videos_rows = [r for r in quality["rows"][names[0]] if r["kind"] == "video"]
+    assert [r["stem"] for r in videos_rows] == list(STEMS)
+    assert all(r["n"] >= 0 for r in videos_rows)
+    split = client.get("/api/measure/sets/mice/quality?good_f1=0.5").json()
+    assert split["good_f1"] == 0.5
+
+    windows = client.get(
+        f"/api/measure/sets/mice/videos/{STEMS[0]}/windows?measure=peak_prob"
+    ).json()
+    assert windows["windows"]
+    assert windows["windows"][0]["start"] == pytest.approx(0, abs=1.0)
+    for window in windows["windows"]:
+        if windows["good_range"] is None or window["value"] is None:
+            assert window["outside"] is False
+        else:
+            lo, hi = windows["good_range"]
+            assert window["outside"] == (not lo <= window["value"] <= hi)
+    wrong = f"/api/measure/sets/mice/videos/{STEMS[0]}/windows?measure=nope"
+    assert client.get(wrong).status_code == 400
+
+    exported = client.get("/api/measure/sets/mice/export.zip")
+    assert exported.status_code == 200
+    assert exported.headers["content-type"] == "application/zip"
+    names = sorted(zipfile.ZipFile(io.BytesIO(exported.content)).namelist())
+    assert names == sorted(
+        [f"{s}{measure.PREDICTION_SUFFIX}" for s in STEMS]
+        + [f"{s}{measure.QC_SUFFIX}" for s in STEMS]
+    )
+
+    again = client.post("/api/measure/sets/mice/predict", json={})
+    assert (again.status_code, again.json()["reason"]) == (409, "predictions_exist")
+
+    removed = client.delete(f"/api/measure/sets/mice/boxes/{second['key']}")
+    assert removed.status_code == 200
+    assert (removed.json()["placed"], removed.json()["by"]) == (False, None)
+    on_disk = {
+        c.video.stem: c.box for c in load(ClipList, out / "videos.toml").resolve()
+    }
+    assert on_disk[STEMS[1]] is None
+    assert json.loads((out / "crops.json").read_text())["crops"] == {}

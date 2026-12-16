@@ -1,0 +1,785 @@
+"""The Measure path's routes: sets of videos, their crops, predictions and review.
+
+A set is ``predictions/<name>/videos.toml`` (``clips scan --checkpoint``), its folder
+``predict --out``. Crops are edited here, as the Qt Boxes window does (one
+:class:`~zephyr.annotate.BoxState` per set, under a lock; every change saved to the
+list); ``crops.json`` beside it, the app's own file, keeps the set's checkpoint and
+which crops Auto placed. No Qt here, and torch only once a route needs it.
+"""
+
+import base64
+import binascii
+import io
+import json
+import math
+import re
+import shutil
+import threading
+import zipfile
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+import cv2
+import numpy as np
+import pandas as pd
+from fastapi import APIRouter, Query, Response
+from pydantic import BaseModel, Field
+
+from .. import features
+from ..annotate import (
+    BoxState,
+    Recording,
+    downsample,
+    load_recording_frames,
+    open_state,
+    save_boxes,
+)
+from ..clips import EACH_VIDEO
+from ..config import Derive
+from ..gui.jobs import Job
+from ..gui.project import Project, cache_need, preview_scan
+from .decimate import envelope
+from .files import checked_path
+from .state import PREDICTION_SUFFIX, VIDEO_LIST, ApiError, AppState, posix
+
+NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+"""A set's name: its folder under ``predictions/``."""
+CROPS = "crops.json"
+QC_SUFFIX = ".qc.json"
+"""A video's quality-control report (``quality_control.report.REPORT``)."""
+SETTINGS = "predictions.json"
+"""A predictions folder's record (``zephyr.predict.SETTINGS``)."""
+GOOD_F1 = 0.9
+"""The default split of the reference's windows (``gui.quality.GOOD_F1``)."""
+DEFAULT_GLOB = "*.mp4"
+DEFAULT_PX = 1200
+MAX_PX = 20_000
+CACHED = 8
+"""Prediction tables and cache entries kept in memory for the review routes."""
+NOTE = re.compile(r"^# For predicting with (.+?)(?:: every box must be \d+x\d+)?\.$")
+"""The comment ``clips scan --checkpoint`` writes at the top of its list."""
+SCAN = Derive(pattern=EACH_VIDEO, thermistor="{stem}.thermistor.parquet")
+"""The naming ``clips scan --checkpoint`` lists videos with (each its own group, the
+default timestamps; the thermistor is never read)."""
+
+
+# ---- names and keys -------------------------------------------------------------------
+
+
+def key_of(recording: str) -> str:
+    """A recording's id as the API names it: URL-safe base64, no padding."""
+    return base64.urlsafe_b64encode(recording.encode("utf-8")).decode().rstrip("=")
+
+
+def recording_of(key: str) -> str:
+    """The recording id of an API *key* (404 when it is not one)."""
+    try:
+        padded = key + "=" * (-len(key) % 4)
+        return base64.b64decode(padded, altchars=b"-_", validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError, ValueError):
+        raise ApiError(404, f"no video {key!r}") from None
+
+
+def set_name(name: str) -> str:
+    if not NAME.match(name) or name in (".", ".."):
+        raise ApiError(
+            400, f"set name {name!r}: 1 to 64 letters, digits, '.', '_' or '-'"
+        )
+    return name
+
+
+def checked_glob(glob: str) -> str:
+    """A video pattern inside the folder: relative, no ``..``."""
+    parts = {*PurePosixPath(glob).parts, *PureWindowsPath(glob).parts}
+    if not glob or ".." in parts or PureWindowsPath(glob).anchor or glob[0] in "/\\":
+        raise ApiError(400, f"glob {glob!r} must be a pattern inside the folder")
+    return glob
+
+
+def checked_stem(stem: str) -> str:
+    if not stem or any(c in stem for c in "/\\\0"):
+        raise ApiError(400, f"video {stem!r} is not a file name")
+    return stem
+
+
+def _finite(values) -> list:
+    """Numbers as JSON can carry them: NaN and infinities become null."""
+    return [float(v) if math.isfinite(v) else None for v in np.asarray(values, float)]
+
+
+def _number(value) -> float | None:
+    return None if value is None or not math.isfinite(value) else float(value)
+
+
+def _png(image: np.ndarray) -> Response:
+    if image.ndim == 3:  # frames are cached gray; anything else is shown so
+        image = image.mean(axis=2)
+    ok, data = cv2.imencode(".png", np.clip(image, 0, 255).astype(np.uint8))
+    if not ok:
+        raise ApiError(500, "could not encode the frame")
+    return Response(data.tobytes(), media_type="image/png")
+
+
+def _stamp(path: Path) -> tuple[int, int] | None:
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    return info.st_mtime_ns, info.st_size
+
+
+def _threshold(folder: Path) -> float | None:
+    """The onset threshold the folder's inhales were found at, if it says."""
+    try:
+        recorded = json.loads((folder / SETTINGS).read_text()).get("head_threshold")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return recorded.get("value") if isinstance(recorded, dict) else None
+
+
+# ---- request bodies -------------------------------------------------------------------
+
+
+class PreviewBody(BaseModel):
+    folder: str
+    glob: str = DEFAULT_GLOB
+
+
+class NewSet(BaseModel):
+    name: str
+    folder: str
+    glob: str = DEFAULT_GLOB
+    checkpoint: str
+    frame_rate: float | None = Field(default=None, allow_inf_nan=False)
+    replace: bool = False
+
+
+class Centre(BaseModel):
+    cx: float = Field(allow_inf_nan=False)
+    cy: float = Field(allow_inf_nan=False)
+
+
+class PredictBody(BaseModel):
+    quality: bool = True
+    keep_frames: bool = True
+    restart: bool | None = None
+    confirm_cache: bool = False
+
+
+# ---- the sets -------------------------------------------------------------------------
+
+
+@dataclass
+class Opened:
+    """A set's crops being edited: its state, the list as it was read or last
+    written (to see a change made elsewhere), and the cached frames."""
+
+    state: BoxState
+    stamp: tuple[int, int] | None
+    checkpoint: Path
+    frames: dict[str, list[np.ndarray]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class SetFiles:
+    name: str
+    folder: Path
+
+    @property
+    def list(self) -> Path:
+        return self.folder / VIDEO_LIST
+
+    @property
+    def crops(self) -> Path:
+        return self.folder / CROPS
+
+    def prediction(self, stem: str) -> Path:
+        return self.folder / f"{checked_stem(stem)}{PREDICTION_SUFFIX}"
+
+
+class Sets:
+    """Every set of the open project: a lock and the open crops per set, and small
+    caches for the review routes."""
+
+    def __init__(self, state: AppState) -> None:
+        self.app = state
+        self._guard = threading.Lock()
+        self._locks: dict[Path, threading.Lock] = {}
+        self._opened: dict[Path, Opened] = {}
+        self._tables: OrderedDict = OrderedDict()
+        self._entries: OrderedDict = OrderedDict()
+
+    @property
+    def project(self) -> Project:
+        if self.app.project is None:
+            raise ApiError(400, "open a project first", "no_project")
+        return self.app.project
+
+    def files(self, name: str, *, listed: bool = True) -> SetFiles:
+        """The set *name*; with *listed* a 404 unless its list exists."""
+        files = SetFiles(set_name(name), self.project.predictions_dir / name)
+        if listed and not files.list.is_file():
+            raise ApiError(404, f"no set {name!r} in predictions/")
+        if not listed and not files.folder.is_dir():
+            raise ApiError(404, f"no set {name!r} in predictions/")
+        return files
+
+    def lock(self, files: SetFiles) -> threading.Lock:
+        with self._guard:
+            return self._locks.setdefault(files.list.resolve(), threading.Lock())
+
+    # ---- crops.json ------------------------------------------------------------------
+
+    def meta(self, files: SetFiles) -> dict:
+        try:
+            data = json.loads(files.crops.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def write_meta(self, files: SetFiles, meta: dict) -> None:
+        files.folder.mkdir(parents=True, exist_ok=True)
+        part = files.crops.with_name(CROPS + ".part")
+        part.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        part.replace(files.crops)
+
+    def checkpoint(self, files: SetFiles) -> Path:
+        """The set's network: from ``crops.json``, else its predictions' record, else
+        the note ``clips scan --checkpoint`` left in the list."""
+        found = self.meta(files).get("checkpoint")
+        if not found:
+            try:
+                found = json.loads((files.folder / SETTINGS).read_text())["checkpoint"]
+            except (OSError, ValueError, KeyError, TypeError):
+                found = None
+        if not found and files.list.is_file():
+            for line in files.list.read_text(encoding="utf-8").splitlines()[:5]:
+                if match := NOTE.match(line.strip()):
+                    found = match.group(1)
+                    break
+        if not found:
+            raise ApiError(
+                400,
+                f"predictions/{files.name} does not say which checkpoint it is for: "
+                "make it again",
+                "no_checkpoint",
+            )
+        return Path(found)
+
+    # ---- the crops -------------------------------------------------------------------
+
+    def opened(self, files: SetFiles) -> Opened:
+        """The set's crops (call under its lock), read again when the list changed
+        on disk or names another checkpoint."""
+        checkpoint = self.checkpoint(files)
+        stamp = _stamp(files.list)
+        cached = self._opened.get(files.list)
+        if cached and cached.stamp == stamp and cached.checkpoint == checkpoint:
+            return cached
+        try:
+            state = open_state(
+                files.list, self.project.frames_dir, remote=True, checkpoint=checkpoint
+            )
+        except (SystemExit, ValueError, OSError) as exc:
+            raise ApiError(
+                400,
+                f"cannot place the crops of predictions/{files.name}: {exc}",
+                "not_prepared",
+            ) from None
+        marks = self.meta(files).get("crops") or {}
+        for key, mark in marks.items():  # Auto's, while the list keeps its box
+            if (
+                isinstance(mark, dict)
+                and state.is_placed(key)
+                and list(state.boxes[key]) == mark.get("box")
+                and isinstance(mark.get("score"), int | float)
+            ):
+                state.matched[key] = float(mark["score"])
+        opened = Opened(state, stamp, checkpoint)
+        self._opened[files.list] = opened
+        return opened
+
+    def forget(self, files: SetFiles) -> None:
+        """Drop the set's open crops (its list is about to be made again)."""
+        self._opened.pop(files.list, None)
+
+    def save(self, files: SetFiles, opened: Opened) -> None:
+        """Write the crops to the list, and Auto's marks to ``crops.json``."""
+        state = opened.state
+        save_boxes(files.list, state)
+        opened.stamp = _stamp(files.list)
+        meta = self.meta(files)
+        meta["checkpoint"] = posix(opened.checkpoint)
+        meta["crops"] = {
+            key: {"by": "auto", "score": score, "box": list(state.boxes[key])}
+            for key, score in state.matched.items()
+            if state.is_placed(key)
+        }
+        self.write_meta(files, meta)
+
+    def recording(self, opened: Opened, key: str) -> Recording:
+        wanted = recording_of(key)
+        for recording in opened.state.recordings:
+            if recording.key == wanted:
+                return recording
+        raise ApiError(404, f"no video {key!r} in this set")
+
+    def frames(self, opened: Opened, recording: Recording) -> list[np.ndarray]:
+        if recording.key not in opened.frames:
+            opened.frames[recording.key] = load_recording_frames(
+                recording, self.project.frames_dir
+            )
+        return opened.frames[recording.key]
+
+    def row(self, files: SetFiles, opened: Opened, recording: Recording) -> dict:
+        """The contract's ``VideoRow``."""
+        state, key = opened.state, recording.key
+        clip = recording.clips[0]
+        stem = clip.video.stem
+        placed = state.is_placed(key)
+        auto = placed and key in state.matched
+        box = state.overrides.get(clip.video, state.boxes[key]) if placed else None
+        return {
+            "key": key_of(key),
+            "stem": stem,
+            "video": posix(clip.video),
+            "placed": placed,
+            "by": None if not placed else "auto" if auto else "user",
+            "score": state.matched[key] if auto else None,
+            "box": None if box is None else [int(v) for v in box],
+            "predicted": (files.folder / f"{stem}{PREDICTION_SUFFIX}").is_file(),
+            "has_qc": (files.folder / f"{stem}{QC_SUFFIX}").is_file(),
+        }
+
+    def measure_set(self, files: SetFiles, opened: Opened) -> dict:
+        """The contract's ``MeasureSet``."""
+        state = opened.state
+        return {
+            "name": files.name,
+            "checkpoint": posix(opened.checkpoint),
+            "frame": list(state.target_size),
+            "box_size": state.box_size,
+            "videos": [self.row(files, opened, r) for r in state.recordings],
+        }
+
+    # ---- review ----------------------------------------------------------------------
+
+    def _remember(self, cache: OrderedDict, key, value):
+        with self._guard:
+            cache[key] = value
+            cache.move_to_end(key)
+            while len(cache) > CACHED:
+                cache.popitem(last=False)
+        return value
+
+    def table(self, path: Path) -> dict | None:
+        """A prediction's columns as arrays (cached while the file is unchanged), or
+        None without one."""
+        stamp = _stamp(path)
+        if stamp is None:
+            return None
+        cached = self._tables.get(path)
+        if cached is not None and cached[0] == stamp:
+            return cached[1]
+        frame = pd.read_parquet(path)
+        time = frame["time"].to_numpy(float)
+        columns = {
+            "time": time,
+            "signal": frame["signal"].to_numpy(float),
+            "onset": frame["onset"].to_numpy(float) if "onset" in frame else None,
+            "inhale": time[frame["inhale"].to_numpy(bool)]
+            if "inhale" in frame
+            else np.empty(0),
+        }
+        return self._remember(self._tables, path, (stamp, columns))[1]
+
+    def origin(self, files: SetFiles, stem: str) -> float | None:
+        """Where the video's trace starts (its clock), or None before a prediction."""
+        table = self.table(files.prediction(stem))
+        if table is None or not len(table["time"]):
+            return None
+        return float(table["time"][0])
+
+    def entry(self, files: SetFiles, stem: str):
+        """The video's cache entry and its frame times, or None when not cached."""
+        checked_stem(stem)
+        key = (files.list, _stamp(files.list), stem)
+        cached = self._entries.get(key)
+        if cached is not None:
+            return cached
+        clip_list = self.project.load_list(files.list)
+        found = None
+        for clip in clip_list.resolve():
+            if clip.video is not None and clip.video.stem == stem and clip.box:
+                entry = features.lookup(
+                    clip, clip_list.preprocess, self.project.cache_dir
+                )
+                if entry is not None:
+                    reader = features.reader(entry)
+                    found = (reader, reader.frame_times())
+                break
+        if found is None:
+            return None
+        return self._remember(self._entries, key, found)
+
+
+def _free_bytes(folder: Path) -> int:
+    """Free space on the drive that holds *folder* (or would)."""
+    drive = folder
+    while not drive.exists() and drive.parent != drive:
+        drive = drive.parent
+    return shutil.disk_usage(drive).free
+
+
+def measure_router(state: AppState) -> APIRouter:
+    """Every ``/measure`` route of the contract."""
+    router = APIRouter(prefix="/measure")
+    sets = Sets(state)
+
+    @router.post("/preview")
+    def preview(body: PreviewBody) -> dict:
+        folder = checked_path(body.folder, "folder")
+        glob = checked_glob(body.glob)
+        if not folder.is_dir():
+            raise ApiError(404, f"{folder.as_posix()} is not a folder")
+        found = preview_scan(folder, glob, SCAN)
+        return {
+            "videos": [
+                {
+                    "path": posix(f.video),
+                    "name": f.video.name,
+                    "has_timestamps": f.timestamps,
+                }
+                for f in found
+            ]
+        }
+
+    @router.post("/sets")
+    def create(body: NewSet) -> dict:
+        name = set_name(body.name)
+        project = sets.project
+        folder = checked_path(body.folder, "folder")
+        glob = checked_glob(body.glob)
+        checkpoint = checked_path(body.checkpoint, "checkpoint")
+        if not folder.is_dir():
+            raise ApiError(404, f"{folder.as_posix()} is not a folder")
+        if not checkpoint.is_file():
+            raise ApiError(400, f"no checkpoint {checkpoint.as_posix()}")
+        rate = body.frame_rate
+        if rate is not None and rate <= 0:
+            raise ApiError(400, f"{rate:g} is not a frame rate (frames per second)")
+        found = preview_scan(folder, glob, SCAN)
+        if not found:
+            raise ApiError(400, f"no videos match {glob} in {folder.as_posix()}")
+        lacking = [f.video.name for f in found if not f.timestamps]
+        if lacking and rate is None:
+            raise ApiError(
+                400,
+                f"{len(lacking)} video(s) have no timestamps file (<name>.parquet "
+                f"beside each); give their frames per second: {', '.join(lacking)}",
+                "no_timestamps",
+                videos=lacking,
+            )
+        files = SetFiles(name, project.predictions_dir / name)
+        with sets.lock(files):
+            if files.list.exists() and not body.replace:
+                raise ApiError(
+                    409,
+                    f"predictions/{name} has a list of videos already",
+                    "set_exists",
+                )
+            argv = ["scan", str(folder), "--glob", glob, "-o", str(files.list)]
+            argv += ["--checkpoint", str(checkpoint)]
+            if rate is not None:
+                argv += ["--frame-rate", repr(float(rate))]
+            prepare = [str(files.list), "--prepare"]
+            prepare += ["--frame-dir", str(project.frames_dir)]
+            jobs = [
+                Job("clips", argv, project.root),
+                Job("annotate", prepare, project.root),
+            ]
+            sets.write_meta(files, {"checkpoint": posix(checkpoint), "crops": {}})
+            sets.forget(files)
+            record = state.jobs.submit(jobs, f"Reading the videos of {name}")
+        return {"job": record.to_json()}
+
+    @router.get("/sets/{name}")
+    def get_set(name: str) -> dict:
+        files = sets.files(name)
+        with sets.lock(files):
+            return sets.measure_set(files, sets.opened(files))
+
+    @router.get("/sets/{name}/frames/{key}.png")
+    def frame(name: str, key: str) -> Response:
+        files = sets.files(name)
+        with sets.lock(files):
+            opened = sets.opened(files)
+            recording = sets.recording(opened, key)
+            frames = sets.frames(opened, recording)
+            target = opened.state.target_size
+        if not frames:
+            raise ApiError(404, f"no cached frame of {recording.clips[0].video.name}")
+        return _png(downsample(frames[0], target))
+
+    @router.put("/sets/{name}/boxes/{key}")
+    def place(name: str, key: str, body: Centre) -> dict:
+        files = sets.files(name)
+        with sets.lock(files):
+            opened = sets.opened(files)
+            recording = sets.recording(opened, key)
+            opened.state.select(recording.key)
+            opened.state.place(body.cx, body.cy)
+            sets.save(files, opened)
+            return sets.row(files, opened, recording)
+
+    @router.delete("/sets/{name}/boxes/{key}")
+    def remove(name: str, key: str) -> dict:
+        files = sets.files(name)
+        with sets.lock(files):
+            opened = sets.opened(files)
+            recording = sets.recording(opened, key)
+            opened.state.select(recording.key)
+            opened.state.reset()
+            sets.save(files, opened)
+            return sets.row(files, opened, recording)
+
+    @router.post("/sets/{name}/boxes/auto")
+    def auto(name: str) -> dict:
+        files = sets.files(name)
+        with sets.lock(files):
+            opened = sets.opened(files)
+            try:
+                opened.state.auto(lambda r: sets.frames(opened, r))
+            except ValueError as exc:
+                raise ApiError(400, str(exc)) from None
+            sets.save(files, opened)
+            return sets.measure_set(files, opened)
+
+    @router.post("/sets/{name}/predict")
+    def predict(name: str, body: PredictBody) -> dict:
+        files = sets.files(name)
+        project = sets.project
+        with sets.lock(files):
+            opened = sets.opened(files)
+            boxes = opened.state
+            unplaced = [
+                r.clips[0].video.name
+                for r in boxes.recordings
+                if not boxes.is_placed(r.key) and r.key not in boxes.excluded
+            ]
+            if unplaced:
+                raise ApiError(
+                    400,
+                    f"{len(unplaced)} video(s) have no crop yet: {', '.join(unplaced)}",
+                    "unplaced",
+                    videos=unplaced,
+                )
+            done = list(files.folder.glob(f"*{PREDICTION_SUFFIX}"))
+            if done and body.restart is None:
+                raise ApiError(
+                    409,
+                    f"predictions/{name} has {len(done)} prediction(s) already",
+                    "predictions_exist",
+                    count=len(done),
+                )
+            if body.keep_frames and not body.confirm_cache:
+                try:
+                    need = cache_need([files.list], project.cache_dir)
+                except ValueError:
+                    need = None  # the command says what is wrong with the list
+                if need is not None and need.todo:
+                    raise ApiError(
+                        409,
+                        f"keeping the frames writes about {need.bytes} bytes into "
+                        f"cache/ for {need.todo} video(s)",
+                        "cache_space",
+                        need_bytes=need.bytes,
+                        free_bytes=_free_bytes(project.cache_dir),
+                        todo=need.todo,
+                        cached=need.cached,
+                        unknown=need.unknown,
+                    )
+            argv = ["--checkpoint", str(opened.checkpoint), "--clips", str(files.list)]
+            argv += ["--out", str(files.folder)]
+            if body.restart:
+                argv.append("--restart")
+            if body.keep_frames:
+                argv += ["--cache", str(project.cache_dir)]
+            if body.quality:
+                argv.append("--quality-control")
+            record = state.jobs.submit(
+                [Job("predict", argv, project.root)], f"Predicting breathing in {name}"
+            )
+        return {"job": record.to_json()}
+
+    @router.get("/sets/{name}/videos/{stem}/trace")
+    def trace(
+        name: str,
+        stem: str,
+        t0: float | None = Query(None, allow_inf_nan=False),
+        t1: float | None = Query(None, allow_inf_nan=False),
+        px: int = Query(DEFAULT_PX, ge=1, le=MAX_PX),
+    ) -> dict:
+        files = sets.files(name, listed=False)
+        table = sets.table(files.prediction(stem))
+        if table is None:
+            raise ApiError(404, f"no prediction of {stem} in predictions/{name}")
+        time = table["time"]
+        origin = float(time[0]) if len(time) else 0.0
+        t = time - origin
+        duration = float(t[-1]) if len(t) else 0.0
+        lo_t = 0.0 if t0 is None else t0
+        hi_t = duration if t1 is None else t1
+        centres, lo, hi = envelope(t, table["signal"], lo_t, hi_t, px)
+        onset = (
+            envelope(t, table["onset"], lo_t, hi_t, px)[2]
+            if table["onset"] is not None
+            else np.empty(0)
+        )
+        inhales = table["inhale"] - origin
+        inhales = inhales[(inhales >= lo_t) & (inhales <= hi_t)]
+        return {
+            "origin": origin,
+            "duration": duration,
+            "t": _finite(centres),
+            "lo": _finite(lo),
+            "hi": _finite(hi),
+            "onset": _finite(onset),
+            "inhales": _finite(inhales),
+            "threshold": _number(_threshold(files.folder)),
+        }
+
+    @router.get("/sets/{name}/videos/{stem}/crop")
+    def crop(
+        name: str, stem: str, t: float = Query(0.0, allow_inf_nan=False)
+    ) -> Response:
+        files = sets.files(name)
+        found = sets.entry(files, stem)
+        if found is None:
+            raise ApiError(404, f"{stem}'s frames are not in the cache")
+        reader, times = found
+        if not len(times):
+            raise ApiError(404, f"{stem}'s frames are not in the cache")
+        origin = sets.origin(files, stem)
+        wanted = (times[0] if origin is None else origin) + t
+        k = int(np.clip(np.searchsorted(times, wanted), 0, len(times) - 1))
+        if k > 0 and abs(times[k - 1] - wanted) <= abs(times[k] - wanted):
+            k -= 1
+        return _png(reader.read(slice(k, k + 1))[0, 0])
+
+    def quality_state(files: SetFiles, good_f1: float | None):
+        from ..gui.quality import QualityState
+
+        found = QualityState(files.folder, GOOD_F1 if good_f1 is None else good_f1)
+        if found.empty:
+            raise ApiError(
+                404, f"no quality-control reports in predictions/{files.name}"
+            )
+        return found
+
+    @router.get("/sets/{name}/quality")
+    def quality(name: str, good_f1: float | None = Query(None, ge=0, le=1)) -> dict:
+        from ..quality_control.metrics import MEASURES
+
+        files = sets.files(name, listed=False)
+        found = quality_state(files, good_f1)
+        measures = found.measures()
+        rows = {}
+        for measure in measures:
+            rows[measure] = []
+            for row in found.rows(measure):
+                spread = row.spread()
+                rows[measure].append(
+                    {
+                        "label": row.label,
+                        "kind": row.kind,
+                        "stem": row.stem,
+                        "spread": None
+                        if spread is None
+                        else [float(v) for v in spread],
+                        "n": int(np.isfinite(row.values).sum()),
+                    }
+                )
+        calibration = None
+        fitted = found.reference.onset_calibration if found.reference else None
+        if fitted:
+            calibration = {
+                "precision": _number(fitted.get("precision")),
+                "ece_raw": _number(fitted.get("ece_raw")),
+                "ece": _number(fitted.get("ece")),
+                "events": int(fitted.get("events") or 0),
+                "reliability": [
+                    {
+                        "predicted": _number(r.get("predicted")),
+                        "observed": _number(r.get("observed")),
+                        "n": int(r.get("n") or 0),
+                    }
+                    for r in fitted.get("reliability") or []
+                ],
+            }
+        return {
+            "has_reference": found.reference is not None,
+            "split": found.split,
+            "good_f1": found.good_f1,
+            "measures": [{"name": m, "label": MEASURES[m][1]} for m in measures],
+            "rows": rows,
+            "calibration": calibration,
+        }
+
+    @router.get("/sets/{name}/videos/{stem}/windows")
+    def windows(
+        name: str,
+        stem: str,
+        measure: str | None = None,
+        good_f1: float | None = Query(None, ge=0, le=1),
+    ) -> dict:
+        files = sets.files(name, listed=False)
+        checked_stem(stem)
+        found = quality_state(files, good_f1)
+        measures = found.measures()
+        measure = measures[0] if measure is None and measures else measure
+        if measure not in measures:
+            raise ApiError(
+                400, f"no measure {measure!r}; the reports hold {', '.join(measures)}"
+            )
+        over = found.over_time(stem, measure)
+        if over.empty:
+            raise ApiError(404, f"no quality-control windows of {stem}")
+        good = found.good_range(measure)
+        good = None if good is None else (float(good[0]), float(good[1]))
+        origin = sets.origin(files, stem) or 0.0
+        out = []
+        for row in over.to_dict("records"):
+            value = _number(row["value"])
+            out.append(
+                {
+                    "start": float(row["start"]) - origin,
+                    "end": float(row["end"]) - origin,
+                    "value": value,
+                    "percentile": _number(row.get("percentile")),
+                    "outside": good is not None
+                    and value is not None
+                    and not good[0] <= value <= good[1],
+                }
+            )
+        return {"good_range": None if good is None else list(good), "windows": out}
+
+    @router.get("/sets/{name}/export.zip")
+    def export(name: str) -> Response:
+        files = sets.files(name, listed=False)
+        found = sorted(files.folder.glob(f"*{PREDICTION_SUFFIX}"))
+        found += sorted(files.folder.glob(f"*{QC_SUFFIX}"))
+        if not found:
+            raise ApiError(404, f"no predictions in predictions/{name}")
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
+            for path in found:
+                archive.write(path, path.name)
+        return Response(
+            buffer.getvalue(),
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{name}.zip"'},
+        )
+
+    return router

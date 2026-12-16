@@ -180,6 +180,10 @@ class FeatureReader:
             self._map = np.load(self.entry.frames, mmap_mode="r")
         return np.asarray(self._map[rows])
 
+    def frame_times(self) -> np.ndarray:
+        """Each frame's time (the video's clock), on the selection grid."""
+        return np.load(self.entry.frame_times)
+
 
 def reader(entry: ClipEntry) -> FeatureReader:
     return FeatureReader(entry)

@@ -149,7 +149,7 @@ type Quality = {
 };
 type QRow = { label: string; kind: "good" | "poor" | "video"; stem: string | null;
               spread: [number, number, number, number, number] | null; n: number };
-type Windows = { good_range: [number, number] | null;
+type Windows = { good_range: [number, number] | null;   // start, end: seconds from the trace's origin
                  windows: { start: number; end: number; value: number | null; percentile: number | null; outside: boolean }[] };
 ```
 
@@ -175,6 +175,32 @@ type Windows = { good_range: [number, number] | null;
 | `GET /measure/sets/{name}/quality?good_f1=` | `Quality`; `404` when the set has no reports |
 | `GET /measure/sets/{name}/videos/{stem}/windows?measure=&good_f1=` | `Windows`; `outside` is true when the value lies outside `good_range` |
 | `GET /measure/sets/{name}/export.zip` | the set's `*.prediction.parquet` and `*.qc.json`, zipped |
+
+Measure details (Task 3):
+
+- A malformed body or query (a missing field, a wrong type, `px` outside 1..20000,
+  `good_f1` outside 0..1) is `400` with a string `detail`, as every other error.
+- `/measure/*` without an open project: `400 reason: "no_project"`.
+- `POST /measure/sets` without timestamps and `frame_rate`: `400 reason: "no_timestamps"`
+  with `videos: string[]` (the file names). `frame_rate` applies to every video of the
+  folder (as `clips scan --frame-rate`). Job label: `Reading the videos of <name>`.
+  It writes `crops.json` (the set's checkpoint, Auto's crops) at once; a replaced set
+  starts with every crop unplaced.
+- A set whose list cannot be opened for its crops (frames not cached yet, checkpoint
+  gone, list not on the checkpoint's frame): `400 reason: "not_prepared"`; a set that
+  does not say its checkpoint: `400 reason: "no_checkpoint"`.
+- `POST .../predict` with a video unplaced: `400 reason: "unplaced"` with `videos`.
+  `409 predictions_exist` carries `count`; `409 cache_space` also carries `todo`,
+  `cached`, `unknown` (as `gui.project.CacheNeed`). Job label: `Predicting breathing in
+  <name>`.
+- `POST .../boxes/auto` with nothing placed by hand: `400`. `by` is `"auto"` (with its
+  `score`) until that crop is moved or removed; a crop moved in another program shows
+  `"user"`.
+- `Trace`: `t`, `lo`, `hi`, `onset` hold at most `px` points; with no more samples than
+  `px` in the span they are the samples (`lo == hi`). `onset` is `[]` for a network
+  without an onset head. A non-finite value is `null`.
+- `crop` is `404` until the video is predicted with `keep_frames` and its crop is the
+  one it was predicted with (a crop moved since misses the cache).
 
 ---
 

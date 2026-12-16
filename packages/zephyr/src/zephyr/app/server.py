@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -26,6 +27,7 @@ from pydantic import BaseModel
 
 from ..gui.project import Project
 from . import files
+from .measure import measure_router
 from .state import ApiError, AppState, project_info
 
 STATIC = Path(__file__).parent / "static"
@@ -193,7 +195,17 @@ def create_app(state: AppState, static_dir: Path | None = None) -> FastAPI:
     async def api_error(request: Request, exc: ApiError) -> JSONResponse:
         return JSONResponse(exc.body(), status_code=exc.status)
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
+        """A malformed request: ``400`` with the contract's string ``detail``."""
+        problems = [
+            f"{'.'.join(str(p) for p in e.get('loc', ()) if p != 'body')}: {e['msg']}"
+            for e in exc.errors()
+        ]
+        return JSONResponse({"detail": "; ".join(problems)}, status_code=400)
+
     app.include_router(api_router(state), prefix="/api")
+    app.include_router(measure_router(state), prefix="/api")
 
     @app.get("/{path:path}", include_in_schema=False)
     def front_end(path: str):
