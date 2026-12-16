@@ -4,6 +4,8 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { getTrace } from "@/lib/api";
 import { formatTick, formatValue } from "@/lib/format";
+
+export { PAD_X } from "./trackPointer";
 import {
   covers,
   type Fetched,
@@ -17,6 +19,7 @@ import {
 import { layoutTracks, type Marks, type Measure, rateRange, type Slot, type TrackId, windowLabel, windowsRange } from "@/lib/tracks";
 import type { Trace, Windows } from "@/lib/types";
 import { countTip, outsideCount } from "./QualityPanel";
+import { bindTrackPointer, PAD_X } from "./trackPointer";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Tooltip } from "./ui/tooltip";
@@ -27,8 +30,6 @@ export const OVERVIEW_PX = 1600;
 const DEBOUNCE = 80;
 /** How long the trace's vertical range takes to ease to a new one (ms). */
 const EASE = 180;
-/** Every plot's left and right padding (CSS px): the same, so one x maps to one time on all. */
-export const PAD_X = 14;
 /** The time axis under the tracks (CSS px). */
 export const AXIS = 22;
 
@@ -53,13 +54,6 @@ const PAD_Y: Record<TrackId, [number, number]> = {
 };
 
 const pr = () => uPlot.pxRatio || 1;
-
-/** The trace time under a client x, for an element spanning the tracks' width. */
-function timeAt(el: HTMLElement, clientX: number, t0: number, t1: number): number {
-  const r = el.getBoundingClientRect();
-  const w = Math.max(1, r.width - 2 * PAD_X);
-  return t0 + ((clientX - r.left - PAD_X) / w) * (t1 - t0);
-}
 
 type Live = { marks: Marks; windows: Windows | null };
 
@@ -514,7 +508,8 @@ export type TracksProps = {
 /**
  * The Breathing screen's stacked tracks on one time axis: the trace, the onset
  * probability, the rate and a quality measure per window. Wheel zooms about the cursor,
- * drag pans, a click moves the playhead, a double-click shows the whole video; a cursor
+ * drag pans, Shift+drag selects a range to zoom to, a click moves the playhead, a
+ * double-click shows the whole video; a cursor
  * line and the playhead cross every track.
  */
 export function Tracks(props: TracksProps) {
@@ -525,6 +520,7 @@ export function Tracks(props: TracksProps) {
   const head = useRef<HTMLDivElement>(null);
   const hover = useRef<HTMLDivElement>(null);
   const hoverTime = useRef<HTMLSpanElement>(null);
+  const band = useRef<HTMLDivElement>(null);
   const stack = useRef<TrackStack | null>(null);
   const live = useRef<Live>({ marks, windows });
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -564,98 +560,12 @@ export function Tracks(props: TracksProps) {
     stack.current?.redraw();
   }, [marks, windows]);
 
-  // Pointer: wheel zooms, drag pans, a press without movement moves the playhead.
+  // Pointer: wheel zooms, drag pans, Shift+drag selects a range, a press without
+  // movement moves the playhead (trackPointer.ts).
   useEffect(() => {
     const over = box.current?.querySelector<HTMLDivElement>("[data-over]");
     if (!over) return;
-    let lastX: number | null = null;
-    const showHover = (clientX: number | null) => {
-      lastX = clientX;
-      const h = hover.current;
-      if (!h) return;
-      if (clientX === null) {
-        h.style.display = "none";
-        return;
-      }
-      const r = over.getBoundingClientRect();
-      const x = clientX - r.left;
-      if (x < PAD_X || x > r.width - PAD_X) {
-        h.style.display = "none";
-        return;
-      }
-      h.style.display = "";
-      h.style.transform = `translateX(${x - 0.5}px)`;
-      if (hoverTime.current) {
-        const { t0, t1 } = model.view;
-        const t = timeAt(over, clientX, t0, t1);
-        hoverTime.current.textContent = formatTick(t, (t1 - t0) / 10 < 1 ? 0.01 : 1);
-      }
-    };
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const r = over.getBoundingClientRect();
-      const { t0, t1 } = model.view;
-      const span = t1 - t0;
-      const w = Math.max(1, r.width - 2 * PAD_X);
-      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? w : 1;
-      const dx = (e.shiftKey ? e.deltaY : e.deltaX) * unit;
-      const dy = e.shiftKey ? 0 : e.deltaY * unit;
-      if (Math.abs(dx) > Math.abs(dy)) model.pan((dx / w) * span);
-      else if (dy !== 0) model.zoom(timeAt(over, e.clientX, t0, t1), Math.exp(dy * 0.0015));
-      showHover(e.clientX);
-    };
-    let drag: { x: number; t0: number; t1: number; moved: boolean; id: number } | null = null;
-    const onDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
-      drag = { x: e.clientX, t0: model.view.t0, t1: model.view.t1, moved: false, id: e.pointerId };
-      over.setPointerCapture(e.pointerId);
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!drag || drag.id !== e.pointerId) {
-        showHover(e.clientX);
-        return;
-      }
-      const dx = e.clientX - drag.x;
-      if (!drag.moved && Math.abs(dx) < 3) return;
-      if (!drag.moved) {
-        over.style.cursor = "grabbing";
-        showHover(null);
-      }
-      drag.moved = true;
-      const w = Math.max(1, over.clientWidth - 2 * PAD_X);
-      const dt = (-dx / w) * (drag.t1 - drag.t0);
-      model.setView({ t0: drag.t0 + dt, t1: drag.t1 + dt });
-    };
-    const onUp = (e: PointerEvent) => {
-      if (!drag || drag.id !== e.pointerId) return;
-      if (!drag.moved) model.setPlayhead(timeAt(over, e.clientX, model.view.t0, model.view.t1));
-      drag = null;
-      over.style.cursor = "grab";
-      showHover(e.clientX);
-    };
-    const onLeave = () => {
-      if (!drag) showHover(null);
-    };
-    const onDouble = () => model.reset();
-    // The cursor's time label follows the view under a still pointer (wheel, reset).
-    const offView = model.subscribe((c) => c === "view" && !drag && lastX !== null && showHover(lastX));
-    over.addEventListener("wheel", onWheel, { passive: false });
-    over.addEventListener("pointerdown", onDown);
-    over.addEventListener("pointermove", onMove);
-    over.addEventListener("pointerup", onUp);
-    over.addEventListener("pointercancel", onUp);
-    over.addEventListener("pointerleave", onLeave);
-    over.addEventListener("dblclick", onDouble);
-    return () => {
-      offView();
-      over.removeEventListener("wheel", onWheel);
-      over.removeEventListener("pointerdown", onDown);
-      over.removeEventListener("pointermove", onMove);
-      over.removeEventListener("pointerup", onUp);
-      over.removeEventListener("pointercancel", onUp);
-      over.removeEventListener("pointerleave", onLeave);
-      over.removeEventListener("dblclick", onDouble);
-    };
+    return bindTrackPointer(over, model, () => ({ hover: hover.current, hoverTime: hoverTime.current, band: band.current }));
   }, [model]);
 
   const plotsH = Math.max(0, size.h - AXIS);
@@ -666,6 +576,12 @@ export function Tracks(props: TracksProps) {
         <div key={s.id} className="pointer-events-none absolute inset-x-0 border-t border-line" style={{ top: s.top }} />
       ))}
       <div ref={axisHost} className="absolute inset-x-0 border-t border-line" style={{ top: plotsH, height: AXIS }} />
+      <div
+        ref={band}
+        data-band=""
+        className="pointer-events-none absolute top-0 left-0 border-x border-accent bg-accent/15"
+        style={{ height: plotsH, display: "none" }}
+      />
       <div data-over="" className="absolute inset-x-0 top-0 cursor-grab touch-none" style={{ height: plotsH }} />
       <div
         ref={hover}

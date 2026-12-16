@@ -10,6 +10,7 @@ import { Bar } from "@/components/shell/Bar";
 import { SidePanel } from "@/components/shell/SidePanel";
 import { OVERVIEW_PX, Tracks } from "@/components/Tracks";
 import { Button } from "@/components/ui/button";
+import { WindowSize } from "@/components/WindowSize";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ApiError, exportUrl, getOutside, getQuality, getSet, getTrace, getWindows } from "@/lib/api";
 import { formatCount, formatHz, formatTime } from "@/lib/format";
@@ -161,7 +162,7 @@ export function Review() {
   };
 
   useEffect(() => {
-    useApp.getState().setHints(["Wheel to zoom, drag to pan, Space to play, N and P for the next and previous video"]);
+    useApp.getState().setHints(["Wheel to zoom, drag to pan, Shift+drag to zoom to a range, Space to play, N and P for the next and previous video"]);
   }, []);
 
   // A new video starts paused.
@@ -325,7 +326,7 @@ export function Review() {
                 />
               ) : null}
             </div>
-            <div className="chrome grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-t border-line px-3">
+            <div className="chrome grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-t border-line px-3">
               <Button
                 size="icon"
                 aria-label={playing ? "Pause" : "Play"}
@@ -336,6 +337,7 @@ export function Review() {
                 {playing ? <Pause size={14} /> : <Play size={14} />}
               </Button>
               {model && overview ? <SeekBar key={stem} model={model} overview={overview} windows={shownWindows} /> : <span />}
+              {model ? <WindowSize key={stem} model={model} /> : <span />}
               <ClockText model={model} />
             </div>
           </div>

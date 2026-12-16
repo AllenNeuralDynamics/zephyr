@@ -637,3 +637,17 @@ edited. Save, Reload, Check files, the `list_changed` ask and the unsaved-text g
 unchanged. When the `invalid_list` message names a line (tomllib's `(at line N, column
 M)`, tomlkit's `at line N col M`), that line is marked; a message naming none (a field
 error) marks none.
+
+UI, choosing the window (Breathing): the whole-video bar under the tracks (`SeekBar`)
+becomes the overview, at the same height (no row is added, so 1100x620 still fits):
+its envelope from the `OVERVIEW_PX` trace already fetched (no new request), the visible
+window as a box. Dragging across it draws a band and sets the window once, on release;
+dragging the box moves the window and its edges (6 px) resize it, live; a click outside
+the box keeps today's behaviour (window centred there, playhead with it). It is a
+focusable `slider` ("Visible window"): arrows move by a tenth (Shift: a whole window),
+Home/End, +/− halve and double. On the tracks, Shift+drag draws a band and zooms to it
+on release (Escape lets it go); plain drag still pans (`components/trackPointer.ts`).
+Beside the overview, **Window length in seconds**: shows the length on every view
+change, Enter applies a typed length about the centre, clamped (`trace.spanView`), with
+presets 1 s, 5 s, 10 s, 30 s, 1 min, All. All of it moves the one `TraceModel` view, so
+`/trace` is still asked once the view settles (80 ms debounce), never per mouse move.

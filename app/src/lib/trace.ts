@@ -226,3 +226,58 @@ export function nextRange(
   const close = Math.abs(current[0] - need[0]) <= tolerance * h && Math.abs(current[1] - need[1]) <= tolerance * h;
   return close ? current : need;
 }
+
+// Choosing the visible window: a range dragged out, an edge moved, a size typed.
+
+/** The view between two times in either order (a range dragged out), cut to the video. */
+export function selectView(a: number, b: number, duration: number, minSpan = MIN_SPAN): View {
+  const t0 = Math.max(0, Math.min(a, b));
+  const t1 = Math.min(duration, Math.max(a, b));
+  const span = Math.max(t1 - t0, Math.min(minSpan, duration));
+  return centreOn((t0 + t1) / 2, span, duration, minSpan);
+}
+
+/** The view with one edge moved to `t`, the other kept (at least `minSpan` between them). */
+export function resizeView(view: View, edge: "start" | "end", t: number, duration: number, minSpan = MIN_SPAN): View {
+  const min = Math.min(minSpan, duration);
+  if (edge === "start") {
+    const t0 = Math.min(Math.max(0, t), view.t1 - min);
+    return clampView({ t0, t1: view.t1 }, duration, minSpan);
+  }
+  const t1 = Math.max(Math.min(duration, t), view.t0 + min);
+  return clampView({ t0: view.t0, t1 }, duration, minSpan);
+}
+
+/** A view of `span` seconds about the view's centre, kept inside the video. */
+export function spanView(view: View, span: number, duration: number, minSpan = MIN_SPAN): View {
+  return centreOn((view.t0 + view.t1) / 2, span, duration, minSpan);
+}
+
+/** The window sizes offered beside the size field, in seconds (`Infinity`: the whole video). */
+export const SPAN_PRESETS: { label: string; span: number }[] = [
+  { label: "1 s", span: 1 },
+  { label: "5 s", span: 5 },
+  { label: "10 s", span: 10 },
+  { label: "30 s", span: 30 },
+  { label: "1 min", span: 60 },
+  { label: "All", span: Infinity },
+];
+
+/** A window size as the field shows it, in seconds: "0.75", "2.5", "20", "300". */
+export function formatSpan(seconds: number): string {
+  if (!Number.isFinite(seconds)) return "";
+  const digits = seconds >= 100 ? 0 : seconds >= 10 ? 1 : 2;
+  return String(+seconds.toFixed(digits));
+}
+
+/** Seconds from what is typed in the size field: "20", "2.5 s", "90s", "2 min", "1:30"; null when not understood or not above 0. */
+export function parseSpan(text: string): number | null {
+  const s = text.trim().toLowerCase();
+  let v: number;
+  const clock = /^(\d+):([0-5]?\d(?:\.\d+)?)$/.exec(s);
+  const unit = /^(\d*\.?\d+)\s*(s|sec|m|min)?$/.exec(s);
+  if (clock) v = Number(clock[1]) * 60 + Number(clock[2]);
+  else if (unit) v = Number(unit[1]) * (unit[2] === "m" || unit[2] === "min" ? 60 : 1);
+  else return null;
+  return Number.isFinite(v) && v > 0 ? v : null;
+}

@@ -123,6 +123,15 @@ that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes t
    as a zip. **See output folder** lists the files of the set's folder on the server
    (below).
 
+   The bar under the tracks is the overview: the whole video, with the visible window
+   as a box. Drag across it to choose a window (it changes when you let go), drag the
+   box to move it and its edges to resize it; a click elsewhere centres the window
+   there. On the tracks, ++shift++ + drag shows the range dragged over. Beside the
+   overview, the window's length in seconds: always the current one, it takes a length
+   typed (++enter++; `90`, `2 min` and `1:30` all work), kept about the same centre
+   and inside the video, or one of 1 s, 5 s, 10 s, 30 s, 1 min and All. Every track,
+   the video and the crop follow the one window.
+
 ## The output folder
 
 **See output folder** on the Breathing step lists what is in the set's folder,
@@ -284,5 +293,12 @@ It asks before it:
 | ++q++ | open / close the quality panel |
 | wheel | zoom about the cursor (++shift++ + wheel: pan) |
 | drag | pan |
+| ++shift++ + drag | show the range dragged over |
+| ++escape++ | let go of that range |
 | click | move the playhead |
 | double-click | show the whole video |
+| overview: drag across it | show the range dragged over |
+| overview: drag the box, or its edges | move the window, or resize it |
+| overview: ++left++ / ++right++ | move the window by a tenth of it (++shift++: by all of it) |
+| overview: ++home++ / ++end++ | the window at the start / the end |
+| overview: ++plus++ / ++minus++ | halve / double the window |
