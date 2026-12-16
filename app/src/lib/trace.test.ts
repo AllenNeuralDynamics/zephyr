@@ -7,10 +7,12 @@ import {
   fetchSpan,
   follow,
   lowerBound,
+  nextRange,
   panBy,
   rateAt,
   TraceModel,
   valueRange,
+  visibleRange,
   zoomAbout,
 } from "./trace";
 
@@ -116,5 +118,32 @@ describe("valueRange", () => {
   it("falls back for an empty or flat trace", () => {
     expect(valueRange([], [])).toEqual([-1, 1]);
     expect(valueRange([2], [2])).toEqual([1, 3]);
+  });
+});
+
+describe("visibleRange", () => {
+  // A quiet first half (±1) and a loud second half (±10).
+  const t = Array.from({ length: 200 }, (_, i) => i);
+  const lo = t.map((i) => (i < 100 ? -1 : -10));
+  const hi = t.map((i) => (i < 100 ? 1 : 10));
+
+  it("fits the stretch on screen, not the whole video", () => {
+    const [a, b] = visibleRange(t, lo, hi, { t0: 10, t1: 60 })!;
+    expect(a).toBeCloseTo(-1.1);
+    expect(b).toBeCloseTo(1.1);
+    expect(visibleRange(t, lo, hi, { t0: 0, t1: 199 })![1]).toBeCloseTo(11);
+  });
+
+  it("is null where no bucket falls", () => {
+    expect(visibleRange(t, lo, hi, { t0: 300, t1: 400 })).toBeNull();
+  });
+});
+
+describe("nextRange", () => {
+  it("keeps the range for a small change and takes the needed one for a large one", () => {
+    expect(nextRange([-1, 1], [-1.1, 0.95])).toEqual([-1, 1]);
+    expect(nextRange([-1, 1], [-1, 2])).toEqual([-1, 2]); // the trace would leave the plot
+    expect(nextRange([-10, 10], [-1, 1])).toEqual([-1, 1]); // a quiet stretch fills it again
+    expect(nextRange([-1, 1], [3, 3])).toEqual([-1, 1]);
   });
 });

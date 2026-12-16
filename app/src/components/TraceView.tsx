@@ -3,13 +3,24 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { getTrace } from "@/lib/api";
 import { formatTick } from "@/lib/format";
-import { covers, type Fetched, fetchSpan, lowerBound, type TraceModel, valueRange } from "@/lib/trace";
+import {
+  covers,
+  type Fetched,
+  fetchSpan,
+  lowerBound,
+  nextRange,
+  type TraceModel,
+  valueRange,
+  visibleRange,
+} from "@/lib/trace";
 import type { Trace, Windows } from "@/lib/types";
 
 /** Bucket count of the whole-video trace the Review screen fetches first. */
 export const OVERVIEW_PX = 1600;
 /** Quiet time after the last view change before `/trace` is asked again (ms). */
 const DEBOUNCE = 80;
+/** How long the vertical range takes to ease to a new one (ms). */
+const EASE = 180;
 
 const ACCENT = "#6CC4FF";
 const INCRS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
@@ -18,7 +29,7 @@ export type TraceViewProps = {
   model: TraceModel;
   setName: string;
   stem: string;
-  /** The whole-video trace: shown until the first span arrives, and sets the vertical range (`valueRange`). */
+  /** The whole-video trace: shown until the first span arrives. */
   overview: Trace;
   windows: Windows | null;
 };
@@ -45,7 +56,15 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
     if (!el) return;
     const duration = model.duration;
 
-    const [yMin, yMax] = valueRange(overview.lo, overview.hi);
+    // The vertical range follows the stretch on screen (`visibleRange`), changing only
+    // when it is well off (`nextRange`) and then easing there over EASE ms. `y` is what
+    // the plot shows now; `yFrom` → `yTo` the move in progress, started at `yStart`.
+    let data: Trace = overview;
+    const need = () => visibleRange(data.t, data.lo, data.hi, model.view) ?? valueRange(overview.lo, overview.hi);
+    let y = need();
+    let yFrom = y;
+    let yTo = y;
+    let yStart = 0;
 
     const pr = () => uPlot.pxRatio || 1;
 
@@ -104,7 +123,7 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
       select: { show: false, left: 0, top: 0, width: 0, height: 0 },
       scales: {
         x: { time: false, auto: false, range: () => [model.view.t0, model.view.t1] },
-        y: { auto: false, range: () => [yMin, yMax] },
+        y: { auto: false, range: () => [y[0], y[1]] },
       },
       axes: [
         {
@@ -124,7 +143,7 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
           gap: 0,
           ticks: { show: false },
           grid: { stroke: "#1D2024", width: 1 },
-          splits: () => [0.25, 0.5, 0.75].map((k) => yMin + (yMax - yMin) * k),
+          splits: (_u, _i, min, max) => [0.25, 0.5, 0.75].map((k) => min + (max - min) * k),
           values: (_u, splits) => splits.map(() => ""),
         },
       ],
@@ -170,9 +189,12 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
         .then((tr) => {
           if (n !== seq) return;
           fetched = want;
-          // Rescaling is safe (both ranges come from the model and the overview) and makes
-          // uPlot recompute which points are visible; `false` would keep stale indices.
+          data = tr;
+          retarget(performance.now());
+          // Rescaling is safe (both ranges come from the model and `y`) and makes uPlot
+          // recompute which points are visible; `false` would keep stale indices.
           u.setData([tr.t, tr.lo, tr.hi]);
+          if (yTo !== y) frame();
         })
         .catch(() => undefined); // aborted, or failed: the last data stay on screen
     };
@@ -181,12 +203,39 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
       timer = setTimeout(load, DEBOUNCE);
     };
 
+    // Start easing towards the range the view needs, when it is well off the current one.
+    const retarget = (now: number) => {
+      const next = nextRange(yTo, need());
+      if (next === yTo) return;
+      yFrom = y;
+      yTo = next;
+      yStart = now;
+    };
+    // One redraw per animation frame: the view's x and the eased y together, so panning
+    // while the range eases costs no extra draw.
+    let raf = 0;
+    const commit = (now: number) => {
+      raf = 0;
+      retarget(now);
+      const k = Math.min(1, (now - yStart) / EASE);
+      const e = 1 - (1 - k) ** 3;
+      y = k >= 1 ? yTo : [yFrom[0] + (yTo[0] - yFrom[0]) * e, yFrom[1] + (yTo[1] - yFrom[1]) * e];
+      u.batch(() => {
+        u.setScale("x", { min: model.view.t0, max: model.view.t1 });
+        u.setScale("y", { min: y[0], max: y[1] });
+      });
+      placeHead();
+      if (y !== yTo) frame();
+    };
+    const frame = () => {
+      if (!raf) raf = requestAnimationFrame(commit);
+    };
+
     const off = model.subscribe((change) => {
       if (change === "view") {
-        u.setScale("x", { min: model.view.t0, max: model.view.t1 });
+        frame();
         schedule();
-      }
-      placeHead();
+      } else placeHead();
     });
     placeHead();
     schedule();
@@ -256,6 +305,7 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
       ro.disconnect();
       off();
       if (timer !== undefined) clearTimeout(timer);
+      if (raf) cancelAnimationFrame(raf);
       seq++;
       ctrl?.abort();
       over.removeEventListener("wheel", onWheel);

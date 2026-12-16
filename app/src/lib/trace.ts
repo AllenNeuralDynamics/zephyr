@@ -189,3 +189,40 @@ export function valueRange(lo: (number | null)[], hi: (number | null)[], tail = 
   const pad = (b - a) * 0.05;
   return [a - pad, b + pad];
 }
+
+/**
+ * The vertical range of the buckets of a trace that fall inside `view` (`t` sorted):
+ * `valueRange` of that stretch alone, so a quiet stretch fills the plot as a loud one
+ * does. Null when no bucket falls inside.
+ */
+export function visibleRange(
+  t: ArrayLike<number>,
+  lo: (number | null)[],
+  hi: (number | null)[],
+  view: View,
+  tail = RANGE_TAIL,
+): [number, number] | null {
+  const a = lowerBound(t, view.t0);
+  const b = lowerBound(t, view.t1 + 1e-9);
+  if (b <= a) return null;
+  return valueRange(lo.slice(a, b), hi.slice(a, b), tail);
+}
+
+/** How far either edge of the vertical range may be from the one needed before the plot rescales, as a fraction of the needed height. */
+export const RESCALE_TOLERANCE = 0.15;
+
+/**
+ * The vertical range to show: the current one while both its edges are within
+ * `tolerance` of the needed range's height from the needed edges, else the needed one,
+ * so small changes while panning do not make the trace jump.
+ */
+export function nextRange(
+  current: [number, number],
+  need: [number, number],
+  tolerance = RESCALE_TOLERANCE,
+): [number, number] {
+  const h = need[1] - need[0];
+  if (!(h > 0)) return current;
+  const close = Math.abs(current[0] - need[0]) <= tolerance * h && Math.abs(current[1] - need[1]) <= tolerance * h;
+  return close ? current : need;
+}
