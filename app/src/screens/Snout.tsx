@@ -58,12 +58,12 @@ export function Snout() {
   const stageRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true; // again after StrictMode's trial unmount
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   // Saving: one request per video at a time; the latest wish wins; the last row the
   // server confirmed is what a failed request falls back to.
@@ -267,7 +267,7 @@ export function Snout() {
     <section className="grid h-full grid-rows-[42px_minmax(0,1fr)_62px]">
       <Bar>
         <BarTitle>Click the snout</BarTitle>
-        <span className="mono truncate text-dim" title={row?.video}>
+        <span className="truncate text-dim" title={row?.video}>
           {row?.stem}
         </span>
         {row?.by === "auto" && <span className="whitespace-nowrap text-[11.5px] text-warn">Placed automatically</span>}

@@ -50,12 +50,12 @@ export function Videos() {
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
   const alive = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true; // again after StrictMode's trial unmount
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     if (!folder) return;

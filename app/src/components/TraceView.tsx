@@ -107,7 +107,7 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
     const opts: uPlot.Options = {
       width: Math.max(1, el.clientWidth),
       height: Math.max(1, el.clientHeight),
-      padding: [20, 10, 0, 10],
+      padding: [20, 18, 0, 18], // room for the inhale ticks above, and the edge time labels
       legend: { show: false },
       cursor: { show: false, drag: { x: false, y: false, setScale: false } },
       select: { show: false, left: 0, top: 0, width: 0, height: 0 },
@@ -179,7 +179,9 @@ export function TraceView({ model, setName, stem, overview, windows }: TraceView
         .then((tr) => {
           if (n !== seq) return;
           fetched = want;
-          u.setData([tr.t, tr.lo, tr.hi], false);
+          // Rescaling is safe (both ranges come from the model and the overview) and makes
+          // uPlot recompute which points are visible; `false` would keep stale indices.
+          u.setData([tr.t, tr.lo, tr.hi]);
         })
         .catch(() => undefined); // aborted, or failed: the last data stay on screen
     };

@@ -115,7 +115,7 @@ export function Review() {
         >
           <ChevronLeft size={15} />
         </Button>
-        <h2 className="mono m-0 truncate text-[14px] font-semibold" title={video?.video}>
+        <h2 className="m-0 truncate text-[14px] font-semibold" title={video?.video}>
           {stem ?? "Breathing"}
         </h2>
         <Button

@@ -1,4 +1,5 @@
 import { Tooltip as TooltipPrimitive } from "radix-ui";
+import { useState } from "react";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -20,8 +21,9 @@ export function Tooltip({
   side?: "top" | "right" | "bottom" | "left";
   className?: string;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <TooltipPrimitive.Root {...(content ? {} : { open: false })}>
+    <TooltipPrimitive.Root open={!!content && open} onOpenChange={setOpen}>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content

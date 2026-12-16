@@ -116,9 +116,9 @@ export function QualityPanel({ quality, stem, windows, onGoodF1 }: QualityPanelP
           <hr className="m-0 w-full border-0 border-t border-line" />
           <div className="grid gap-2">
             <h3 className="m-0 text-[12.5px] font-semibold">Network calibration</h3>
-            <div className="flex items-center gap-2.5">
-              <ReliabilityPlot points={cal.reliability} />
-              <dl className="m-0 grid grid-cols-[auto_auto] content-center gap-x-2 gap-y-1 text-dim">
+            <div className="flex min-w-0 items-center gap-2">
+              <ReliabilityPlot points={cal.reliability} size={76} />
+              <dl className="m-0 grid min-w-0 grid-cols-[auto_auto] content-center gap-x-1.5 gap-y-1 text-[11.5px] text-dim">
                 <dt>Precision</dt>
                 <dd className="mono m-0 text-text">{formatValue(cal.precision)}</dd>
                 <dt>
@@ -126,7 +126,7 @@ export function QualityPanel({ quality, stem, windows, onGoodF1 }: QualityPanelP
                     <span>ECE</span>
                   </Tooltip>
                 </dt>
-                <dd className="mono m-0 text-text">
+                <dd className="mono m-0 whitespace-nowrap text-text">
                   {formatValue(cal.ece_raw)} → {formatValue(cal.ece)}
                 </dd>
                 <dt>Inhales</dt>
