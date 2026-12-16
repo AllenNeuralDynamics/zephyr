@@ -293,5 +293,6 @@ class CheckpointRecipeTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as stop:
                 checkpoint_recipe(path)
             message = str(stop.exception.code)
-            self.assertIn("is not a zephyr checkpoint", message)
+            # a real checkpoint in a mismatched environment fails here too
+            self.assertIn(f"cannot read {path} as a zephyr checkpoint: ", message)
             self.assertNotIn("\n", message)

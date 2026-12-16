@@ -110,12 +110,13 @@ NOT_A_CHECKPOINT = (
 
 def read_checkpoint(path: Path) -> dict:
     """A checkpoint's saved state, on the CPU (its recipe, crop and lineage); a file
-    that is not one stops with a one-line message."""
+    that cannot be read as one stops with a one-line message."""
     try:
         state = torch.load(path, map_location="cpu", weights_only=False)
     except NOT_A_CHECKPOINT as exc:
+        # Not a checkpoint, or one this environment cannot load (other versions)
         raise SystemExit(
-            f"{path} is not a zephyr checkpoint: {type(exc).__name__}: {exc}"
+            f"cannot read {path} as a zephyr checkpoint: {type(exc).__name__}: {exc}"
         ) from None
     if not isinstance(state, dict):
         raise SystemExit(f"{path} is not a zephyr checkpoint")
