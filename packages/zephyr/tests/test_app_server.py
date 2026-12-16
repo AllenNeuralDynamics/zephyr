@@ -212,6 +212,14 @@ def test_a_built_front_end_is_served_with_its_index_for_any_page(tmp_path):
         assert "secret" not in outside.text
 
 
+def test_the_route_list_is_not_served_without_the_token(client):
+    bare = {"Authorization": ""}
+    for path in ("/openapi.json", "/docs", "/redoc"):
+        response = client.get(path, headers=bare)
+        assert "/api/measure" not in response.text, path
+        assert "openapi" not in response.text.lower(), path
+
+
 def test_jobs_routes_list_log_stream_and_cancel(client):
     from test_app_jobs import Script
 

@@ -176,7 +176,13 @@ def create_app(state: AppState, static_dir: Path | None = None) -> FastAPI:
         yield
         await asyncio.to_thread(state.jobs.close)
 
-    app = FastAPI(title="zephyr", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(  # no route list: it would be served without the token
+        title="zephyr",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     app.state.zephyr = state
 
     @app.middleware("http")
