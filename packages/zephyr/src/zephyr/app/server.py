@@ -1,0 +1,210 @@
+"""The HTTP server: :func:`create_app` builds the FastAPI app on an :class:`AppState`.
+
+Every ``/api`` route needs the session token (``Authorization: Bearer`` or
+``?token=``); any other path is the built front end (``static/``), its
+``index.html`` for every page, or a page saying how to build it.
+"""
+
+import asyncio
+import functools
+import json
+import secrets
+import shutil
+import socket
+import threading
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    StreamingResponse,
+)
+from pydantic import BaseModel
+
+from ..gui.project import Project
+from . import files
+from .state import ApiError, AppState, project_info
+
+STATIC = Path(__file__).parent / "static"
+NOT_BUILT = (
+    "<!doctype html><html><head><meta charset='utf-8'><title>zephyr</title></head>"
+    "<body style='background:#0D0E10;color:#E9ECEF;font-family:sans-serif;"
+    "padding:2em'><p>zephyr app: front end not built: run "
+    "<code>npm run build</code> in app/</p></body></html>"
+)
+
+
+def zephyr_version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("zephyr")
+    except PackageNotFoundError:
+        return "unknown"
+
+
+@functools.cache
+def device() -> tuple[bool, str | None]:
+    """Whether torch sees CUDA, and the device's name (torch loads once, slowly)."""
+    try:
+        import torch
+    except ImportError:
+        return False, None
+    if not torch.cuda.is_available():
+        return False, None
+    return True, torch.cuda.get_device_name(0)
+
+
+def session(state: AppState) -> dict:
+    """The contract's ``Session``."""
+    cuda, name = device()
+    return {
+        "version": zephyr_version(),
+        "host": socket.gethostname(),
+        "cuda": cuda,
+        "device": name,
+        "ffmpeg": bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),
+        "project": None if state.project is None else project_info(state.project),
+        "recent": state.recent(),
+    }
+
+
+class OpenProject(BaseModel):
+    path: str
+    create: bool = False
+
+
+def _event(name: str, data: dict) -> str:
+    return f"event: {name}\ndata: {json.dumps(data)}\n\n"
+
+
+def api_router(state: AppState) -> APIRouter:
+    """The routes of the contract down to ``POST /jobs/{id}/cancel``."""
+    router = APIRouter()
+    manager = state.jobs
+
+    def record(id: str):
+        found = manager.get(id)
+        if found is None:
+            raise ApiError(404, f"no job {id!r}")
+        return found
+
+    @router.get("/session")
+    def get_session() -> dict:
+        return session(state)
+
+    @router.get("/files")
+    def get_files(path: str | None = None) -> dict:
+        folder = None if path is None else files.checked_path(path)
+        return files.listing(folder)
+
+    @router.post("/project/open")
+    def open_project(body: OpenProject) -> dict:
+        path = files.checked_path(body.path)
+        if not body.create and not Project.exists(path):
+            raise ApiError(
+                409, f"{path.as_posix()} is not a zephyr project", "not_a_project"
+            )
+        try:
+            project = state.open_project(path, create=body.create)
+        except OSError as exc:
+            raise ApiError(400, f"cannot open {path.as_posix()}: {exc}") from exc
+        return project_info(project)
+
+    @router.get("/jobs")
+    def get_jobs() -> list[dict]:
+        return [r.to_json() for r in manager.all()]
+
+    @router.get("/jobs/{id}/log")
+    def get_log(id: str, start: int = 0) -> dict:
+        record(id)
+        lines, next_ = manager.log(id, start)
+        return {"lines": lines, "next": next_}
+
+    @router.get("/jobs/{id}/events")
+    def get_events(id: str) -> StreamingResponse:
+        record(id)
+
+        async def stream():
+            queue, backlog = manager.subscribe(id)
+            try:
+                for name, data in backlog:
+                    yield _event(name, data)
+                while (item := await queue.get()) is not None:
+                    yield _event(*item)
+            finally:
+                manager.unsubscribe(id, queue)
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @router.post("/jobs/{id}/cancel")
+    async def cancel(id: str) -> dict:
+        record(id)
+        found = await asyncio.to_thread(manager.cancel, id)
+        return found.to_json()
+
+    return router
+
+
+def _authorised(request: Request, token: str) -> bool:
+    given = request.query_params.get("token")
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("bearer "):
+        given = header[7:].strip()
+    return given is not None and secrets.compare_digest(
+        given.encode("utf-8"), token.encode("utf-8")
+    )
+
+
+def create_app(state: AppState, static_dir: Path | None = None) -> FastAPI:
+    """The server for *state*, serving the front end from *static_dir* (default:
+    the package's ``static/``)."""
+    static = Path(static_dir or STATIC).resolve()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        threading.Thread(target=device, daemon=True).start()  # warm torch
+        yield
+        await asyncio.to_thread(state.jobs.close)
+
+    app = FastAPI(title="zephyr", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.state.zephyr = state
+
+    @app.middleware("http")
+    async def need_token(request: Request, call_next):
+        path = request.url.path
+        if (path == "/api" or path.startswith("/api/")) and not _authorised(
+            request, state.token
+        ):
+            return JSONResponse(
+                {"detail": "open the link `zephyr app` printed", "reason": "token"},
+                status_code=401,
+            )
+        return await call_next(request)
+
+    @app.exception_handler(ApiError)
+    async def api_error(request: Request, exc: ApiError) -> JSONResponse:
+        return JSONResponse(exc.body(), status_code=exc.status)
+
+    app.include_router(api_router(state), prefix="/api")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def front_end(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise ApiError(404, f"no route /{path}")
+        index = static / "index.html"
+        if not index.is_file():
+            return HTMLResponse(NOT_BUILT)
+        wanted = (static / path).resolve()
+        if path and wanted.is_relative_to(static) and wanted.is_file():
+            return FileResponse(wanted)
+        return FileResponse(index)
+
+    return app

@@ -1,0 +1,158 @@
+"""The browser app's job manager: chains of local jobs, their logs, progress and
+events. A :class:`Script` job runs a line of Python instead of a ``zephyr`` command,
+so nothing is trained."""
+
+import asyncio
+import io
+import subprocess
+import sys
+import threading
+import time
+
+import pytest
+
+from zephyr.app.jobs import JobManager, parse_progress
+from zephyr.gui.jobs import Job
+from zephyr.progress import Progress
+
+
+class Script(Job):
+    """A job running ``python -c code`` (named ``clips`` to pass the command check)."""
+
+    def __init__(self, code: str, cwd) -> None:
+        super().__init__("clips", [], cwd)
+        self.code = code
+
+    def command_line(self) -> str:
+        return f"python -c {self.code!r}"
+
+    def start(self) -> "Script":
+        options: dict = {}
+        if sys.platform == "win32":
+            options["creationflags"] = (
+                subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+            )
+        else:
+            options["start_new_session"] = True
+        self.process = subprocess.Popen(
+            [sys.executable, "-u", "-c", self.code],
+            cwd=self.cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            **options,
+        )
+        self._reader = threading.Thread(target=self._read, daemon=True)
+        self._reader.start()
+        return self
+
+
+@pytest.fixture
+def manager():
+    jobs = JobManager(interval=0.05)
+    yield jobs
+    jobs.close()
+
+
+def test_a_chain_runs_in_order(manager, tmp_path):
+    out = tmp_path / "order.txt"
+    first = f"open(r'{out}', 'a').write('1'); print('first')"
+    second = f"open(r'{out}', 'a').write('2'); print('second')"
+    record = manager.submit([Script(first, tmp_path), Script(second, tmp_path)], "Two")
+    assert record.state in {"queued", "running"}
+    manager.wait(record.id, 30)
+    assert record.state == "done"
+    assert record.returncode == 0
+    assert out.read_text() == "12"
+    assert record.lines == ["first", "second"]
+    assert [job.returncode for job in record.jobs] == [0, 0]
+    assert manager.get(record.id) is record
+    assert manager.all()[0] is record
+
+
+def test_a_failing_first_job_cancels_the_rest(manager, tmp_path):
+    marker = tmp_path / "ran.txt"
+    failing = "print('about to fail'); raise SystemExit(3)"
+    record = manager.submit(
+        [
+            Script(failing, tmp_path),
+            Script(f"open(r'{marker}', 'w').write('x')", tmp_path),
+        ],
+        "Fails",
+    )
+    manager.wait(record.id, 30)
+    assert record.state == "failed"
+    assert record.returncode == 3
+    assert record.states() == ["failed", "cancelled"]
+    assert not marker.exists()
+    lines, nxt = manager.log(record.id, 0)
+    assert "about to fail" in lines
+    assert nxt == len(record.lines)
+    assert record.to_json()["state"] == "failed"
+
+
+def test_cancel_stops_a_running_job(manager, tmp_path):
+    record = manager.submit(
+        [Script("import time; print('up', flush=True); time.sleep(60)", tmp_path)],
+        "Slow",
+    )
+    deadline = time.monotonic() + 30
+    while record.state != "running" and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert record.state == "running"
+    started = time.monotonic()
+    manager.cancel(record.id)
+    assert record.state == "cancelled"
+    assert time.monotonic() - started < 20
+    assert not record.jobs[0].running
+
+
+def test_cancel_a_queued_record_never_starts_it(manager, tmp_path):
+    slow = manager.submit([Script("import time; time.sleep(60)", tmp_path)], "Slow")
+    queued = manager.submit([Script("print('never')", tmp_path)], "Queued")
+    assert queued.state == "queued"
+    manager.cancel(queued.id)
+    assert queued.state == "cancelled"
+    assert queued.jobs[0].process is None
+    manager.cancel(slow.id)
+
+
+def test_a_progress_line_sets_progress(manager, tmp_path):
+    progress = Progress("decoding", 10, "frames", stream=io.StringIO())
+    progress.done = 4
+    line = progress.line(time.perf_counter())
+    assert parse_progress(line) == 0.4
+    assert (
+        parse_progress("  predicting: 10/10 windows 100% | 3 windows/s | 0:01 ") == 1.0
+    )
+    assert parse_progress("loaded 40 clips") is None
+    code = f"import time; print({line!r}, flush=True); time.sleep(0.5)"
+    record = manager.submit([Script(code, tmp_path)], "Progress")
+    manager.wait(record.id, 30)
+    assert record.progress == 0.4
+
+
+def test_events_reach_subscribers_and_end_with_the_final_state(manager, tmp_path):
+    async def collect():
+        record = manager.submit(
+            [Script("import time; time.sleep(0.3); print('hello')", tmp_path)], "Hi"
+        )
+        queue, backlog = manager.subscribe(record.id)
+        events = list(backlog)
+        while True:
+            item = await asyncio.wait_for(queue.get(), 30)
+            if item is None:
+                break
+            events.append(item)
+        manager.unsubscribe(record.id, queue)
+        return events
+
+    events = asyncio.run(collect())
+    kinds = [kind for kind, _ in events]
+    assert ("log", {"line": "hello"}) in events
+    assert kinds[-1] == "state"
+    assert events[-1][1]["state"] == "done"

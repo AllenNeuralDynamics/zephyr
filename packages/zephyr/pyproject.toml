@@ -34,6 +34,8 @@ gpu = ["torch>=2.6,<2.8"]
 # PySide6 6.12.0 loses a reference to None on every call returning nothing (Python
 # 3.11 aborts, later ones crash at exit).
 ui = ["pyqtgraph>=0.13", "PySide6>=6.6,!=6.12.0"]
+# The browser-served app (`zephyr app`).
+app = ["fastapi>=0.115", "uvicorn>=0.30"]
 
 [project.scripts]
 zephyr = "zephyr.cli:run"
@@ -61,3 +63,5 @@ version-file = "src/zephyr/_version.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/zephyr"]
+# The built front end of `zephyr app` (app/, `npm run build`); gitignored, shipped.
+artifacts = ["src/zephyr/app/static/**"]

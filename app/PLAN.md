@@ -54,6 +54,7 @@ approved look and layout; its data is made up.
   `zephyr.gui.project`, `zephyr.gui.jobs`, `zephyr.gui.quality`, `zephyr.annotate`.
 - New Python dependencies only in a new extra: `app = ["fastapi>=0.115", "uvicorn>=0.30"]`.
   `zephyr app` without them exits with the install hint, as `gui.need_ui` does.
+  (Test-only: `httpx`, which FastAPI's `TestClient` needs, is in the root `dev` group.)
 - Python: `uv run ruff format . && uv run ruff check . && uv run pytest -q` from the
   root must pass. Front end: `npm run check && npm test && npm run build` in `app/`.
 - No environment exists yet in this worktree: `uv sync --all-packages --extra cpu --extra ui --extra app`.
@@ -116,8 +117,8 @@ type ProjectInfo = {
 type SetSummary = { name: string; videos: number; placed: number; predicted: number };
 type FileEntry = { name: string; path: string; kind: "dir" | "video" | "checkpoint" | "file"; size: number | null };
 type Listing = { path: string; parent: string | null; entries: FileEntry[] };
-type Job = {
-  id: string; command: string; command_line: string; label: string;
+type Job = {                               // a chain of commands run in order; one chain runs at a time
+  id: string; command: string; command_line: string; label: string;  // command: the running (or stopping) step; command_line: every step, joined with " && "
   state: "queued" | "running" | "done" | "failed" | "cancelled";
   progress: number | null;                 // 0..1 when the command prints one
   returncode: number | null;
@@ -159,7 +160,7 @@ type Windows = { good_range: [number, number] | null;
 | `POST /project/open {path, create?}` | `ProjectInfo`. Not a project and no `create: true`: `409 reason: "not_a_project"` |
 | `GET /jobs` | `Job[]`, newest first |
 | `GET /jobs/{id}/log?start=0` | `{lines: string[], next: number}` |
-| `GET /jobs/{id}/events` | `text/event-stream`: `event: log` (`{line}`), `event: progress` (`{progress}`), `event: state` (`Job`); closes after the final state |
+| `GET /jobs/{id}/events` | `text/event-stream`: `event: log` (`{line}`), `event: progress` (`{progress}`), `event: state` (`Job`); on connect it first replays the log so far as `log` events, then the current `state`; closes after the final state (at once for a job already ended) |
 | `POST /jobs/{id}/cancel` | `Job` |
 | `POST /measure/preview {folder, glob?}` | `{videos: {path, name, has_timestamps}[]}`; `glob` defaults to `*.mp4` |
 | `POST /measure/sets {name, folder, glob?, checkpoint, frame_rate?, replace?}` | starts `clips scan --checkpoint` then `annotate --prepare`; `{job: Job}`. Exists and no `replace: true`: `409 reason: "set_exists"` |

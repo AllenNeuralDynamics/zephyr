@@ -1,0 +1,240 @@
+"""The server's jobs: chains of :class:`zephyr.gui.jobs.Job` run one after another.
+
+A :class:`JobRecord` is one chain under one label, run in order and stopped at the
+first failure; records run one at a time, oldest first. A thread polls the running
+job every 200 ms, keeps its log, reads its progress line (:mod:`zephyr.progress`) and
+feeds each subscriber's asyncio queue (the ``/events`` stream).
+"""
+
+import asyncio
+import itertools
+import re
+import threading
+import time
+
+from ..gui.jobs import Job
+
+QUEUED, RUNNING, DONE, FAILED, CANCELLED = (
+    "queued",
+    "running",
+    "done",
+    "failed",
+    "cancelled",
+)
+FINAL = (DONE, FAILED, CANCELLED)
+PROGRESS = re.compile(r": \d+/\d+ \S+ +(\d{1,3})% \|")
+"""A :class:`zephyr.progress.Progress` line; the group is its percentage."""
+
+
+def parse_progress(line: str) -> float | None:
+    """How far a progress line says its step is (0..1), or None for another line."""
+    found = PROGRESS.search(line)
+    return None if found is None else min(int(found.group(1)), 100) / 100
+
+
+class JobRecord:
+    """A chain of *jobs* under *label*: its state, the log of every job in it, and
+    the progress of the running one."""
+
+    def __init__(self, id: str, jobs: list[Job], label: str) -> None:
+        if not jobs:
+            raise ValueError("a chain needs at least one job")
+        self.id, self.jobs, self.label = id, list(jobs), label
+        self.state = QUEUED
+        self.current = 0
+        self.progress: float | None = None
+        self.returncode: int | None = None
+        self.lines: list[str] = []
+        self.created = time.time()
+        self._states = [QUEUED] * len(self.jobs)
+
+    @property
+    def job(self) -> Job:
+        """The running job, or the one the chain stopped at."""
+        return self.jobs[self.current]
+
+    def states(self) -> list[str]:
+        """Each job's state, in order."""
+        return list(self._states)
+
+    def to_json(self) -> dict:
+        """The contract's ``Job``."""
+        return {
+            "id": self.id,
+            "command": self.job.command,
+            "command_line": " && ".join(job.command_line() for job in self.jobs),
+            "label": self.label,
+            "state": self.state,
+            "progress": self.progress,
+            "returncode": self.returncode,
+        }
+
+
+class JobManager:
+    """Every :class:`JobRecord` of the server, the poll thread and the subscribers."""
+
+    def __init__(self, interval: float = 0.2) -> None:
+        self.interval = interval
+        self._records: dict[str, JobRecord] = {}
+        self._ids = itertools.count(1)
+        self._lock = threading.RLock()
+        self._subscribers: dict[
+            str, list[tuple[asyncio.AbstractEventLoop, object]]
+        ] = {}
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def submit(self, jobs: list[Job], label: str) -> JobRecord:
+        """Queue *jobs* to run in order under *label*; the record, at once."""
+        with self._lock:
+            record = JobRecord(f"j{next(self._ids)}", jobs, label)
+            self._records[record.id] = record
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._loop, daemon=True)
+                self._thread.start()
+            self._tick()
+            return record
+
+    def get(self, id: str) -> JobRecord | None:
+        return self._records.get(id)
+
+    def all(self) -> list[JobRecord]:
+        """Every record, newest first."""
+        with self._lock:
+            return sorted(self._records.values(), key=lambda r: -int(r.id[1:]))
+
+    def log(self, id: str, start: int = 0) -> tuple[list[str], int]:
+        """The record's log lines from *start*, and the index after the last."""
+        with self._lock:
+            lines = self._records[id].lines
+            return lines[max(start, 0) :], len(lines)
+
+    def cancel(self, id: str, timeout: float = 15) -> JobRecord:
+        """Stop the record: a queued one never starts, a running one's process tree
+        is killed; the record, ``cancelled`` unless it had ended already."""
+        with self._lock:
+            record = self._records[id]
+            if record.state == QUEUED:
+                self._finish(record, CANCELLED, None)
+                return record
+            if record.state != RUNNING:
+                return record
+            job = record.job
+            job.cancel()
+        job.wait(timeout)
+        with self._lock:
+            self._advance(record)
+            if record.state == RUNNING:  # still not reaped: report it as asked
+                self._finish(record, CANCELLED, None)
+            return record
+
+    def wait(self, id: str, timeout: float | None = None) -> JobRecord:
+        """Block until the record ends (tests and scripts)."""
+        deadline = None if timeout is None else time.monotonic() + timeout
+        record = self._records[id]
+        while record.state not in FINAL:
+            if deadline is not None and time.monotonic() > deadline:
+                raise TimeoutError(f"job {id} ({record.label}) still {record.state}")
+            time.sleep(min(self.interval, 0.05))
+        return record
+
+    def close(self) -> None:
+        """Stop the poll thread and every job still running (the server stops)."""
+        self._stop.set()
+        for record in self.all():
+            if record.state in (QUEUED, RUNNING):
+                self.cancel(record.id)
+
+    def subscribe(self, id: str) -> tuple[asyncio.Queue, list[tuple[str, dict]]]:
+        """A queue of ``(event, data)`` for the record, from the running event loop,
+        and the backlog to send first: its log so far, then its state. ``None`` on
+        the queue follows the final state."""
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue = asyncio.Queue()
+        with self._lock:
+            record = self._records[id]
+            backlog = [("log", {"line": line}) for line in record.lines]
+            backlog.append(("state", record.to_json()))
+            if record.state in FINAL:
+                queue.put_nowait(None)
+            else:
+                self._subscribers.setdefault(id, []).append((loop, queue))
+        return queue, backlog
+
+    def unsubscribe(self, id: str, queue: asyncio.Queue) -> None:
+        with self._lock:
+            subscribers = self._subscribers.get(id, [])
+            self._subscribers[id] = [s for s in subscribers if s[1] is not queue]
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self.interval):
+            with self._lock:
+                self._tick()
+
+    def _tick(self) -> None:
+        running = [r for r in self._records.values() if r.state == RUNNING]
+        for record in running:
+            self._advance(record)
+        if not any(r.state == RUNNING for r in self._records.values()):
+            queued = [r for r in self._records.values() if r.state == QUEUED]
+            if queued:
+                record = min(queued, key=lambda r: int(r.id[1:]))
+                self._start(record)
+
+    def _start(self, record: JobRecord) -> None:
+        record.state, record.progress = RUNNING, None
+        record._states[record.current] = RUNNING
+        try:
+            record.job.start()
+        except OSError as exc:
+            self._line(record, f"could not start `{record.job.command_line()}`: {exc}")
+            self._finish(record, FAILED, None)
+            return
+        self._emit(record, "state", record.to_json())
+
+    def _advance(self, record: JobRecord) -> None:
+        """Drain the running job's output; on its exit, start the next or finish."""
+        job = record.job
+        for kind, payload in job.poll():
+            if kind == "log":
+                self._line(record, payload)
+            elif kind == "exit":
+                if job.cancelled:
+                    self._finish(record, CANCELLED, payload)
+                elif payload != 0:
+                    self._finish(record, FAILED, payload)
+                elif record.current + 1 < len(record.jobs):
+                    record._states[record.current] = DONE
+                    record.current += 1
+                    self._start(record)
+                else:
+                    self._finish(record, DONE, 0)
+                return
+
+    def _line(self, record: JobRecord, line: str) -> None:
+        record.lines.append(line)
+        self._emit(record, "log", {"line": line})
+        progress = parse_progress(line)
+        if progress is not None and progress != record.progress:
+            record.progress = progress
+            self._emit(record, "progress", {"progress": progress})
+
+    def _finish(self, record: JobRecord, state: str, returncode: int | None) -> None:
+        record.state, record.returncode = state, returncode
+        record._states[record.current] = state
+        for k in range(record.current + 1, len(record.jobs)):
+            record._states[k] = CANCELLED
+        self._emit(record, "state", record.to_json())
+        for loop, queue in self._subscribers.pop(record.id, []):
+            _put(loop, queue, None)
+
+    def _emit(self, record: JobRecord, event: str, data: dict) -> None:
+        for loop, queue in self._subscribers.get(record.id, []):
+            _put(loop, queue, (event, data))
+
+
+def _put(loop: asyncio.AbstractEventLoop, queue: asyncio.Queue, item) -> None:
+    try:
+        loop.call_soon_threadsafe(queue.put_nowait, item)
+    except RuntimeError:  # the subscriber's loop has closed
+        pass

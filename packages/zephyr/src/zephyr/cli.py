@@ -11,6 +11,7 @@ the complete list.
 CLI
 ---
     zephyr gui [<project folder or clip list>] [--page boxes|breathing|...]
+    zephyr app [<project folder>] [--host 127.0.0.1] [--port 8000] [--no-browser]
     zephyr clips scan <dir> --glob <pattern> -o <list.toml>
     zephyr clips check <list.toml>
     zephyr annotate <list.toml> --prepare|--auto [--frame-dir <dir>]
@@ -47,6 +48,15 @@ class GuiCommand(_PassthroughCommand):
         from . import gui
 
         gui.main(self.args)
+
+
+class AppCommand(_PassthroughCommand):
+    """The browser-served app, local or over SSH. See ``zephyr.app``."""
+
+    def cli_cmd(self) -> None:
+        from . import app
+
+        app.main(self.args)
 
 
 class ClipsCommand(_PassthroughCommand):
@@ -127,6 +137,7 @@ class Zephyr(BaseSettings):
     model_config = SettingsConfigDict(cli_kebab_case=True)
 
     gui: CliSubCommand[GuiCommand]
+    app: CliSubCommand[AppCommand]
     clips: CliSubCommand[ClipsCommand]
     annotate: CliSubCommand[AnnotateCommand]
     preprocess: CliSubCommand[PreprocessCommand]
