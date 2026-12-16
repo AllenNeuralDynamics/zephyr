@@ -442,6 +442,25 @@ def train_router(state: AppState, lists: Lists) -> APIRouter:
         )
         return experiment_summary(training, written)
 
+    @router.get("/experiments/{name}/cache")
+    def experiment_cache(name: str) -> dict:
+        """What preprocessing the experiment's lists would add to its cache (the
+        numbers ``409 cache_space`` carries), to show before anything is asked;
+        nothing is written. A list that does not load counts nothing."""
+        experiment = training.loaded(training.experiment_path(name))
+        cache = experiment.features_dir
+        try:
+            need = cache_need(experiment_lists(experiment), cache)
+        except (ValueError, OSError):
+            need = None
+        return {
+            "need_bytes": 0 if need is None else need.bytes,
+            "free_bytes": _free_bytes(cache),
+            "todo": 0 if need is None else need.todo,
+            "cached": 0 if need is None else need.cached,
+            "unknown": 0 if need is None else need.unknown,
+        }
+
     @router.get("/experiments/{name}/text")
     def read_experiment(name: str) -> dict:
         path = training.experiment_path(name)

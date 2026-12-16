@@ -30,6 +30,12 @@ export function copyName(set: string, checkpoint: string, taken: readonly string
 }
 
 /** Which of the shell's two network dialogs is open. */
-export const useNetworkDialog = create<{ open: null | "change" | "new-project" }>()(() => ({ open: null }));
-export const openChangeNetwork = () => useNetworkDialog.setState({ open: "change" });
-export const closeNetworkDialog = () => useNetworkDialog.setState({ open: null });
+export const useNetworkDialog = create<{
+  open: null | "change" | "new-project";
+  /** The network Change network opens with (Results' "Use this network"), or none. */
+  checkpoint?: string | null;
+}>()(() => ({ open: null, checkpoint: null }));
+export const openChangeNetwork = () => useNetworkDialog.setState({ open: "change", checkpoint: null });
+/** Change network with *checkpoint* already chosen (the user still names and makes the set). */
+export const changeNetworkTo = (checkpoint: string) => useNetworkDialog.setState({ open: "change", checkpoint });
+export const closeNetworkDialog = () => useNetworkDialog.setState({ open: null, checkpoint: null });

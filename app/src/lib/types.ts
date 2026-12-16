@@ -123,6 +123,7 @@ export type LabelsAdded = Labels & { added_now: number };       // POST …/labe
 export type LabelsSaved = Labels & { saved: number };           // POST …/labels/save: videos with a detector of their own
 export type Snippets = { snippets: Snippet[] };                 // GET /jobs/{id}/snippets
 export type CacheSpaceAsk = { need_bytes: number; free_bytes: number; todo: number; cached: number; unknown: number };  // 409 cache_space
+export type CacheNeed = CacheSpaceAsk;                         // GET /train/experiments/{name}/cache
 export type RunsExistAsk = { smoke: boolean; runs: { label: string; status: string }[] };   // 409 runs_exist
 export type RescoreAsk = { runs?: string[]; file?: string };   // 409 rescore: resume (run labels) / evaluate (the scores file)
 export type ExperimentExistsAsk = { runs?: number };           // 409 experiment_exists: from the text editor, runs trained from it

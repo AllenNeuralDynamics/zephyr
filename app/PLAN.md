@@ -946,6 +946,7 @@ Split, Train and Results (`/api/train`, `app/train.py`):
 | `POST /train/split {list, shares?, draw?}` | `Split` (Auto split, `gui.project.split_groups`): nothing written; too few sessions: `400` |
 | `GET /train/experiments`, `GET /train/experiments/{name}` | `ExperimentSummary[]` / `ExperimentSummary` |
 | `POST /train/experiments {name, list, train, val?, test, seeds?, epochs?, steps_per_epoch?, device?, amp?, num_workers?}` | Write experiment (`Project.new_experiment`, validated first); `test` is a list (one group "test") or `{name: groups}`; epochs and steps only when not `TrainParams`' defaults. Exists: `409 experiment_exists`; does not validate (a clip without a crop, an unknown group…): `400 invalid_experiment`, nothing written |
+| `GET /train/experiments/{name}/cache` | `CacheNeed` (`{need_bytes, free_bytes, todo, cached, unknown}`, what `409 cache_space` carries): what preprocessing its lists would add, shown before anything is asked; nothing written |
 | `GET /train/experiments/{name}/text` | `ExperimentText` |
 | `PUT /train/experiments/{name}/text {text, version, overwrite?, replace?}` | `ExperimentSaved`. Checked in this order: does not load: `400 invalid_experiment`; changed on disk since read (`version`): `409 experiment_changed` with `version`; exists and no `replace`: `409 experiment_exists` with `runs` (how many were trained from it: they keep their `config.json`). `version: null` makes a new one |
 | `POST /train/preprocess {experiment \| list, confirm_cache?}` | `{job}`: `preprocess`; `409 cache_space` (`need_bytes`, `free_bytes`, `todo`, `cached`, `unknown`) unless confirmed |
@@ -953,7 +954,7 @@ Split, Train and Results (`/api/train`, `app/train.py`):
 | `POST /jobs/{id}/cancel` | Cancel (existing route) |
 | `GET /jobs/{id}/snippets` | `{snippets: Snippet[]}`: the last 50 a run printed (never saved); live as `event: snippets` on `/jobs/{id}/events` |
 | `GET /train/runs?experiment=` | `RunSummary[]`, real runs first; queued ones of jobs started here included |
-| `GET /train/runs/{id}` | `RunSummary`; a run a job of this server is about to train answers (and streams) before its folder exists |
+| `GET /train/runs/{id}` | `RunSummary`; a run a job of this server is about to train answers (and streams) before its folder exists. `id` is the folder's path, URL-safe base64 without padding (as a video's key): Results opens a run folder from elsewhere by its path, read only (`evaluate` answers `400 runs_outside`) |
 | `GET /train/runs/{id}/history?after=` | `History` (non-finite as null) |
 | `GET /train/runs/{id}/events?after=` | `text/event-stream`: `history` (`History`, rows since) and `status` (`RunSummary` without `modified`, when it changes), every second; never ends by itself, ends when the server stops |
 | `GET /train/runs/{id}/scores/{source}` | `RunScores`: `test` or a list's stem; `404` without |

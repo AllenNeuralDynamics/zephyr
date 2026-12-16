@@ -286,11 +286,11 @@ It asks before it:
 ## Training (server side only)
 
 The server already holds the Train path: making a clip list, placing its crops,
-labelling its breathing, the split, training and results. **Its screens are not built
-yet**: Welcome's **Train a network on my setup** opens a project's clip list (or starts
+labelling its breathing, the split, training and results. **Its Split, Train and
+Results screens are built; the others are not yet**: Welcome's **Train a network on my setup** opens a project's clip list (or starts
 a new one) on the Train path, whose steps (Videos, Snout, Labels, Split, Train,
 Results) the step rail shows, with a small Measure / Train switch above it (also in
-View); each step only says it is not built yet. Until they land, train in
+View); a step not built yet says so. Until they land, train in
 [`zephyr gui`](app.md). The routes are listed in `app/PLAN.md` ("The Train path").
 
 - **Lists.** A Train list is a clip list at the project's root, `<name>.toml`, as the
@@ -303,15 +303,33 @@ View); each step only says it is not built yet. Until they land, train in
   bulk tools (a detector for all, Auto, suggestions and their thresholds, clearing
   spans) and the same numbers and distributions. Changes stay on the server until
   **Save**, which writes the list exactly as the desktop Save does, comments kept.
-- **Split.** An experiment is `experiments/<name>.toml`: written from the form (train,
-  stop-early and test sessions, seeds, epochs, steps per epoch, device, precision, data
-  workers) or from the text editor, which checks it with zephyr's own loader first.
-- **Train.** A smoke run, a run or a resume, as `zephyr run` in a child process, with
-  its traces saved for Results. A run's progress is its `history.json`, sent to the
-  browser as it grows, with the validation snippets a run prints (never saved).
-- **Results.** Each run's scores by session and clip, its curves, a test clip's saved
-  trace against its sensor, and scoring again (its test groups, or another list).
-  **Use this network** hands the run's `best.pt` to the Measure path.
+- **Split** (built). An experiment is `experiments/<name>.toml`. The form makes a new
+  one only: a name, seeds, the train / stop-early / test shares with **Draw** (its
+  number picks the same sessions again) or each session's side clicked by hand, epochs
+  (1 to 10000), steps per epoch (1 to 100000), device, precision and data workers
+  (0 to 64); **Write experiment** refuses a name that exists. The list beside it shows
+  each experiment and what it has run; its text icon opens the experiment in the text
+  editor (the same editor as a set's list), which checks it with zephyr's own loader
+  first and is the only way to replace one, after saying how many runs were trained
+  from it (they keep their own `config.json`).
+- **Train** (built). Choose an experiment and see what runs (folds by seeds, epochs by
+  steps, device, precision and what the cache still needs), then **Run**,
+  **Smoke test**, **Preprocess** (cut the frames only) or **Resume** a stopped run.
+  **Advanced** sets the validation snippets (clips by seconds) and a device or
+  precision for this run only. Each is `zephyr run` in a child process, with its traces
+  saved for Results. A run's progress is its `history.json`, sent to the browser as it
+  grows: loss and whole-clip validation curves, the epoch, seconds per epoch, time
+  trained and at most how long is left, and the validation snippets a run prints (never
+  saved). Its runs (each fold and seed) are a list on the left; **Cancel** stops the
+  job and **Log** shows what it printed. Reloading the page mid-run finds the run still
+  going, with its curves so far.
+- **Results** (built). Each run of the project (real runs, then smoke runs), or a run
+  folder from elsewhere opened read only (**Open a run folder…**). Its scores by test
+  group and by clip (sortable, with a clip's saved trace against its sensor), its
+  training curves, and **Score** again: its test groups, or another list, as a job.
+  Scores only, never a verdict. **Use this network** hands the run's `best.pt` to the
+  Measure path: a new set of videos with it, or a new set of an existing set's videos
+  (**Change network…**).
 
 It asks before it:
 

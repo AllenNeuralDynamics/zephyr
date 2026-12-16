@@ -45,7 +45,7 @@ export function carryText(plan: CopyPlan): string {
 function ChangeNetwork() {
   const project = useApp((s) => s.project);
   const set = useApp(currentSet);
-  const [checkpoint, setCheckpoint] = useState<string | null>(null);
+  const [checkpoint, setCheckpoint] = useState<string | null>(() => useNetworkDialog.getState().checkpoint ?? null);
   const [plan, setPlan] = useState<CopyPlan | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [name, setName] = useState("");
