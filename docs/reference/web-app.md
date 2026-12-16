@@ -178,10 +178,12 @@ reports are only read.
 **Edit as text** on the Videos step of a set (or **File › Edit the set's list as
 text…**) shows its `videos.toml` in the window: any field of the
 [clip list](clip-lists.md) can be changed there, on the server, without a desktop
-editor.
+editor. The text is highlighted as TOML (tables, keys, strings, numbers, comments),
+with line numbers; ++ctrl+s++ saves.
 
 - **Save** first loads the text as every step loads a list. A list that does not load
-  is not saved, and the loader's message shows under the text. A saved list replaces
+  is not saved, and the loader's message shows under the text; when the message names
+  a line (a TOML syntax error), that line is marked. A saved list replaces
   the old one at once (written beside it, then moved over it).
 - When the file changed on the server since it was opened (a crop placed in another
   tab, an edit elsewhere), **Save** asks before overwriting it, or loads that version.
