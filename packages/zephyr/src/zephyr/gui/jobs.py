@@ -111,8 +111,9 @@ class Job:
             self._reader.join(timeout)
         return self.returncode
 
-    def cancel(self) -> None:
-        """Stop the job and every process it started (data loaders, ffmpeg)."""
+    def cancel(self, force: bool = False) -> None:
+        """Stop the job and every process it started (data loaders, ffmpeg);
+        *force*: ``SIGKILL`` rather than ``SIGTERM`` (Windows always kills)."""
         if not self.running:
             return
         self.cancelled = True
@@ -124,6 +125,6 @@ class Job:
             )
         else:
             try:
-                os.killpg(self.process.pid, signal.SIGTERM)
+                os.killpg(self.process.pid, signal.SIGKILL if force else signal.SIGTERM)
             except ProcessLookupError:
                 pass

@@ -121,6 +121,47 @@ def test_cancel_a_queued_record_never_starts_it(manager, tmp_path):
     manager.cancel(slow.id)
 
 
+def test_cancel_after_a_step_exits_but_before_the_poll_starts_no_next_step(tmp_path):
+    jobs = JobManager(interval=3600)  # the poll thread never ticks: the window stays
+    try:
+        marker = tmp_path / "second.txt"
+        first = Script("print('first')", tmp_path)
+        second = Script(f"open(r'{marker}', 'w').write('x')", tmp_path)
+        record = jobs.submit([first, second], "Two")
+        assert record.state == "running"
+        first.wait(30)  # it exited 0; nothing has polled it
+        assert first.returncode == 0 and not first.running
+        jobs.cancel(record.id)
+        assert record.state == "cancelled"
+        assert record.states() == ["done", "cancelled"]
+        assert second.process is None
+        time.sleep(0.3)
+        assert not marker.exists()
+    finally:
+        jobs.close()
+
+
+class Stubborn(Script):
+    """A job whose cancel kills nothing (a process that will not die at once)."""
+
+    def cancel(self, force: bool = False) -> None:
+        self.cancelled = True
+
+
+def test_a_cancel_that_does_not_reap_the_process_reports_the_truth(manager, tmp_path):
+    stubborn = Stubborn("import time; time.sleep(1.5)", tmp_path)
+    record = manager.submit([stubborn], "Stubborn")
+    queued = manager.submit([Script("print('next')", tmp_path)], "Next")
+    manager.cancel(record.id, timeout=0.1)
+    assert stubborn.running
+    assert record.state == "running"  # not "cancelled" while its process lives
+    assert queued.state == "queued" and queued.jobs[0].process is None
+    manager.wait(record.id, 30)
+    assert record.state == "cancelled"
+    manager.wait(queued.id, 30)
+    assert queued.state == "done"
+
+
 def test_a_progress_line_sets_progress(manager, tmp_path):
     progress = Progress("decoding", 10, "frames", stream=io.StringIO())
     progress.done = 4

@@ -45,6 +45,8 @@ class JobRecord:
         self.progress: float | None = None
         self.returncode: int | None = None
         self.lines: list[str] = []
+        self.cancelling = False
+        """Cancel was asked: no later step starts (set under the manager's lock)."""
         self.created = time.time()
         self._states = [QUEUED] * len(self.jobs)
 
@@ -111,7 +113,9 @@ class JobManager:
 
     def cancel(self, id: str, timeout: float = 15) -> JobRecord:
         """Stop the record: a queued one never starts, a running one's process tree
-        is killed; the record, ``cancelled`` unless it had ended already."""
+        is killed (again, harder, if it outlives *timeout*) and no later step of it
+        starts. The record: ``cancelled`` unless it had ended already, or still
+        ``running`` while its process will not die (the poll ends it when it does)."""
         with self._lock:
             record = self._records[id]
             if record.state == QUEUED:
@@ -119,14 +123,18 @@ class JobManager:
                 return record
             if record.state != RUNNING:
                 return record
+            record.cancelling = True
             job = record.job
             job.cancel()
-        job.wait(timeout)
-        with self._lock:
-            self._advance(record)
-            if record.state == RUNNING:  # still not reaped: report it as asked
-                self._finish(record, CANCELLED, None)
-            return record
+        for force in (False, True):
+            if force:
+                job.cancel(force=True)
+            job.wait(timeout)
+            with self._lock:
+                self._advance(record)
+                if record.state != RUNNING:
+                    break
+        return record
 
     def wait(self, id: str, timeout: float | None = None) -> JobRecord:
         """Block until the record ends (tests and scripts)."""
@@ -182,6 +190,11 @@ class JobManager:
                 self._start(record)
 
     def _start(self, record: JobRecord) -> None:
+        if record.state == CANCELLED:
+            return
+        if record.cancelling:  # no step of a cancelled chain starts
+            self._finish(record, CANCELLED, None)
+            return
         record.state, record.progress = RUNNING, None
         record._states[record.current] = RUNNING
         try:
@@ -206,7 +219,10 @@ class JobManager:
                 elif record.current + 1 < len(record.jobs):
                     record._states[record.current] = DONE
                     record.current += 1
-                    self._start(record)
+                    if record.cancelling:  # cancelled as this step ended
+                        self._finish(record, CANCELLED, None)
+                    else:
+                        self._start(record)
                 else:
                     self._finish(record, DONE, 0)
                 return
