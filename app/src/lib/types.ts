@@ -236,7 +236,7 @@ export type RunSummary = {
   trained: boolean; finished: boolean; stopped: boolean; queued: boolean; running: boolean;
   checkpoint: string | null;             // best.pt: what "Use this network" hands to Measure
   scores: string[];                      // "test" (evaluation.json) and each scores/<list>.json
-  modified: string;
+  modified: string | null;               // null while queued: no folder yet
 };
 export type HistoryRow = { epoch: number; train_loss?: number | null; val_loss?: number | null; xcorr?: number | null;
                     inhale_f1?: number | null; exhale_f1?: number | null; ema_xcorr?: number | null;

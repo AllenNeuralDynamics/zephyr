@@ -182,10 +182,14 @@ class Training:
             ) from None
 
     def run_path(self, id: str) -> Path:
+        """The run folder *id* names: one with a run's files, or one a job of this
+        server is about to train (followed before its first file is written)."""
         path = checked_path(recording_of(id), "run")
-        if not path.is_dir() or not any((path / n).is_file() for n in RUN_FILES):
-            raise ApiError(404, f"no run in {path.as_posix()}")
-        return path.resolve()
+        if path.is_dir() and any((path / n).is_file() for n in RUN_FILES):
+            return path.resolve()
+        if path.resolve() in self.busy():
+            return path.resolve()
+        raise ApiError(404, f"no run in {path.as_posix()}")
 
     def busy(self) -> dict[Path, bool]:
         """The run folders of jobs queued or running: True for the one training or
@@ -268,7 +272,9 @@ class Training:
             if (run / "best.pt").is_file()
             else None,
             "scores": scores,
-            "modified": datetime.fromtimestamp(run.stat().st_mtime, UTC).isoformat(),
+            "modified": datetime.fromtimestamp(run.stat().st_mtime, UTC).isoformat()
+            if run.exists()
+            else None,
         }
 
     def cache_ask(self, lists: list[Path], cache: Path) -> None:
@@ -611,7 +617,7 @@ def train_router(state: AppState, lists: Lists) -> APIRouter:
             + (f"; confirmed {' and '.join(asked)}" if asked else ""),
         )
         record = state.jobs.submit(jobs, label)
-        runs = project.run_dirs(path, smoke=smoke)
+        runs = [r.resolve() for r in project.run_dirs(path, smoke=smoke)]
         training.started[record.id] = runs
         return {"job": record.to_json(), "runs": [run_id(r) for r in runs]}
 

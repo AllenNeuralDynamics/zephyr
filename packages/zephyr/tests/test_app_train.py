@@ -288,6 +288,10 @@ def test_a_smoke_run_through_the_api(client, data):
     body = {"experiment": "held-out", "mode": "smoke", "device": "cpu"}
     asked(client.post("/api/train/runs", json=body), "cache_space")
     started = client.post("/api/train/runs", json=body | {"confirm_cache": True})
+    queued = ok(
+        client.get(f"/api/train/runs/{ok(started)['runs'][0]}")
+    )  # before any file
+    assert queued["queued"] or queued["running"] or queued["trained"]
     record = finished(client, started)
     assert [j.command for j in record.jobs] == ["preprocess", "run"]
     shown = ok(client.get(f"/api/jobs/{record.id}/snippets"))["snippets"]

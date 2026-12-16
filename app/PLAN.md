@@ -841,7 +841,7 @@ type RunSummary = {
   trained: boolean; finished: boolean; stopped: boolean; queued: boolean; running: boolean;
   checkpoint: string | null;             // best.pt: what "Use this network" hands to Measure
   scores: string[];                      // "test" (evaluation.json) and each scores/<list>.json
-  modified: string;
+  modified: string | null;               // null while queued: no folder yet
 };
 type HistoryRow = { epoch: number; train_loss?: number | null; val_loss?: number | null; xcorr?: number | null;
                     inhale_f1?: number | null; exhale_f1?: number | null; ema_xcorr?: number | null;
@@ -934,7 +934,7 @@ Split, Train and Results (`/api/train`, `app/train.py`):
 | `POST /jobs/{id}/cancel` | Cancel (existing route) |
 | `GET /jobs/{id}/snippets` | `{snippets: Snippet[]}`: the last 50 a run printed (never saved); live as `event: snippets` on `/jobs/{id}/events` |
 | `GET /train/runs?experiment=` | `RunSummary[]`, real runs first; queued ones of jobs started here included |
-| `GET /train/runs/{id}` | `RunSummary` |
+| `GET /train/runs/{id}` | `RunSummary`; a run a job of this server is about to train answers (and streams) before its folder exists |
 | `GET /train/runs/{id}/history?after=` | `History` (non-finite as null) |
 | `GET /train/runs/{id}/events?after=` | `text/event-stream`: `history` (`History`, rows since) and `status` (`RunSummary` without `modified`, when it changes), every second; never ends by itself, ends when the server stops |
 | `GET /train/runs/{id}/scores/{source}` | `RunScores`: `test` or a list's stem; `404` without |
@@ -953,4 +953,6 @@ an experiment; the `invalid_experiment` message marks its line as `invalid_list`
 
 Measured on the synthetic 20 s clips (500 Hz sensor, this laptop's CPU): `PUT
 …/detector` recomputes one video's events, counts and distributions in the `took_ms`
-it returns (see the report of the round for the numbers).
+it returns: 25-43 ms on the server (median about 27 ms), about 32 ms round trip,
+over ten changes against a real `zephyr app` on CPU. Fast enough to apply on each
+parameter change without a separate Apply step, though the Qt button stays.
