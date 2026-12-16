@@ -3,11 +3,40 @@
 Zephyr runs on Windows, macOS and Linux. Training wants a CUDA GPU. Everything else,
 including the app, runs on any desktop.
 
+## Quick install
+
+To use zephyr without changing its code, you need two things: `uv` and `ffmpeg`.
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/). It fetches
+   Python for you.
+2. Install `ffmpeg` (see [Requirements](#requirements)).
+3. Install zephyr with the app, from the wheel of a
+   [GitHub release](https://github.com/AllenNeuralDynamics/zephyr/releases):
+
+    ```bash
+    uv tool install "zephyr[app,gpu] @ <url of the .whl from the release>" --torch-backend auto
+    ```
+
+4. Start the app. It opens in your browser:
+
+    ```bash
+    zephyr app
+    ```
+
+`--torch-backend auto` picks the PyTorch build for your machine: CUDA where there is an
+NVIDIA GPU, CPU elsewhere. uv marks the option as experimental; to choose yourself, give
+`cpu` or a CUDA version such as `cu126` in place of `auto`.
+
+To update, run the same command with the new release's wheel and `--force`. To remove
+it, run `uv tool uninstall zephyr`.
+
+To run the app on another machine and use it from yours, see
+[the served app](reference/web-app.md).
+
 ## Requirements
 
-- **Python 3.11 or newer.**
 - **[uv](https://docs.astral.sh/uv/)**, the package manager the repository is set up
-  for.
+  for. It installs Python 3.11 or newer if you have none.
 - **`ffmpeg` and `ffprobe`** on your `PATH`. Zephyr decodes video with them.
 - **A display**, for the desktop app only. Training, prediction, scoring and the served
   app (`zephyr app`, used from a browser) run headless.
@@ -35,6 +64,8 @@ including the app, runs on any desktop.
     Check that it is found with `ffprobe -version`.
 
 ## Install from a clone
+
+For working on zephyr itself, or for the commands at their latest state.
 
 ```bash
 git clone https://github.com/AllenNeuralDynamics/zephyr
@@ -67,6 +98,13 @@ Then pick the extras you need:
     uv sync --locked --all-packages --extra gpu --extra app
     ```
 
+A clone does not hold the served app's front end. Build it once, with
+[Node](https://nodejs.org) 22 or newer (a released wheel already has it):
+
+```bash
+cd app && npm ci && npm run build
+```
+
 | Extra | Adds | Needed for |
 | --- | --- | --- |
 | `gpu` | PyTorch built for CUDA 12.6 | training and prediction on an NVIDIA GPU |
@@ -87,17 +125,17 @@ uv run zephyr app        # opens the served app in your browser (the `app` extra
     activate the environment instead (`.venv\Scripts\activate` on Windows,
     `source .venv/bin/activate` elsewhere), plain `zephyr ...` works too.
 
-## Install a released wheel
+## Install a released wheel into your own environment
 
-Each [GitHub release](https://github.com/AllenNeuralDynamics/zephyr/releases) carries a
-wheel of the `zephyr` package. Install it into your own environment with PyTorch:
+[Quick install](#quick-install) gives zephyr its own environment. To put it in one you
+already have, with PyTorch:
 
 ```bash
-pip install torch                       # the build for your platform and CUDA
-pip install "zephyr[ui] @ <url of the .whl from the release>"
+uv pip install "zephyr[app,gpu] @ <url of the .whl from the release>" --torch-backend auto
 ```
 
-The wheel holds the served app's front end; `zephyr[app]` adds what it needs.
+The wheel holds the served app's front end, so no Node is needed. Use `ui` in place of
+`app` for the desktop app (`zephyr gui`).
 
 ## Hardware
 
