@@ -227,6 +227,9 @@ class Lists:
         self._guard = threading.Lock()
         self._locks: dict[Path, threading.Lock] = {}
         self._opened: dict[Path, OpenedBoxes] = {}
+        # Crops `auto` placed are known in memory only (BoxState.matched): kept here
+        # across a reopen (videos added or removed, the list edited) while unmoved.
+        self._matched: dict[Path, dict[str, tuple[float, tuple]]] = {}
 
     @property
     def project(self) -> Project:
@@ -245,7 +248,17 @@ class Lists:
             return self._locks.setdefault(path.resolve(), threading.Lock())
 
     def forget(self, path: Path) -> None:
-        self._opened.pop(path.resolve(), None)
+        opened = self._opened.pop(path.resolve(), None)
+        if opened is not None:
+            self._keep_matched(path, opened)
+
+    def _keep_matched(self, path: Path, opened: OpenedBoxes) -> None:
+        state = opened.state
+        self._matched[path.resolve()] = {
+            key: (score, tuple(state.boxes[key]))
+            for key, score in state.matched.items()
+            if key in state.boxes
+        }
 
     def load(self, path: Path) -> ClipList:
         try:
@@ -263,6 +276,8 @@ class Lists:
         cached = self._opened.get(path.resolve())
         if cached and cached.stamp == stamp:
             return cached
+        if cached is not None:
+            self._keep_matched(path, cached)
         project = self.project
         clips = self.load(path).resolve()
         remote = all(
@@ -276,6 +291,9 @@ class Lists:
             raise ApiError(
                 400, f"cannot place the crops of {path.name}: {exc}", "not_prepared"
             ) from None
+        for key, (score, box) in self._matched.pop(path.resolve(), {}).items():
+            if key in state.placed and tuple(state.boxes.get(key, ())) == box:
+                state.matched[key] = score
         opened = OpenedBoxes(state, stamp, {})
         self._opened[path.resolve()] = opened
         return opened

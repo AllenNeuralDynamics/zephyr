@@ -142,6 +142,11 @@ def test_crops_are_free_on_a_list_without_a_network(client, data):
 
     boxes = ok(client.post("/api/train/lists/clips/boxes/auto"))
     assert [v["by"] for v in boxes["videos"]] == ["user", "auto", "auto"]
+    # The list read again (changed on disk: an edit, videos added) keeps the marks
+    # of the crops Auto placed while they are where Auto put them.
+    path.write_text(path.read_text() + "\n# touched\n")
+    boxes = ok(client.get("/api/train/lists/clips/boxes"))
+    assert [v["by"] for v in boxes["videos"]] == ["user", "auto", "auto"]
 
     boxes = ok(
         client.post(
