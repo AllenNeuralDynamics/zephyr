@@ -33,6 +33,12 @@ import { FS, ORIGIN, recording, seedOf } from "./signal";
 
 const API = "*/api";
 
+/** A file-name glob (`*`, `?`) as a test, `*.mp4` when none is given. */
+function globTest(glob = "*.mp4"): (name: string) => boolean {
+  const re = new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`);
+  return (name) => re.test(name);
+}
+
 // ---- the made-up project --------------------------------------------------------------
 
 /** The labelled list's sessions: four with a sensor, one without (it is not labelled). */
@@ -978,7 +984,7 @@ export function trainHandlers(state: MockState) {
           return err(400, "file names: pattern must hold a (?P<group>...) group", { reason: "bad_naming" });
         const names = Object.keys(node.children ?? {});
         const videos = names
-          .filter((n) => n.endsWith(".mp4"))
+          .filter(globTest(b.glob))
           .sort(new Intl.Collator(undefined, { numeric: true }).compare)
           .map((n) => {
             const stem = n.replace(/\.mp4$/, "");
@@ -998,15 +1004,21 @@ export function trainHandlers(state: MockState) {
     http.post(
       `${API}/train/lists`,
       guarded(async ({ request }) => {
-        const b = await body<{ name?: string; folder?: string; divisor?: number; target_size?: [number, number]; frame_rate?: number }>(request);
+        const b = await body<{ name?: string; folder?: string; glob?: string; divisor?: number; target_size?: [number, number]; frame_rate?: number }>(request);
         const name = b.name ?? "";
         if (!/^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$/.test(name))
           return err(400, `list name '${name}': 1 to 64 letters, digits, '.', '_' or '-', starting and ending with a letter or digit`);
         const node = b.folder ? state.node(b.folder) : null;
         if (!node || node.kind !== "dir") return err(404, `${b.folder} is not a folder`);
         const names = Object.keys(node.children ?? {});
-        const mp4 = names.filter((n) => n.endsWith(".mp4"));
-        if (!mp4.length) return err(400, `no videos match *.mp4 in ${b.folder}`);
+        const mp4 = names.filter(globTest(b.glob));
+        if (!mp4.length) return err(400, `no videos match ${b.glob ?? "*.mp4"} in ${b.folder}`);
+        const unsensed = mp4.filter((n) => !names.includes(`${n.replace(/\.mp4$/, "").replace(/_(Face|Front|Side)Camera$/, "")}_thermistor.parquet`));
+        if (unsensed.length)
+          return err(400, `${unsensed.length} video(s) have no breathing file; make the list of those with one (narrow the files), then add the others: ${unsensed.slice(0, 10).join(", ")}`, {
+            reason: "no_sensor",
+            videos: unsensed,
+          });
         const lacking = mp4.filter((n) => !names.includes(n.replace(/\.mp4$/, "_timestamps.csv")));
         if (lacking.length && !b.frame_rate)
           return err(400, `${lacking.length} video(s) have no timestamps file; give their frames per second: ${lacking.slice(0, 10).join(", ")}`, {
@@ -1016,7 +1028,7 @@ export function trainHandlers(state: MockState) {
         if (lists.has(name)) return err(409, `${name}.toml exists: choose another name`, { reason: "list_exists" });
         const frame: [number, number] = b.target_size ?? [Math.floor(NATIVE[0] / (b.divisor ?? 1)), Math.floor(NATIVE[1] / (b.divisor ?? 1))];
         const stems = mp4.slice(0, 40).map((n) => n.replace(/_(Face|Front|Side)Camera\.mp4$|\.mp4$/, ""));
-        const job = state.startJob(`Reading the videos of ${name}`, "clips", `scan ${b.folder} --glob *.mp4 -o ${name}.toml && zephyr annotate ${name}.toml --prepare`, {
+        const job = state.startJob(`Reading the videos of ${name}`, "clips", `scan ${b.folder} --glob ${b.glob ?? "*.mp4"} -o ${name}.toml && zephyr annotate ${name}.toml --prepare`, {
           steps: 6,
           ms: 300,
           onDone: () => {
@@ -1048,7 +1060,84 @@ export function trainHandlers(state: MockState) {
     ),
     http.post(
       `${API}/train/lists/:name/check`,
-      withList((l) => ok({ job: state.startJob(`Checking the files of ${l.name}`, "clips", `check ${l.name}.toml`, { steps: 4, ms: 300 }).job })),
+      withList((l) => {
+        // `clips check`'s report (`print_checks`): one line per clip in use, its problems under it.
+        const output: string[] = [];
+        let bad = 0;
+        const used = l.boxes.videos.filter((v) => !v.excluded);
+        used.forEach((v, i) => {
+          const problems: string[] = [];
+          if (i === 3) problems.push("the video has 3601 frames but its timestamps 3600 rows: one row per frame is needed");
+          if (!v.placed) problems.push("no crop box: place one in `zephyr gui` (Boxes)");
+          const folder = v.video.split("/").at(-2);
+          const facts = `timestamps 3600 camera_hz 60.0 duration_s 59.98 frames ${i === 3 ? 3601 : 3600}${v.sensor ? " sensor_hz 500.0 overlap_s 59.98" : ""}`;
+          output.push(`${problems.length ? "BAD" : "ok "} ${folder}/${v.stem}  [${v.group}]  ${facts}`);
+          for (const p of problems) output.push(`      - ${p}`);
+          bad += Number(problems.length > 0);
+        });
+        output.push(`${used.length - bad} of ${used.length} clip(s) ok`);
+        return ok({ job: state.startJob(`Checking the files of ${l.name}`, "clips", `check ${l.name}.toml`, { output, ms: 60 }).job });
+      }),
+    ),
+    http.post(
+      `${API}/train/lists/:name/videos`,
+      withList(async (l, { request }) => {
+        const b = await body<{ paths?: string[]; frame_rate?: number }>(request);
+        const known = new Set(l.boxes.videos.map((v) => v.video));
+        const fresh = (b.paths ?? []).filter((p) => !known.has(p));
+        if (!fresh.length) return err(400, `every video given is in ${l.name}.toml already`);
+        const lacking = fresh.filter((p) => !state.node(p.replace(/\.mp4$/, "_timestamps.csv")));
+        if (lacking.length && !b.frame_rate)
+          return err(400, `${lacking.length} video(s) have no timestamps file; give their frames per second`, { reason: "no_timestamps", videos: lacking.map((p) => p.split("/").at(-1)) });
+        const job = state.startJob(`Reading the videos added to ${l.name}`, "annotate", `${l.name}.toml --prepare`, {
+          steps: 3,
+          ms: 200,
+          onDone: () => {
+            for (const path of fresh) {
+              const stem = path.split("/").at(-1)!.replace(/\.mp4$/, "");
+              const group = stem.replace(/_(Face|Front|Side)Camera$/, "");
+              const folder = path.slice(0, path.lastIndexOf("/"));
+              const row = rowOf(group, l.boxes.videos.length, l.boxes.frame, l.boxes.box_size);
+              l.boxes.videos.push({
+                ...row,
+                key: keyOf(path),
+                stem,
+                video: path,
+                sensor: !!state.node(`${folder}/${group}_thermistor.parquet`),
+                placed: false,
+                by: null,
+                score: null,
+                box: null,
+                timestamps: b.frame_rate ? null : true,
+                frame_rate: b.frame_rate ?? null,
+                parts: [{ stem, video: path, own: false, box: null, frame: l.boxes.frame }],
+              });
+            }
+            const used = l.boxes.videos.filter((v) => !v.excluded);
+            l.boxes = { ...l.boxes, placed: used.filter((v) => v.placed).length, total: used.length };
+            l.text = listText(l);
+            summarise(l);
+          },
+        });
+        state.addLog("app", "info", `Added ${fresh.length} video(s) to ${l.name}.toml`);
+        return ok({ job: job.job });
+      }),
+    ),
+    http.post(
+      `${API}/train/lists/:name/videos/remove`,
+      withList(async (l, { request }) => {
+        const keys = new Set((await body<{ keys?: string[] }>(request)).keys ?? []);
+        const unknown = [...keys].filter((k) => !l.boxes.videos.some((v) => v.key === k));
+        if (unknown.length) return err(404, `no video ${unknown.join(", ")} in ${l.name}.toml`);
+        if (keys.size >= l.boxes.videos.length) return err(400, `${l.name}.toml keeps one video at least`);
+        l.boxes.videos = l.boxes.videos.filter((v) => !keys.has(v.key));
+        const used = l.boxes.videos.filter((v) => !v.excluded);
+        l.boxes = { ...l.boxes, placed: used.filter((v) => v.placed).length, total: used.length };
+        l.text = listText(l);
+        summarise(l);
+        state.addLog("app", "info", `Took ${keys.size} video(s) out of ${l.name}.toml (the files are kept)`);
+        return ok(l.boxes);
+      }),
     ),
     http.get(
       `${API}/train/lists/:name/groups`,
@@ -1710,8 +1799,10 @@ export function trainHandlers(state: MockState) {
           if ((b.size === undefined) === (b.divisor === undefined)) return err(400, "give size or divisor");
           const frame: [number, number] = b.size ?? [Math.floor(NATIVE[0] / b.divisor!), Math.floor(NATIVE[1] / b.divisor!)];
           if (Math.min(...frame) < MIN_BOX) return err(400, `frame ${frame.join("x")}: at least ${MIN_BOX} pixels`);
+          // As `BoxState.set_target`: the crops move with the image and keep their size
+          // (the network's input), cut to the frame.
           const scale = frame[0] / l.boxes.frame[0];
-          const size = clamp(Math.round(l.boxes.box_size * scale), MIN_BOX, Math.min(...frame));
+          const size = Math.min(l.boxes.box_size, ...frame);
           for (const v of l.boxes.videos) {
             if (v.box) {
               const [x, y, w] = v.box;

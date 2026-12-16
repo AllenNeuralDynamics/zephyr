@@ -29,8 +29,8 @@ export const getLists = () => request<ListSummary[]>("GET", "/train/lists");
 export const previewList = (body: TrainPreviewBody) => request<TrainPreview>("POST", "/train/preview", { body });
 
 /**
- * Make `<name>.toml` and cache one frame per video: a job. `400 bad_naming` / `no_timestamps`
- * (with `videos`); `409 list_exists`.
+ * Make `<name>.toml` and cache one frame per video: a job. `400 bad_naming` / `no_sensor` /
+ * `no_timestamps` (with `videos`); `409 list_exists`.
  */
 export const createList = (body: NewList) => request<JobStarted>("POST", "/train/lists", { body });
 
@@ -44,6 +44,18 @@ export const saveTrainList = (name: string, body: SaveTrainList) =>
 
 /** Read every file of the list (`clips check`): a job. */
 export const checkList = (name: string) => request<JobStarted>("POST", `${listPath(name)}/check`);
+
+export type AddListVideos = { paths: string[]; frame_rate?: number };
+/**
+ * Add videos (named by the list's `[derive]`), then cache a frame of each: a job.
+ * `400 bad_naming` / `no_timestamps` (with `videos`); all listed already: `400`.
+ */
+export const addListVideos = (name: string, body: AddListVideos) =>
+  request<JobStarted>("POST", `${listPath(name)}/videos`, { body });
+
+/** Take recordings out of the list (their files stay): `400` for every one. */
+export const removeListVideos = (name: string, keys: string[]) =>
+  request<BoxSet>("POST", `${listPath(name)}/videos/remove`, { body: { keys } });
 
 /** The sessions in use, in file order. */
 export const getGroups = (name: string) => request<GroupsInfo>("GET", `${listPath(name)}/groups`);

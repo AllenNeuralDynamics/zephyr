@@ -108,7 +108,7 @@ describe("Welcome", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
     await waitFor(() => expect(useApp.getState().screen).toBe("train-videos"));
     expect(screen.getByRole("tab", { name: "Train" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("heading", { name: "Videos" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Videos in this list" })).toBeTruthy();
     expect(screen.getByText("/ sessions-2024-05")).toBeTruthy();
   });
 

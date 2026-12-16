@@ -1,13 +1,15 @@
-// The Train path's Videos step (app/PLAN.md, "The screens"): the folder, its naming and frame, a name; makes the clip list.
-// Placeholder; its parts go in components/train-lists/.
+// The Train path's Videos step (app/PLAN.md, "The screens"): a new clip list from a
+// folder (its naming and frame, a name), or the open list's videos (add, remove, check
+// files, edit as text). Its parts are in components/train-lists/.
+import { ListVideos } from "@/components/train-lists/ListVideos";
+import { NewList } from "@/components/train-lists/NewList";
+import { useApp } from "@/store";
+import { currentList, useLists } from "@/stores/lists";
 
 export function Videos() {
-  return (
-    <section className="chrome grid h-full place-items-center">
-      <div className="grid justify-items-center gap-1">
-        <h2 className="m-0 text-[16px] font-semibold">Videos</h2>
-        <p className="m-0 text-dim">Not built yet</p>
-      </div>
-    </section>
-  );
+  const newList = useLists((s) => s.newList);
+  const listName = useLists((s) => s.listName);
+  const list = useApp((s) => currentList(s.project, listName));
+  if (newList || !list) return <NewList canCancel={!!list} />;
+  return <ListVideos key={list.name} name={list.name} />;
 }

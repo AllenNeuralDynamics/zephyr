@@ -42,8 +42,11 @@ describe("Train mocks", () => {
     boxes = (await call<BoxSet>("POST", `${L}/boxes/size`, { delta: 8 })).data;
     expect(boxes.box_size).toBe(104);
     boxes = (await call<BoxSet>("POST", `${L}/boxes/target`, { divisor: 1 })).data;
-    expect([boxes.frame, boxes.box_size]).toEqual([[640, 480], 208]);
-    const created = await call("POST", "/train/lists", { name: TRAIN_LIST, folder: "/home/ana/videos/2024-05-sessions" });
+    expect([boxes.frame, boxes.box_size]).toEqual([[640, 480], 104]); // the crops keep their size, as the server
+    const folder = "/home/ana/videos/2024-05-sessions";
+    const unsensed = await call("POST", "/train/lists", { name: TRAIN_LIST, folder });
+    expect(unsensed).toMatchObject({ status: 400, data: { reason: "no_sensor", videos: ["811302_2024-05-15_FaceCamera.mp4"] } });
+    const created = await call("POST", "/train/lists", { name: TRAIN_LIST, folder, glob: "80*_FaceCamera.mp4" });
     expect(created).toMatchObject({ status: 409, data: { reason: "list_exists" } });
   });
 

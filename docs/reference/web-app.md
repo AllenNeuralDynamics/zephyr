@@ -286,18 +286,39 @@ It asks before it:
 ## Training (server side only)
 
 The server already holds the Train path: making a clip list, placing its crops,
-labelling its breathing, the split, training and results. **Its Split, Train and
-Results screens are built; the others are not yet**: Welcome's **Train a network on my setup** opens a project's clip list (or starts
-a new one) on the Train path, whose steps (Videos, Snout, Labels, Split, Train,
+labelling its breathing, the split, training and results, and every step has its
+screen now: Welcome's **Train a network on my setup** opens a project's clip list (or
+starts a new one) on the Train path, whose steps (Videos, Snout, Labels, Split, Train,
 Results) the step rail shows, with a small Measure / Train switch above it (also in
-View); a step not built yet says so. Until they land, train in
-[`zephyr gui`](app.md). The routes are listed in `app/PLAN.md` ("The Train path").
+View). [`zephyr gui`](app.md) trains too. The routes are listed in `app/PLAN.md` ("The
+Train path").
 
 - **Lists.** A Train list is a clip list at the project's root, `<name>.toml`, as the
   desktop app's Clips page writes it (`zephyr clips scan` without a network). Its crop
   size and frame ("Downsample to": native, 1/2, 1/3, 1/4 or any size) are free, unlike
   a Measure set's, which the network fixes. Every crop change is saved to the list at
   once, as in the desktop Boxes window.
+- **Videos** (built). With no list open it makes one from a folder: the list's name,
+  which files (`*.mp4`), the frame (native, 1/2, 1/3, 1/4), the frames per second when
+  a video has no timestamps file, and the name, timestamps and breathing-file patterns
+  behind **Other file names**. Each video shows whether its breathing sensor file was
+  found; a new list takes only videos with one (`clips scan` refuses the others), so
+  narrow **Files** and add the rest after. An open list shows its videos as thumbnails
+  or a table (session, path, length, timestamps, sensor, crop). Select with click,
+  ++shift++ / ++ctrl++ and ++ctrl+a++, **Remove** (or ++delete++) takes videos out of
+  the list (their files stay), **Add videos** adds files from any folder, named by the
+  list's own patterns (one without its breathing file goes in with `thermistor =
+  false`). **Edit as text** opens the list in the TOML editor, saved through zephyr's
+  loader as a Measure list is; **Check files** runs `zephyr clips check` and shows its
+  result on each video, the refused ones and their problems in the side panel.
+- **Snout** (built). Everything the Measure path's Snout does, plus what a list without
+  a network may change: the crop size (− / + beside its size, or ++bracket-left++ /
+  ++bracket-right++), **Frame** (Downsample to: width × height and Apply, or native /
+  1/2 / 1/3 / 1/4), per video its parts (each part's own crop or the recording's),
+  **Copy previous**, **Exclude**, and in **Settings** the input scale and frame rate of
+  the video (or the videos selected on Videos). Changing the size or the frame once crops
+  are placed says first what it invalidates (the cut frames, and the networks trained
+  from the list) and asks, once per visit.
 - **Labels** (built). The desktop Breathing page's editor in one window that does not
   scroll, with its three tabs. **Editor**: the list's videos (● unsaved, ✓ reviewed,
   the mark) and its events or spans (filters for inhale, exhale and violations; click
@@ -369,6 +390,19 @@ It never trains into a folder outside the project's `runs/`.
 | ++n++ / ++p++ | next / previous video |
 | ++r++ | remove the crop |
 | ++a++ | place the rest for me |
+
+On the Train path's Snout also:
+
+| Key | Does |
+| --- | --- |
+| ++bracket-left++ / ++bracket-right++ | smaller / larger crop (asks first once crops exist) |
+| ++1++ / ++2++ / ++3++ | part 1, 2, 3 of the recording |
+| ++o++ | this part's own crop, or the recording's |
+| ++c++ | copy the previous video's crop |
+| ++x++ | exclude the video, or include it again |
+
+On the Train path's Videos: ++ctrl+a++ selects every video, ++escape++ none, ++delete++
+removes the selected ones from the list (asking first).
 
 ## Breathing keys
 

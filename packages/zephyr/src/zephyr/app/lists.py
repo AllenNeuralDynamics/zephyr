@@ -25,8 +25,9 @@ from ..annotate import (
     load_recording_frames,
     missing_frames,
     open_state,
+    recordings_of,
 )
-from ..config import ClipList, Derive
+from ..config import ClipList, Derive, canonical
 from ..gui.jobs import Job
 from ..gui.project import Project, preview_scan
 from ..signal import TIME_COLUMN
@@ -196,6 +197,16 @@ class Settings(BaseModel):
     input_scale: float | None = Field(default=None, ge=0.05, le=16, allow_inf_nan=False)
     frame_rate: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     part: int = Field(default=0, ge=0)
+
+
+class NewVideos(BaseModel):
+    paths: list[str] = Field(min_length=1, max_length=100_000)
+    frame_rate: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    """The new videos without a timestamps file on this rate (never guessed)."""
+
+
+class Keys(BaseModel):
+    keys: list[str] = Field(min_length=1, max_length=100_000)
 
 
 # ---- the lists ------------------------------------------------------------------------
@@ -444,6 +455,18 @@ def lists_router(state: AppState, lists: Lists) -> APIRouter:
                 "bad_naming",
                 videos=unmatched,
             )
+        unsensed = [f.video.name for f in found if not f.sensor]
+        if unsensed:
+            # ``clips scan`` refuses a video without its breathing file (``--unlabelled``
+            # would mark every one and drop ``[events]``): say it before the job.
+            raise ApiError(
+                400,
+                f"{len(unsensed)} video(s) have no breathing file; make the list of "
+                "those with one (narrow the files), then add the others: "
+                + ", ".join(unsensed[:10]),
+                "no_sensor",
+                videos=unsensed,
+            )
         lacking = [f.video.name for f in found if not f.timestamps]
         if lacking and body.frame_rate is None:
             raise ApiError(
@@ -558,6 +581,121 @@ def lists_router(state: AppState, lists: Lists) -> APIRouter:
             "outdated": [],
             "job": None if record is None else record.to_json(),
         }
+
+    @router.post("/lists/{name}/videos")
+    def add_videos(name: str, body: NewVideos) -> dict:
+        """Add videos to the list (named by its ``[derive]``, as ``clips scan``
+        lists them), then cache a frame of each for its crop."""
+        project = lists.project
+        path = lists.path(name)
+        videos = [checked_path(p, "video") for p in body.paths]
+        missing = [v.as_posix() for v in videos if not v.is_file()]
+        if missing:
+            raise ApiError(404, f"no video file {', '.join(missing[:10])}")
+        with lists.lock(path):
+            clip_list = lists.load(path)
+            listed = {
+                canonical(c.video.resolve())
+                for c in clip_list.resolve(include_excluded=True)
+                if c.video is not None
+            }
+            new = list(
+                dict.fromkeys(
+                    v.resolve() for v in videos if canonical(v.resolve()) not in listed
+                )
+            )
+            if not new:
+                raise ApiError(400, f"every video given is in {path.name} already")
+            derive = clip_list.derive
+            unmatched = [v.name for v in new if derive.fields(v) is None]
+            if unmatched:
+                raise ApiError(
+                    400,
+                    f"{len(unmatched)} name(s) do not match the list's pattern: "
+                    + ", ".join(unmatched[:10]),
+                    "bad_naming",
+                    videos=unmatched,
+                )
+            lacking = [
+                v.name
+                for v in new
+                if not (
+                    v.parent / derive.timestamps.format(**derive.fields(v))
+                ).is_file()
+            ]
+            if lacking and body.frame_rate is None:
+                raise ApiError(
+                    400,
+                    f"{len(lacking)} video(s) have no timestamps file; give their "
+                    f"frames per second: {', '.join(lacking[:10])}",
+                    "no_timestamps",
+                    videos=lacking,
+                )
+            from ..clips import update_clip_list
+
+            # A video without its breathing file goes in unlabelled (``thermistor =
+            # false``), as ``clips scan`` writes it; the rate, given, is every new one's.
+            sensed = [
+                v
+                for v in new
+                if (v.parent / derive.thermistor.format(**derive.fields(v))).is_file()
+            ]
+            rate = body.frame_rate if lacking else None
+            try:
+                for videos, unlabelled in (
+                    (sensed, False),
+                    ([v for v in new if v not in sensed], True),
+                ):
+                    if videos:
+                        update_clip_list(
+                            path, add=videos, unlabelled=unlabelled, frame_rate=rate
+                        )
+            except ValueError as exc:
+                raise ApiError(400, f"the list is unchanged: {exc}") from None
+            lists.forget(path)
+            state.log.add(
+                "app",
+                f"Added {len(new)} video(s) to {path.name}: "
+                + ", ".join(v.name for v in new[:10])
+                + (f" and {len(new) - 10} more" if len(new) > 10 else ""),
+            )
+            record = state.jobs.submit(
+                [prepare_job(project, path)], f"Reading the videos added to {path.stem}"
+            )
+        return {"job": record.to_json()}
+
+    @router.post("/lists/{name}/videos/remove")
+    def remove_videos(name: str, body: Keys) -> dict:
+        """Take recordings out of the list in one write (every part of each); the
+        video files are never touched. A list keeps one recording at least."""
+        path = lists.path(name)
+        wanted = {recording_of(k): k for k in dict.fromkeys(body.keys)}
+        with lists.lock(path):
+            clips = lists.load(path).resolve(include_excluded=True)
+            recordings = recordings_of([c for c in clips if c.video is not None])
+            found = [r for r in recordings if r.key in wanted]
+            unknown = set(wanted) - {r.key for r in found}
+            if unknown:
+                shown = ", ".join(sorted(wanted[k] for k in unknown))
+                raise ApiError(404, f"no video {shown} in {path.name}")
+            if len(found) == len(recordings):
+                raise ApiError(400, f"{path.name} keeps one video at least")
+            gone = {clip.video for r in found for clip in r.clips}
+            from ..clips import update_clip_list
+
+            try:
+                update_clip_list(path, remove=gone)
+            except ValueError as exc:
+                raise ApiError(400, f"the list is unchanged: {exc}") from None
+            lists.forget(path)
+            names = sorted(v.name for v in gone)
+            state.log.add(
+                "app",
+                f"Took {', '.join(names[:10])}"
+                + (f" and {len(names) - 10} more" if len(names) > 10 else "")
+                + f" out of {path.name} (the files are kept)",
+            )
+            return lists.box_set(path, lists.boxes(path))
 
     @router.post("/lists/{name}/check")
     def check(name: str) -> dict:

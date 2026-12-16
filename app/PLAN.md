@@ -887,9 +887,11 @@ Lists and crops (`/api/train`, `app/lists.py`):
 | --- | --- |
 | `GET /train/lists` | `ListSummary[]` |
 | `POST /train/preview {folder, glob?, pattern?, timestamps?, thermistor?}` | `TrainPreview`; a pattern that does not compile: `400 bad_naming` |
-| `POST /train/lists {name, folder, glob?, pattern?, timestamps?, thermistor?, divisor? \| target_size?, frame_rate?}` | `{job}`: `clips scan` (no `--checkpoint`) then `annotate --prepare`, label `Reading the videos of <name>`. A name that is not 1-64 of `[A-Za-z0-9._-]`: `400`; names not matching the pattern: `400 bad_naming` with `videos`; no timestamps and no `frame_rate`: `400 no_timestamps` with `videos`; `<name>.toml` exists: `409 list_exists` |
+| `POST /train/lists {name, folder, glob?, pattern?, timestamps?, thermistor?, divisor? \| target_size?, frame_rate?}` | `{job}`: `clips scan` (no `--checkpoint`) then `annotate --prepare`, label `Reading the videos of <name>`. A name that is not 1-64 of `[A-Za-z0-9._-]`: `400`; names not matching the pattern: `400 bad_naming` with `videos`; a video without its breathing file (`clips scan` refuses it: make the list without it, then add it): `400 no_sensor` with `videos`; no timestamps and no `frame_rate`: `400 no_timestamps` with `videos`; `<name>.toml` exists: `409 list_exists` |
 | `GET /train/lists/{name}/list`, `PUT … {text, version, overwrite?}` | `ListText` / `ListSaved`, as a set's list: `400 invalid_list`, `409 list_changed` with `version`; `outdated` is always `[]` (nothing is predicted) |
-| `POST /train/lists/{name}/check` | `{job}`: `clips check` |
+| `POST /train/lists/{name}/check` | `{job}`: `clips check` (the Videos step reads each clip's result from the job's log: `ok `/`BAD` lines, then `- <problem>` lines) |
+| `POST /train/lists/{name}/videos {paths, frame_rate?}` | Add videos: `{job}` (`annotate --prepare`, label `Reading the videos added to <name>`). Named by the list's `[derive]`; one without its breathing file goes in `thermistor = false`. All listed already: `400`; names not matching the pattern: `400 bad_naming` with `videos`; no timestamps and no `frame_rate`: `400 no_timestamps` with `videos` (a rate given is every new video's) |
+| `POST /train/lists/{name}/videos/remove {keys}` | Remove (every part of each recording; the files stay): `BoxSet`. Every recording: `400`; an unknown key: `404` |
 | `GET /train/lists/{name}/groups` | `GroupsInfo`: the sessions in use, in file order |
 | `GET /train/lists/{name}/boxes` | `BoxSet`; frames not cached: `400 not_prepared` (then `POST …/frames/prepare`) |
 | `POST /train/lists/{name}/frames/prepare` | `{job}`: `annotate --prepare` |
