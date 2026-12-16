@@ -2,29 +2,31 @@ import { useEffect, useRef, useState } from "react";
 import { CheckpointPicker } from "@/components/CheckpointPicker";
 import { confirm } from "@/components/ConfirmDialog";
 import { FolderView, MAX_ROWS } from "@/components/FileBrowser";
+import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError, createSet, type CreateSet, measurePreview } from "@/lib/api";
-import { formatCount, splitTail, uniqueSetName } from "@/lib/format";
+import { ApiError, createSet, type CreateSet } from "@/lib/api";
+import { formatCount, uniqueSetName } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
+import { endNewSet, useMeasureNav } from "@/lib/measureNav";
 import { baseName } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
-import type { PreviewVideo } from "@/lib/types";
+import { DEFAULT_GLOB, rateOk as fpsOk, usePreview } from "@/lib/usePreview";
 import { cn } from "@/lib/utils";
-import { useApp } from "@/store";
+import { currentSet, useApp } from "@/store";
+import { SetVideos } from "./SetVideos";
 
 const FOLDER_KEY = "zephyr.videos:";
 const CHECKPOINT_KEY = "zephyr.checkpoint:";
 const GLOB_KEY = "zephyr.glob:";
-const DEFAULT_GLOB = "*.mp4";
 /** The inline folder view lists folders and videos only; the panel sums up the rest. */
-const LISTED = ["dir", "video"] as const;
+export const LISTED = ["dir", "video"] as const;
 /** Above this many videos, making the set is asked first. */
 const ASK_ABOVE = 50;
 
-function stored(key: string): string | null {
+export function stored(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -32,7 +34,7 @@ function stored(key: string): string | null {
   }
 }
 
-function store(key: string, value: string) {
+export function store(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
   } catch {
@@ -40,23 +42,31 @@ function store(key: string, value: string) {
   }
 }
 
-type Found = { folder: string; videos: PreviewVideo[] } | { folder: string; error: string };
+export { FOLDER_KEY };
+
+/**
+ * The Videos step: the current set's videos, or (for a project without a set, or after
+ * "New set of videos…") the folder of videos and the network to make a set of.
+ */
+export function Videos() {
+  const newSet = useMeasureNav((s) => s.newSet);
+  const summary = useApp(currentSet);
+  if (!newSet && summary && summary.videos > 0) return <SetVideos key={summary.name} setName={summary.name} />;
+  return <ChooseVideos canCancel={!!summary && summary.videos > 0} />;
+}
 
 /** Choose the folder of videos and the network, then make a set of them. */
-export function Videos() {
+function ChooseVideos({ canCancel }: { canCancel: boolean }) {
   const project = useApp((s) => s.project);
   const root = project?.root ?? "";
   const [start] = useState(() => stored(FOLDER_KEY + root) ?? undefined);
-  const [folder, setFolder] = useState<string | null>(null);
-  const [found, setFound] = useState<Found | null>(null);
+  const preview = usePreview(stored(GLOB_KEY + root) ?? DEFAULT_GLOB);
+  const { folder, showFolder, glob, setGlob, pattern, pending, videos } = preview;
   const [fps, setFps] = useState("");
-  const [glob, setGlob] = useState(() => stored(GLOB_KEY + root) ?? DEFAULT_GLOB);
-  const [pattern, setPattern] = useState(glob);
   const [checkpoint, setCheckpoint] = useState<string | null>(
     () => stored(CHECKPOINT_KEY + root) ?? project?.checkpoints[0]?.path ?? null,
   );
   const [busy, setBusy] = useState(false);
-  const seq = useRef(0);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true; // again after StrictMode's trial unmount
@@ -65,28 +75,9 @@ export function Videos() {
     };
   }, []);
 
-  useEffect(() => {
-    const t = setTimeout(() => setPattern(glob.trim() || DEFAULT_GLOB), 250);
-    return () => clearTimeout(t);
-  }, [glob]);
-
-  useEffect(() => {
-    if (!folder) return;
-    const n = ++seq.current;
-    const key = `${folder}\n${pattern}`;
-    measurePreview(folder, pattern)
-      .then((p) => n === seq.current && setFound({ folder: key, videos: p.videos }))
-      .catch((e) => n === seq.current && setFound({ folder: key, error: e instanceof ApiError ? e.detail : "Could not read this folder" }));
-  }, [folder, pattern]);
-
-  const shown = `${folder}\n${pattern}`;
-  const videos = found && found.folder === shown && "videos" in found ? found.videos : null;
   const missing = videos?.filter((v) => !v.has_timestamps).length ?? 0;
   const rate = Number(fps);
-  const rateOk = missing === 0 || (fps.trim() !== "" && Number.isFinite(rate) && rate > 0);
-  // The pattern as typed, before the pause that applies it: until then the preview
-  // (and its count on the button) is the old pattern's.
-  const pending = (glob.trim() || DEFAULT_GLOB) !== pattern;
+  const rateOk = missing === 0 || fpsOk(fps);
   const why = pending
     ? "Reading the folder"
     : !videos?.length
@@ -96,17 +87,6 @@ export function Videos() {
       : !checkpoint
         ? "Choose a network"
         : null;
-
-  // A new folder starts from the default pattern: the last one named another folder's files.
-  const lastFolder = useRef<string | null>(null);
-  const showFolder = (path: string) => {
-    if (lastFolder.current !== null && lastFolder.current !== path) {
-      setGlob(DEFAULT_GLOB);
-      setPattern(DEFAULT_GLOB);
-    }
-    lastFolder.current = path;
-    setFolder(path);
-  };
 
   const chooseCheckpoint = (path: string) => {
     setCheckpoint(path);
@@ -140,7 +120,7 @@ export function Videos() {
         if (!(e instanceof ApiError && e.status === 409 && e.reason === "set_exists")) throw e;
         const answer = await confirm({
           title: `Replace the set ${name}?`,
-          detail: "Its crops and predictions are replaced.",
+          detail: "Its crops are replaced. Predictions already made are kept.",
           confirmLabel: "Replace",
           danger: true,
         });
@@ -172,6 +152,11 @@ export function Videos() {
       <Bar>
         <BarTitle>Choose your videos</BarTitle>
         <span className="flex-1" />
+        {canCancel && !busy && (
+          <Button variant="ghost" onClick={endNewSet} title="Back to the videos of this set">
+            Cancel
+          </Button>
+        )}
         <Tooltip content={busy ? null : why} side="bottom">
           <span tabIndex={why && !busy ? 0 : undefined}>{primary}</span>
         </Tooltip>
@@ -180,8 +165,8 @@ export function Videos() {
         <FolderView mode="folder" kinds={LISTED} start={start} onFolder={showFolder} autoFocus />
         <aside aria-label="Found" className="chrome flex min-h-0 flex-col gap-3 rounded-md border border-line bg-panel p-3">
           <div className="grid gap-0.5">
-            {found && "error" in found && found.folder === shown ? (
-              <span className="text-poor">{found.error}</span>
+            {preview.error ? (
+              <span className="text-poor">{preview.error}</span>
             ) : videos === null ? (
               <span className="text-faint">…</span>
             ) : n === 0 ? (
@@ -260,16 +245,5 @@ export function Videos() {
         </aside>
       </div>
     </section>
-  );
-}
-
-/** A name cut in the middle when too long, so its differing end stays readable. */
-function Name({ text }: { text: string }) {
-  const [head, tail] = splitTail(text);
-  return (
-    <span className="flex min-w-0">
-      <span className="truncate">{head}</span>
-      <span className="flex-none whitespace-pre">{tail}</span>
-    </span>
   );
 }

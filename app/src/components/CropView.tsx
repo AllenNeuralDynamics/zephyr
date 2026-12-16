@@ -1,25 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import { cropUrl } from "@/lib/api";
 import { CropQueue } from "@/lib/crops";
-import { formatHz } from "@/lib/format";
-import { rateAt, type TraceModel } from "@/lib/trace";
+import type { TraceModel } from "@/lib/trace";
 import { cn } from "@/lib/utils";
 
 /**
- * The cropped frame at the playhead (from the feature cache) and the breathing rate
- * there. `CropQueue` says which frames to ask for: the latest only while the playhead
- * jumps, several ahead of it while playing. Without a cached frame (`404`) only the
- * rate shows.
+ * The cropped frame at the playhead (from the feature cache), filling its box.
+ * `CropQueue` says which frames to ask for: the latest only while the playhead jumps,
+ * several ahead of it while playing. Without a cached frame (`404`) it says so.
  */
-export function CropView({ model, setName, stem }: { model: TraceModel; setName: string; stem: string }) {
+export function CropView({
+  model,
+  setName,
+  stem,
+  className,
+}: {
+  model: TraceModel;
+  setName: string;
+  stem: string;
+  className?: string;
+}) {
   const img = useRef<HTMLImageElement>(null);
-  const rate = useRef<HTMLSpanElement>(null);
   const [missing, setMissing] = useState(false);
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
     let gone = false;
-    let lastRate = "";
     const queue = new CropQueue(model.duration);
     const loaders = new Set<HTMLImageElement>();
     const pump = () => {
@@ -45,13 +51,8 @@ export function CropView({ model, setName, stem }: { model: TraceModel; setName:
       };
       loader.src = cropUrl(setName, stem, t);
     };
-    const update = () => {
-      const text = formatHz(rateAt(model.inhales, model.playhead));
-      if (text !== lastRate && rate.current) rate.current.textContent = lastRate = text;
-      pump();
-    };
-    update();
-    const off = model.subscribe((c) => c === "playhead" && update());
+    pump();
+    const off = model.subscribe((c) => c === "playhead" && pump());
     return () => {
       gone = true;
       off();
@@ -63,21 +64,17 @@ export function CropView({ model, setName, stem }: { model: TraceModel; setName:
   }, [model, setName, stem]);
 
   return (
-    <div
-      className={cn(
-        "chrome grid content-center justify-items-center gap-2 border-r border-line p-2.5",
-        missing ? "w-[88px]" : "w-[150px]",
-      )}
-    >
-      {!missing && (
+    <div className={cn("relative grid place-items-center overflow-hidden bg-stage", className)}>
+      {missing ? (
+        <span className="px-3 text-center text-[11.5px] text-faint">Frames were not kept for this video</span>
+      ) : (
         <img
           ref={img}
           alt={`${stem} at the playhead`}
           draggable={false}
-          className={cn("block h-[118px] w-[118px] rounded-[4px] bg-raise object-cover", !shown && "invisible")}
+          className={cn("absolute inset-0 h-full w-full object-contain", !shown && "invisible")}
         />
       )}
-      <span ref={rate} className="mono text-dim" title="Breathing rate around the playhead" />
     </div>
   );
 }

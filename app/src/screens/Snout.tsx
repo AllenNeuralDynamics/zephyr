@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ApiError, autoBoxes, frameUrl, getSet, placeBox, predict, type PredictOptions, removeBox } from "@/lib/api";
 import { runJob } from "@/lib/jobs";
+import { clearFocus, focusIndex } from "@/lib/measureNav";
 import { formatBytes } from "@/lib/paths";
 import { refreshProject, summarise } from "@/lib/project";
 import type { JobStarted, MeasureSet, VideoRow } from "@/lib/types";
@@ -88,8 +89,10 @@ export function Snout() {
       .then((s) => {
         if (!live) return;
         adopt(s);
+        const asked = focusIndex(s.videos);
+        clearFocus();
         const first = s.videos.findIndex((v) => !v.placed);
-        setIndex(first < 0 ? 0 : first);
+        setIndex(asked >= 0 ? asked : first < 0 ? 0 : first);
       })
       .catch((e) => live && setFailed(e instanceof ApiError ? e.detail : "Could not read the set"));
     return () => {
