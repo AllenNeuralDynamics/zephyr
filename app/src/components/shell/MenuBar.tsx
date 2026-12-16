@@ -31,7 +31,7 @@ function Menu({ label, children }: { label: string; children: React.ReactNode })
         <Button
           variant="ghost"
           size="none"
-          className="h-auto rounded-[5px] px-[9px] py-1 data-[state=open]:bg-raise data-[state=open]:text-text"
+          className="h-auto rounded-[5px] border-0 px-[9px] py-1 data-[state=open]:bg-raise data-[state=open]:text-text"
         >
           {label}
         </Button>

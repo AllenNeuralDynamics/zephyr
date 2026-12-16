@@ -67,7 +67,7 @@ export function StatusBar() {
           </span>
         ))
       ) : (
-        <span>{boot === "offline" ? "Server not reachable" : "Ready"}</span>
+        <span>{boot === "offline" ? "Server not reachable" : boot === "ready" ? "Ready" : ""}</span>
       )}
       <span className="ml-auto flex flex-none items-center gap-1.5">
         <i
@@ -76,7 +76,7 @@ export function StatusBar() {
             boot === "ready" ? "bg-good" : boot === "loading" ? "bg-faint" : "bg-poor",
           )}
         />
-        {host ?? (boot === "loading" ? "Connecting" : "Offline")}
+        {host ?? { loading: "Connecting", token: "No token", offline: "Offline", ready: "" }[boot]}
       </span>
     </footer>
   );

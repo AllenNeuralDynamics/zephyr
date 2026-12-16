@@ -148,7 +148,7 @@ export function FolderView({
         <nav aria-label="Folder" className="flex min-w-0 items-center overflow-hidden text-dim">
           {crumbs(listing?.path ?? "").map((c, i, all) => (
             <span key={c.path} className="flex min-w-0 items-center">
-              {i > 0 && <span className="px-1 text-faint">/</span>}
+              {i > 0 && all[i - 1]?.label !== "/" && <span className="text-faint">/</span>}
               <button
                 type="button"
                 className={cn(
