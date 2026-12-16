@@ -6,14 +6,14 @@ import { getExperiments, getRuns } from "@/lib/api/train";
 import type { ExperimentSummary, RunSummary } from "@/lib/types";
 import { useApp } from "@/store";
 
-/** A side of the split: train, stop early (validation), test. */
+/** A side of the split: train, validation (also stops training early), test. */
 export type Side = "train" | "val" | "test";
 
 /** The Split form, kept while the user visits other steps (per list). */
 export type SplitForm = {
   list: string;
   name: string;
-  /** Train, stop-early and test percentages. */
+  /** Train, validation and test percentages. */
   shares: [number, number, number];
   draw: number;
   /** Each session's side, or null (not used). */

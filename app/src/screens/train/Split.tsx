@@ -1,5 +1,5 @@
 // The Train path's Split step: a NEW experiment from a form (the open list's sessions
-// into train / stop early / test, by a draw in shares or by hand; seeds, epochs, steps,
+// into train / validation / test, by a draw in shares or by hand; seeds, epochs, steps,
 // the machine), the project's experiments with what each has run, and any experiment as
 // text (where every other training setting lives). The form never replaces an
 // experiment; the text editor does, after asking.
@@ -217,7 +217,7 @@ export function Split() {
                 </Field>
               </div>
               <div className="flex flex-wrap items-end gap-2">
-                {(["Train", "Stop early", "Test"] as const).map((label, k) => (
+                {(["Train", "Validation", "Test"] as const).map((label, k) => (
                   <Field key={label} label={`${label} %`} className="w-[78px]">
                     <NumberInput
                       label={`${label} share`}

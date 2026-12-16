@@ -19,7 +19,7 @@ import type {
   Split,
 } from "../types";
 
-/** Auto split of the list's sessions (train / stop-early / test percentages); nothing written. */
+/** Auto split of the list's sessions (train / validation / test percentages); nothing written. */
 export const autoSplit = (body: { list: string; shares?: [number, number, number]; draw?: number }) =>
   request<Split>("POST", "/train/split", { body });
 

@@ -1,4 +1,4 @@
-// The list's sessions and the side each is on: train, stop early, test or none. A draw
+// The list's sessions and the side each is on: train, validation, test or none. A draw
 // fills it; a click moves one session (a session is on one side at most).
 import type { GroupsInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";

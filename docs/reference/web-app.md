@@ -357,7 +357,7 @@ project's clip lists, with **New clip list…**. The routes are listed in `app/P
   which writes the list exactly as the desktop Save does, comments kept. Leaving the
   step with unsaved changes asks to save first.
 - **Split**. An experiment is `experiments/<name>.toml`. The form makes a new
-  one only: a name, seeds, the train / stop-early / test shares with **Draw** (its
+  one only: a name, seeds, the train / validation / test shares (validation sessions pick the best epoch and stop training early) with **Draw** (its
   number picks the same sessions again) or each session's side clicked by hand, epochs
   (1 to 10000), steps per epoch (1 to 100000), device, precision and data workers
   (0 to 64); **Write experiment** refuses a name that exists. The list beside it shows

@@ -18,7 +18,7 @@ export const BOUNDS = {
 
 export const SIDES: { id: Side; label: string; short: string }[] = [
   { id: "train", label: "Train on", short: "Train" },
-  { id: "val", label: "Stop early on", short: "Stop early" },
+  { id: "val", label: "Validate on", short: "Validation" },
   { id: "test", label: "Test on", short: "Test" },
 ];
 

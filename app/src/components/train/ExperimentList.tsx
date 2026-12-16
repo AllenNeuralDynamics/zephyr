@@ -120,7 +120,7 @@ function FoldRows({ fold: f, named }: { fold: ExperimentSummary["folds"][number]
         </dt>
       )}
       <Row k="Train on">{f.train.join(", ")}</Row>
-      <Row k="Stop early on">{f.val ? f.val.join(", ") : `the last ${formatPercent(f.val_fraction ?? 0.1)} of each clip`}</Row>
+      <Row k="Validate on">{f.val ? f.val.join(", ") : `the last ${formatPercent(f.val_fraction ?? 0.1)} of each clip`}</Row>
       <Row k="Test on">
         {Object.entries(f.test)
           .map(([name, groups]) => (name === "test" ? groups.join(", ") : `${name}: ${groups.join(", ")}`))
