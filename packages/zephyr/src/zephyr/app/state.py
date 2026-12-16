@@ -67,7 +67,9 @@ def posix(path: Path) -> str:
 
 def set_summaries(project: Project) -> list[dict]:
     """The project's Measure sets (``predictions/<name>/videos.toml``): videos, how
-    many have a crop and how many are predicted."""
+    many have a crop and how many are predicted, and the network each is for."""
+    from .measure import recorded_checkpoint
+
     out = []
     for path in sorted(project.predictions_dir.glob(f"*/{VIDEO_LIST}")):
         try:
@@ -85,6 +87,11 @@ def set_summaries(project: Project) -> list[dict]:
                 "videos": len(clips),
                 "placed": sum(clip.box is not None for clip in clips),
                 "predicted": predicted,
+                "checkpoint": (
+                    posix(Path(found))
+                    if (found := recorded_checkpoint(path.parent))
+                    else None
+                ),
             }
         )
     return out

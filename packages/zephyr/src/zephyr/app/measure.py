@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import threading
+import tomllib
 import zipfile
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -26,6 +27,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import cv2
 import numpy as np
 import pandas as pd
+import tomlkit
 from fastapi import APIRouter, Query, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
@@ -41,8 +43,8 @@ from ..annotate import (
     recordings_of,
     save_boxes,
 )
-from ..clips import EACH_VIDEO, update_clip_list
-from ..config import Derive, canonical
+from ..clips import EACH_VIDEO, checkpoint_recipe, update_clip_list
+from ..config import ClipList, Derive, canonical
 from ..gui.jobs import Job
 from ..gui.project import Project, cache_need, preview_scan
 from ..rates import breath_rates
@@ -97,6 +99,29 @@ MAX_LIST = 8 * 1024 * 1024
 
 
 # ---- names and keys -------------------------------------------------------------------
+
+
+def recorded_checkpoint(folder: Path) -> str | None:
+    """The network of the set in *folder*: from ``crops.json``, else its predictions'
+    record, else the note ``clips scan --checkpoint`` left in the list."""
+    found = None
+    try:
+        meta = json.loads((folder / CROPS).read_text(encoding="utf-8"))
+        found = meta.get("checkpoint") if isinstance(meta, dict) else None
+    except (OSError, ValueError):
+        pass
+    if not found:
+        try:
+            found = json.loads((folder / SETTINGS).read_text())["checkpoint"]
+        except (OSError, ValueError, KeyError, TypeError):
+            found = None
+    listed = folder / VIDEO_LIST
+    if not found and listed.is_file():
+        for line in listed.read_text(encoding="utf-8").splitlines()[:5]:
+            if match := NOTE.match(line.strip()):
+                found = match.group(1)
+                break
+    return found if isinstance(found, str) and found else None
 
 
 def key_of(recording: str) -> str:
@@ -265,6 +290,16 @@ class NewSet(BaseModel):
     replace: bool = False
 
 
+class CopyPlan(BaseModel):
+    checkpoint: str
+    """The network the new set is for."""
+
+
+class CopySet(CopyPlan):
+    name: str
+    """The new set's name: a folder of ``predictions/`` that does not exist yet."""
+
+
 class ListText(BaseModel):
     """A set's clip list as the editor saves it."""
 
@@ -395,19 +430,8 @@ class Sets:
         part.replace(files.crops)
 
     def checkpoint(self, files: SetFiles) -> Path:
-        """The set's network: from ``crops.json``, else its predictions' record, else
-        the note ``clips scan --checkpoint`` left in the list."""
-        found = self.meta(files).get("checkpoint")
-        if not found:
-            try:
-                found = json.loads((files.folder / SETTINGS).read_text())["checkpoint"]
-            except (OSError, ValueError, KeyError, TypeError):
-                found = None
-        if not found and files.list.is_file():
-            for line in files.list.read_text(encoding="utf-8").splitlines()[:5]:
-                if match := NOTE.match(line.strip()):
-                    found = match.group(1)
-                    break
+        """The set's network (:func:`recorded_checkpoint`), else a 400."""
+        found = recorded_checkpoint(files.folder)
         if not found:
             raise ApiError(
                 400,
@@ -752,6 +776,83 @@ def _calibrated_for(checkpoint: Path, threshold: float) -> None:
             "threshold_not_calibrated",
             calibrated_at=calibrated_at,
         )
+
+
+def _network(checkpoint: Path) -> tuple[dict, int]:
+    """*checkpoint*'s ``[preprocess]`` and square crop, read as ``clips scan
+    --checkpoint`` reads them; a ``400 bad_checkpoint`` when it is not a network to
+    predict with."""
+    if not checkpoint.is_file():
+        raise ApiError(400, f"no checkpoint {checkpoint.as_posix()}", "bad_checkpoint")
+    try:
+        recipe, crop = checkpoint_recipe(checkpoint)
+    except SystemExit as exc:
+        raise ApiError(400, str(exc), "bad_checkpoint") from None
+    except Exception as exc:  # noqa: BLE001  torch.load of a file that is not one
+        raise ApiError(
+            400, f"{checkpoint.as_posix()} is not a checkpoint: {exc}", "bad_checkpoint"
+        ) from None
+    if crop is None or crop[0] != crop[1]:
+        raise ApiError(
+            400,
+            f"{checkpoint.as_posix()} does not say one square crop size",
+            "bad_checkpoint",
+        )
+    return recipe, crop[0]
+
+
+def copy_plan(clip_list: ClipList, recipe: dict, crop: int) -> dict:
+    """What a copy of *clip_list* for a network on *recipe* frames and *crop* boxes
+    keeps: the boxes (and frames of their own) only when both sizes are the same."""
+    old_frame = list(clip_list.preprocess.target_size)
+    new_frame = [int(v) for v in recipe["target_size"]]
+    boxes = [c.box for c in clip_list.clip if c.box is not None]
+    sizes = {(w, h) for _, _, w, h in boxes}
+    old_crop = next(iter(sizes))[0] if len(sizes) == 1 else None
+    carry = bool(boxes) and old_frame == new_frame and sizes == {(crop, crop)}
+    if carry:
+        why = None
+    elif not boxes:
+        why = "no crop is placed yet"
+    elif old_frame != new_frame:
+        why = (
+            f"its frames are {new_frame[0]}x{new_frame[1]}, "
+            f"not {old_frame[0]}x{old_frame[1]}"
+        )
+    else:
+        why = f"its crop is {crop} px, not {old_crop or 'the same'}"
+    return {
+        "videos": len(clip_list.clip),
+        "placed": len(boxes),
+        "carry": carry,
+        "why": why,
+        "frame": [old_frame, new_frame],
+        "crop": [old_crop, crop],
+    }
+
+
+def retarget(text: str, checkpoint: Path, recipe: dict, crop: int, carry: bool) -> str:
+    """The clip list *text* for *checkpoint*: its ``[preprocess]``, the note ``clips
+    scan --checkpoint`` writes, and every clip's box and own frame taken off unless
+    *carry*. Every other field (frame rates, timestamps, comments) is kept."""
+    note = f"# For predicting with {checkpoint}: every box must be {crop}x{crop}."
+    lines = text.splitlines(keepends=True)
+    at = next((i for i, ln in enumerate(lines[:5]) if NOTE.match(ln.strip())), None)
+    if at is None:
+        lines.insert(0, note + "\n")
+    else:
+        lines[at] = note + "\n"
+    doc = tomlkit.parse("".join(lines))
+    table = tomlkit.table()
+    for key, value in recipe.items():
+        table.add(key, list(value) if isinstance(value, list | tuple) else value)
+    doc["preprocess"] = table
+    if not carry:
+        for entry in doc.get("clip", []):
+            for key in ("box", "frame"):
+                if key in entry:
+                    del entry[key]
+    return tomlkit.dumps(doc)
 
 
 def _no_timestamps(lacking: list[str], template: str = DEFAULT_TIMESTAMPS) -> ApiError:
@@ -1134,6 +1235,98 @@ def measure_router(state: AppState) -> APIRouter:
             f"Checking the files of {name}",
         )
         return {"job": record.to_json()}
+
+    @router.post("/sets/{name}/copy/plan")
+    def plan_copy(name: str, body: CopyPlan) -> dict:
+        """What a copy of the set for another network would hold (nothing written)."""
+        files = sets.files(name)
+        recipe, crop = _network(checked_path(body.checkpoint, "checkpoint"))
+        with sets.lock(files):
+            return copy_plan(sets.project.load_list(files.list), recipe, crop)
+
+    @router.post("/sets/{name}/copy")
+    def copy_set(name: str, body: CopySet) -> dict:
+        """A new set of the same videos for another network: its list (written here,
+        as Add videos writes one) with that network's ``[preprocess]``, the boxes
+        only when the crop and frame sizes are the same. The set copied is only
+        read; nothing is predicted."""
+        files = sets.files(name)
+        project = sets.project
+        new = SetFiles(set_name(body.name), project.predictions_dir / body.name)
+        if new.folder.exists():
+            raise ApiError(
+                409,
+                f"predictions/{new.name} exists already: choose another name",
+                "set_exists",
+            )
+        checkpoint = checked_path(body.checkpoint, "checkpoint")
+        recipe, crop = _network(checkpoint)
+        with sets.lock(files):
+            clip_list = project.load_list(files.list)
+            text = files.list.read_text(encoding="utf-8")
+            meta = sets.meta(files)
+            marks = meta.get("crops") or {}
+            own = meta.get("own_frames") or {}
+        plan = copy_plan(clip_list, recipe, crop)
+        built = retarget(text, checkpoint, recipe, crop, plan["carry"])
+        try:
+            made = ClipList.model_validate(
+                tomllib.loads(built),
+                context={"base": new.folder, "check_files": False},
+            )
+        except (ValidationError, ValueError) as exc:
+            raise ApiError(400, f"the copy of {name} does not load: {exc}") from None
+        with sets.lock(new):
+            if new.folder.exists():
+                raise ApiError(
+                    409, f"predictions/{new.name} exists already", "set_exists"
+                )
+            new.folder.mkdir(parents=True)
+            try:
+                part = new.list.with_name(VIDEO_LIST + ".part")
+                part.write_text(built, encoding="utf-8")
+                part.replace(new.list)
+                sets.write_meta(
+                    new,
+                    {
+                        "checkpoint": posix(checkpoint),
+                        "crops": marks if plan["carry"] else {},
+                        "own_frames": own if plan["carry"] else {},
+                        "copied_from": name,
+                    },
+                )
+            except BaseException:
+                shutil.rmtree(new.folder, ignore_errors=True)
+                raise
+        state.log.add(
+            "app",
+            f"Made the set {new.name} from {name} for {checkpoint.as_posix()}: "
+            f"{plan['videos']} video(s), "
+            + (
+                f"{plan['placed']} crop(s) kept"
+                if plan["carry"]
+                else f"no crop kept ({plan['why']})"
+            ),
+        )
+        lacking = [
+            c
+            for c in made.resolve(include_excluded=True)
+            if c.video is not None
+            and not frame_path(project.frames_dir, c.video).is_file()
+        ]
+        job = None
+        if lacking:
+            prepare = [
+                str(new.list),
+                "--prepare",
+                "--frame-dir",
+                str(project.frames_dir),
+            ]
+            job = state.jobs.submit(
+                [Job("annotate", prepare, project.root)],
+                f"Reading the videos of {new.name}",
+            ).to_json()
+        return {"name": new.name, "carried": plan["carry"], "job": job, **plan}
 
     @router.get("/sets/{name}/frames/{key}.png")
     def frame(name: str, key: str) -> Response:

@@ -83,7 +83,8 @@ def test_session_describes_the_project(client, tmp_path):
     assert info["checkpoints"] == [
         {"path": (run / "best.pt").resolve().as_posix(), "label": "exp · seed 1"}
     ]
-    assert info["sets"] == [{"name": "mice", "videos": 2, "placed": 1, "predicted": 1}]
+    listed = {"name": "mice", "videos": 2, "placed": 1, "predicted": 1}
+    assert info["sets"] == [listed | {"checkpoint": None}]  # the list does not say
 
 
 def test_prediction_suffix_matches_predict():

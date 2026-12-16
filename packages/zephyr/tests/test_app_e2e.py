@@ -91,7 +91,8 @@ def test_the_measure_path_through_the_api(trained, tmp_path):  # noqa: F811
         job = follow(client, ok(client.post("/api/measure/sets", json=body)))
         assert job["label"] == "Reading the videos of videos"
         sets = ok(client.get("/api/session"))["project"]["sets"]
-        assert sets == [{"name": "videos", "videos": 2, "placed": 0, "predicted": 0}]
+        made = {"name": "videos", "videos": 2, "placed": 0, "predicted": 0}
+        assert sets == [made | {"checkpoint": checkpoint(trained)}]
 
         # Snout: one crop by hand on its frame, the other placed automatically.
         measured = ok(client.get("/api/measure/sets/videos"))
