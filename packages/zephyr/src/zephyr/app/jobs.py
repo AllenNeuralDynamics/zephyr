@@ -46,6 +46,10 @@ def dropped(count: int) -> str:
     return f"… {count} lines dropped …"
 
 
+DROPPED = re.compile(r"^… \d+ lines dropped …$")
+"""A :func:`dropped` line."""
+
+
 class JobRecord:
     """A chain of *jobs* under *label*: its state, the log of every job in it (the
     first *keep_head* lines and the last *keep_tail*), and the progress of the
@@ -319,7 +323,16 @@ class JobManager:
             self._note(record, "app", f"Finished: {record.label} in {took:.1f} s")
         elif state == FAILED:
             code = "" if returncode is None else f" (exit {returncode})"
-            self._note(record, "app", f"Failed: {record.label}{code}", "error")
+            why = next(
+                (
+                    line.strip()
+                    for line in reversed(record.lines)
+                    if line.strip() and not DROPPED.match(line)
+                ),
+                None,
+            )  # the command's last words: what went wrong, said in the error
+            text = f"Failed: {record.label}{code}" + (f": {why}" if why else "")
+            self._note(record, "app", text, "error")
         else:
             self._note(record, "app", f"Cancelled: {record.label}", "warning")
         self._emit(record, "state", record.to_json())

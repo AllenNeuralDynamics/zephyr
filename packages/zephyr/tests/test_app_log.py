@@ -58,6 +58,16 @@ def test_jobs_log_when_queued_started_their_command_lines_output_and_end(tmp_pat
         jobs.wait(ok.id, 30)
         bad = jobs.submit([Script("raise SystemExit(3)", tmp_path)], "Breaks")
         jobs.wait(bad.id, 30)
+        said = jobs.submit(
+            [
+                Script(
+                    "print('cannot read x.pt'); print(''); raise SystemExit(1)",
+                    tmp_path,
+                )
+            ],
+            "Says why",
+        )
+        jobs.wait(said.id, 30)
     finally:
         jobs.close()
     entries, _ = log.since(0)
@@ -71,6 +81,10 @@ def test_jobs_log_when_queued_started_their_command_lines_output_and_end(tmp_pat
     assert (source, level) == ("app", "info") and text.startswith("Finished: Fine in ")
     failed = [e for e in entries if e["job"] == bad.id][-1]
     assert (failed["level"], failed["text"]) == ("error", "Failed: Breaks (exit 3)")
+    # a failure says why in red: the command's last words
+    failed = [e for e in entries if e["job"] == said.id][-1]
+    assert failed["level"] == "error"
+    assert failed["text"] == "Failed: Says why (exit 1): cannot read x.pt"
     # the job's own log is not copied anywhere else: the record keeps it
     assert ok.lines == ["hello", "warning: careful"]
 

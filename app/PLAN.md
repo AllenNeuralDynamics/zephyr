@@ -495,7 +495,7 @@ type Fragments = {        // a fragmented MP4's pieces (zephyr.app.mp4)
 The log records, as `app`: a project opened or made, a set made or replaced (how many
 videos, how many with timestamps), videos added or removed, a crop placed or removed,
 what Auto placed and its lowest match, a prediction asked for and what the user
-confirmed, a job queued, started, finished (with its duration) or failed (as `error`),
+confirmed, a job queued, started, finished (with its duration) or failed (as `error`, ending with the command's last output line: what went wrong),
 and any `5xx` the server answered. As `command`: each command line as it starts. As
 `output`: each line a command prints (`warning` when the line says so). The client seeks
 the video with `currentTime = frame / frames * duration`; it never reads a rate from the
