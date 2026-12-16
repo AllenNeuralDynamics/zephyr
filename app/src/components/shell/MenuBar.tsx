@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
+import { startNewSet } from "@/lib/measureNav";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
@@ -79,7 +80,7 @@ function SetPicker() {
           </DropdownMenuItem>
         ))}
         {project.sets.length > 0 && <DropdownMenuSeparator />}
-        <DropdownMenuItem onSelect={() => useApp.getState().go("videos")}>New set of videos…</DropdownMenuItem>
+        <DropdownMenuItem onSelect={startNewSet}>New set of videos…</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
