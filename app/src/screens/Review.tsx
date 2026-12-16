@@ -417,7 +417,7 @@ function VideoList({
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [current]);
   return (
-    <div ref={list} role="listbox" aria-label="Videos" className="grid min-h-0 content-start gap-px overflow-y-auto p-1.5">
+    <div ref={list} role="listbox" aria-label="Videos" className="grid min-h-0 grid-cols-[minmax(0,1fr)] content-start gap-px overflow-y-auto p-1.5">
       {videos.map((v) => {
         const sel = v.stem === current;
         const c = counts[v.stem];
