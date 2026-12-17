@@ -2,10 +2,11 @@
 
 A React single-page app, served by the Python server `zephyr.app`
 (`packages/zephyr/src/zephyr/app/`). The user's guide is
-`docs/reference/web-app.md`; the design, the API contract and the plan are in
-[`PLAN.md`](PLAN.md); the approved look is `design/shell-v3.html`.
+`docs/reference/web-app.md`; the design and the API contract are in
+[`PLAN.md`](PLAN.md); the approved mocks are in `design/`.
 
-React 19, TypeScript, Vite, Tailwind v4, shadcn/ui (Radix), Zustand, uPlot, vitest.
+React 19, TypeScript, Vite, Tailwind v4, shadcn/ui (Radix), Zustand, uPlot, CodeMirror 6,
+vitest.
 Fonts are bundled (`@fontsource`): the server may be offline. Node 22.
 
 ## Develop
@@ -51,15 +52,16 @@ lib/api.ts              one typed function per route; the token; ApiError
 lib/api/                the Train path's routes: lists.ts, labels.ts, train.ts
 lib/trainNav.ts         the Train steps' marks and enabling, path switch, Welcome entry
 lib/                    jobs, paths, project, trace view maths, formatting
-screens/                Welcome, Videos, Snout, Review (the Breathing step)
+screens/                Welcome, Videos (SetVideos: a set's videos), Snout, Review (the
+                        Breathing step)
 screens/train/          Videos, Snout, Labels, Split, Run (Train), Results
 components/train-lists/ the Train Videos and Snout screens' parts
 components/labels/      the Labels screen's parts
 components/train/       the Split, Train and Results screens' parts
-components/shell/       AppShell, MenuBar, StepRail, StatusBar
-components/             FileBrowser, ConfirmDialog, JobLog, TraceView, SeekBar,
-                        CropView, QualityPanel, MeasureRows, ReliabilityPlot,
-                        CheckpointPicker
+components/shell/       AppShell, MenuBar, StepRail, StatusBar, LogDrawer, Bar, SidePanel
+components/             the Measure screens' parts and what both paths share:
+                        FileBrowser, ConfirmDialog, ListEditor, TomlEditor, Tracks,
+                        Player, SeekBar, WindowSize, CropView, QualityPanel, ...
 components/ui/          shadcn/ui primitives
 mocks/                  the mock server (MSW) and its synthetic data
 test/setup.ts           vitest setup

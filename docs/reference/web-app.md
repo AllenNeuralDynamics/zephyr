@@ -13,8 +13,6 @@ sessions, train, read the scores, and hand the network to Measure.
 It needs the `app` extra ([Installation](../installation.md)). It is not
 [Try it online](../online.md), which runs in your own browser with no server.
 
-Screenshots of each screen follow.
-
 ## Launching
 
 ```bash
@@ -172,9 +170,6 @@ choice lasts until the page is reloaded.
   are, and their predictions and reports stay in the set's folder, no longer counted
   as the set's. A set keeps one video at least.
 
-A free crop size and a **Downsample to** setting belong to training a network, not to
-a set made for one: a set's crop and frame are the network's.
-
 ## Changing the network
 
 The top bar shows the open set's network (its full path on hover); the set switcher
@@ -294,7 +289,7 @@ exists (Snout a list, Labels a list with a sensor, Split crops and a sensor, Tra
 experiment, Results a run). The small Measure / Train switch above the steps (also in
 **View**) goes to the other path where it was left. The menu bar's picker is the
 project's clip lists, with **New clip list…**. The routes are listed in `app/PLAN.md`
-("The Train path").
+("The API contract").
 
 - **Lists.** A Train list is a clip list at the project's root, `<name>.toml`, as
   `zephyr clips scan` writes it without a network. Its crop
