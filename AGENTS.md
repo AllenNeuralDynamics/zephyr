@@ -16,6 +16,10 @@ models; this file only says what must not be done.
   `signal.read_table`, parquet or CSV by suffix only (no sniffing, no fallback name).
 - Code never rewrites existing checkpoints, `config.json` / `args.json`, histories or
   traces. `data/` is read-only.
+- The distribution is `zephyr-breathing` (PyPI); the import package and the command stay
+  `zephyr`. Its metadata is read only through `zephyr.distribution`. A release's
+  version is its tag (`SETUPTOOLS_SCM_PRETEND_VERSION` in `zephyr-cicd.yml`); never
+  commit a version.
 - Keep the `__path__` extension in `src/zephyr/__init__.py`; never add an `__init__.py`
   at `src/`.
 - Zephyr imports no Qt (PySide, PyQt, pyqtgraph) anywhere (`tests/test_boundary.py`);

@@ -106,8 +106,10 @@ recordings of your own.
 
 ## Open the app
 
+With zephyr installed ([Installation](../installation.md)):
+
 ```bash
-uv run zephyr app
+zephyr app
 ```
 
 It prints a link and opens it in your browser; on another machine, see [The served

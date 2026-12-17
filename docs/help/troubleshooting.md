@@ -36,7 +36,7 @@ files** in the app) to see every problem of a list at once.
 | `fold name ... must be a plain file name` | Use only letters, digits, `.`, `_` and `-`. |
 | `... not in the feature cache` | The clip was not preprocessed with this recipe and box, or its events changed. Re-run `zephyr preprocess` on the list. |
 | `CUDA out of memory` | Lower `batch_size`, or pass `--amp bf16` if you turned it off. |
-| very slow training | You are on CPU. Check `torch.cuda.is_available()`, and that you installed the `gpu` extra. |
+| very slow training | You are on CPU. **Help › About zephyr** in the app names the GPU it sees. Without one, install again with `--torch-backend auto` (or `cu126`) and the `gpu` extra (see [Installation](../installation.md)). |
 
 ## Scoring and prediction
 
@@ -50,7 +50,7 @@ files** in the app) to see every problem of a list at once.
 
 | Problem | Fix |
 | --- | --- |
-| `zephyr app needs the app extra` | `uv sync --extra app` (with your `cpu` or `gpu` extra), or install with `zephyr[app,gpu]`. |
+| `zephyr app needs the app extra` | Install zephyr with it: `uv tool install --python 3.12 "zephyr-breathing[app,gpu]" --torch-backend auto` (see [Installation](../installation.md)). |
 | a command failed | Its log opens on its own. **Copy command** gives the line to run in a terminal for the full traceback. |
 
 Still stuck? Open an issue on

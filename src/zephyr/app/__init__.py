@@ -25,7 +25,8 @@ from .state import config_path
 
 APP_HINT = (
     "zephyr app needs the `app` extra: "
-    '`uv tool install "zephyr-breathing[app,gpu]" --torch-backend auto`, '
+    '`uv tool install --python 3.12 "zephyr-breathing[app,gpu]" '
+    "--torch-backend auto`, "
     "or `uv sync --extra app` in a clone"
 )
 TRIES = 10
