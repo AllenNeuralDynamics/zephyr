@@ -28,6 +28,9 @@ export default defineConfig(({ mode }) => {
       globals: true,
       setupFiles: ["./src/test/setup.ts"],
       css: false,
+      // The screen tests walk whole flows with typed input; under a loaded machine
+      // they take 5–7 s, over vitest's default 5 s. A hang still fails, at 20 s.
+      testTimeout: 20_000,
     },
   };
 });

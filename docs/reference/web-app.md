@@ -80,7 +80,8 @@ It never deletes a video, never writes a run folder outside the project, and kee
 activity log in memory only. It asks before it makes a folder a project, fills the
 feature cache (saying how much space it takes), predicts or trains again over existing
 outputs, scores a run again, replaces an experiment, or saves a list changed on the
-server since it was read.
+server since it was read. A set whose folder holds predictions from another network is
+never replaced: give the new set another name, and the old predictions are kept.
 
 ## Tours and keys
 

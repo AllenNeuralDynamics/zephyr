@@ -1,4 +1,4 @@
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { setToken } from "@/lib/api";
@@ -11,6 +11,10 @@ import { useTrain } from "@/stores/train";
 
 export let mockState = new MockState();
 export const server = setupServer();
+
+// findBy* and waitFor give up after 1 s by default; a loaded machine renders the
+// screens' flows slower than that. A missing element still fails, at 5 s.
+configure({ asyncUtilTimeout: 5000 });
 
 const initial = useApp.getState();
 const initialStores = [useLists, useLabels, useTrain, useTour].map((store) => [store, store.getState()] as const);

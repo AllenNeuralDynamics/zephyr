@@ -54,7 +54,7 @@ describe("Train Videos", () => {
     expect(screen.getByText("no sensor")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Check files" }));
-    const refused = await screen.findByRole("button", { name: "1 refused" }, { timeout: 4000 });
+    const refused = await screen.findByRole("button", { name: "1 refused" }, { timeout: 10_000 });
     const panel = await screen.findByRole("list", { name: "Refused" });
     expect(within(panel).getByText(/3601 frames but its timestamps 3600 rows/)).toBeTruthy();
     expect(screen.getAllByText("files ok")).toHaveLength(4);
