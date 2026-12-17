@@ -15,18 +15,8 @@ models; this file only says what must not be done.
   traces. `data/` is read-only.
 - Keep the `__path__` extension in `zephyr/__init__.py`; never add an `__init__.py` at
   `packages/*/src/zephyr/`.
-
-## The app (`zephyr.gui`)
-
-- It only runs `zephyr` commands (`gui/worker.py`'s `COMMANDS`) in a local child
-  process. A step it needs that no command does is a new command first.
-- It writes only clip lists and new experiments, never an existing experiment or a run
-  folder outside its project.
-- It never silently re-scores, restarts a run, creates a project or fills the cache: the
-  user agrees first.
-- Qt is imported only by `gui/`'s window modules; logic lives in headless classes.
-- Never drop a key or control of the Boxes or Breathing pages (`tests/test_gui_qt.py`).
-
+- Qt is imported only by `zephyr/crop_window.py` (`predict --box-gui`); never drop one
+  of its keys or controls (`tests/test_crop_window.py`).
 
 ## Browser app (`web/`)
 
@@ -36,16 +26,18 @@ models; this file only says what must not be done.
 
 ## The served app (`zephyr.app`, `app/`)
 
-- No Qt import under `zephyr/app/`; it reuses `gui/`'s headless modules.
-- It only runs `zephyr` commands (`gui/worker.py`'s `COMMANDS`) in a local child
-  process, as `zephyr.gui` does.
-- It writes only clip lists, a set's `crops.json` and new experiments. A list saved
+- It only runs `zephyr` commands (`app/worker.py`'s `COMMANDS`) in a local child
+  process (`app/command.py`'s `Job`). A step it needs that no command does is a new
+  command first.
+- It writes only clip lists, a set's `crops.json` and new experiments, never a run
+  folder outside its project. A list saved
   from its editor is loaded by zephyr's own loader first and never replaces a file
   changed since it was read without asking (`409 list_changed`). Change network writes
   a new set's folder only (`409 set_exists` when it exists), never the set it copies.
   An existing experiment is replaced only from its text editor, when the user says so
   (`409 experiment_exists` until `replace`); never by a form or another route.
-- It never re-predicts, fills the cache or makes a project without asking: the server
+- It never re-predicts, re-scores, restarts a run, fills the cache or makes a project
+  without asking: the server
   answers `409` with a `reason`, the UI asks, then repeats the call with the confirming
   field.
 - Quality control never shows a verdict ("reliable", "pass", "fail"): scores only.

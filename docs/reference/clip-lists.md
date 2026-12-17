@@ -73,12 +73,12 @@ decoding video.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `video` | | the clip's video. Omit it for a sensor-only entry (a whole session), which only the Breathing page reads |
+| `video` | | the clip's video. Omit it for a sensor-only entry (a whole session), which only the app's Labels step reads |
 | `timestamps` | derived | frame-timestamp parquet, column `Time` |
 | `frame_rate` | none | frames per second of a video with no timestamps, instead of `timestamps`: frame *i* is at *i* / `frame_rate` s, which assumes the camera dropped no frames (`clips scan --frame-rate`, `predict --frame-rate`) |
 | `thermistor` | derived | breathing-sensor parquet, columns `Time` and `Signal`; `false` for an unlabelled clip |
 | `group` | derived | the recording (session). A recording is the pair (video folder, group) |
-| `frame` | the list's `target_size` | `[width, height]` this video is shrunk to instead, e.g. another camera's (`clips frame --input-scale`, or the Boxes page's **Input scale**) |
+| `frame` | the list's `target_size` | `[width, height]` this video is shrunk to instead, e.g. another camera's (`clips frame --input-scale`, or **Input scale** in the app's video settings) |
 | `box` | none | `[x, y, w, h]` in the clip's frame pixels (its `frame`, else `target_size`). Every clip needs one before preprocessing, and all must share one size |
 | `events` | the list's | this clip's own detector, `{method = "...", params = {...}}` |
 | `selection` | none | `"exclude"`: left out of everything downstream. `"include"`: a note only |
@@ -91,9 +91,9 @@ decoding video.
 | Writer | Writes |
 | --- | --- |
 | `clips scan` / Clips page | `[preprocess]`, `[derive]`, `[events]`, the `video` of each clip |
-| Boxes page, `annotate --auto` | `box`, and `frame` (Boxes page only) |
+| the app's Snout step, `annotate --auto` | `box`, and `frame` (the app only) |
 | `clips frame` | `frame`, `box` |
-| Breathing page, `annotate events --auto` | `[events]`, `events`, `selection`, `reviewed`, `excluded`, `included` |
+| the app's Labels step, `annotate events --auto` | `[events]`, `events`, `selection`, `reviewed`, `excluded`, `included` |
 | you, in a text editor | anything; comments and layout are kept by every writer |
 
 Rewrites go through `tomlkit`, so your comments, ordering and layout survive.

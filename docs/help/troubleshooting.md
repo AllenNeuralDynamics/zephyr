@@ -24,7 +24,7 @@ files** in the app) to see every problem of a list at once.
 | `select_fs 60.0 Hz exceeds the clip's native rate` | The camera is slower than `select_fs`. Lower `select_fs` in `[preprocess]`. |
 | `Digital filter critical frequencies must be 0 < Wn < fs/2` | The breathing sensor is sampled at 80 Hz or less. |
 | `boxes of mixed sizes` | Every clip must crop to one box size. Re-place them at one size. |
-| `N clip(s) have no box` | Place the boxes (Boxes page, or `zephyr annotate`). |
+| `N clip(s) have no box` | Place the boxes (the app's Snout step, or `zephyr annotate --auto`). |
 | `ffmpeg` / `ffprobe` not found | Install ffmpeg and put it on `PATH` (see [Installation](../installation.md)). |
 
 ## Experiments and training
@@ -50,8 +50,7 @@ files** in the app) to see every problem of a list at once.
 
 | Problem | Fix |
 | --- | --- |
-| `the zephyr app needs the ui extra` | `uv sync --extra ui` (with your `cpu` or `gpu` extra). |
-| the window opens off-screen | It centres itself on the screen under the mouse. Move the mouse to the screen you want and start it again. |
+| `zephyr app needs the app extra` | `uv sync --extra app` (with your `cpu` or `gpu` extra), or install with `zephyr[app,gpu]`. |
 | a command failed | Its log opens on its own. **Copy command** gives the line to run in a terminal for the full traceback. |
 
 Still stuck? Open an issue on

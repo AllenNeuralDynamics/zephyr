@@ -63,7 +63,7 @@ nothing else needs configuring.
 ### Other names
 
 For other names, give the list a `[derive]` table (**Other file names** on the app's
-Clips page, or `--pattern`, `--timestamps` and `--thermistor` for `clips scan`).
+Train Videos step, or `--pattern`, `--timestamps` and `--thermistor` for `clips scan`).
 
 - `pattern` is a regular expression searched in the video's file name, without the
   extension. It must capture `group`, and every group it captures can be used by the
@@ -160,5 +160,5 @@ one it was trained with.
 - Place boxes on frames shrunk so the box covers the snout, mouth and whisker pad. The
   reference setting is 360 × 270 frames with 96-pixel boxes.
 - One box covers a whole recording. If the camera moved within a recording, give the
-  affected clip its own box (++o++ on the Boxes page).
+  affected clip its own box (++o++ on the app's Snout step).
 - Every clip of a list must crop to the same box size.

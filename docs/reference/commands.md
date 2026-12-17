@@ -6,7 +6,6 @@ every flag.
 
 | Command | Does |
 | --- | --- |
-| [`gui`](#gui) | the desktop app |
 | [`app`](#app) | the served app, in a browser, here or over SSH |
 | [`clips scan`](#clips-scan) | make a clip list from a folder of videos |
 | [`clips check`](#clips-check) | read every file of a list and report what would be refused |
@@ -19,19 +18,6 @@ every flag.
 | [`predict`](#predict) | predict breathing on videos, no sensor needed |
 | [`quality-control reference`](#quality-control-reference) | measure a checkpoint once on its validation clips |
 | [`schema`](#schema) | write JSON schemas of the config files |
-
-## gui
-
-```text
-zephyr gui [path] [--page {project,clips,boxes,breathing,train,results,predict}]
-```
-
-| Flag | Meaning |
-| --- | --- |
-| `path` | a project folder, or a clip list in one. A new folder becomes a project |
-| `--page` | open on this page (default: Clips, or Project without a path) |
-
-Needs the `ui` extra. See [The app](app.md).
 
 ## app
 
@@ -111,7 +97,7 @@ zephyr annotate <list.toml> (--prepare | --auto) [--frame-dir DIR] [--min-score 
 | `--min-score` | the lowest match score `--auto` accepts (default 0.5) |
 | `--checkpoint` | with `--auto`: boxes are this network's crop size (a list from `clips scan --checkpoint`) |
 
-Placing boxes by hand is the app's: `zephyr gui <list> --page boxes`.
+Placing boxes by hand is the app's: `zephyr app`, on the Snout step.
 
 ## annotate events
 
@@ -121,7 +107,7 @@ zephyr annotate events <list.toml> --auto
 
 Makes the default detector the list's `[events]` and removes every clip's own `events`.
 Marks, spans and `reviewed` are untouched. Choosing detectors by hand is the app's:
-`zephyr gui <list> --page breathing`.
+`zephyr app`, on the Train path's Labels step.
 
 ## preprocess
 
@@ -195,7 +181,7 @@ zephyr predict --checkpoint <best.pt> --video <file.mp4> --out <dir>
 | `--frame-rate HZ` | with `--video`: it has no timestamps, so frame *i* is taken at *i* / HZ s (this assumes no dropped frames); default: its `{stem}.parquet` timestamps, or the rate it was predicted on before |
 | `--box X Y` | with `--video`: the crop's top-left corner, in the video's own pixels |
 | `--box-size S` | with `--box` or `--box-gui`: the crop's side, in the video's own pixels. The video is scaled so that `S` becomes the network's crop; the default is the share of the frame the network's crops covered (on a 720-pixel-wide video and a network of 96-pixel crops on 360x270 frames, 192) |
-| `--box-gui` | with `--video`: place the crop on the app's Boxes window (needs the `ui` extra); prediction starts once it is closed |
+| `--box-gui` | with `--video`: place the crop in a crop window (needs the `ui` extra and a display); prediction starts once it is closed |
 | `--box-from LIST` | with `--video`: the crop (and frame) of a list of one clip, such as another video's `<stem>.clip.toml` |
 | `--out` | the folder for `<video stem>.prediction.parquet` files; one checkpoint per folder |
 | `--cache` | keep the preprocessed frames here and reuse them (default: a temporary folder, removed) |

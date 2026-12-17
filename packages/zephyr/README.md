@@ -4,8 +4,8 @@ CNN + TCN network that predicts a mouse's breathing trace from video, covering
 everything from raw video to a trained, evaluated checkpoint.
 
 Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and `ffmpeg`/`ffprobe` on
-`PATH`. A display (and the `ui` extra) is needed only for the app and the box and
-event windows. Everything runs through the single `zephyr <subcommand>` command, or the
+`PATH`. No display is needed (only `predict --video --box-gui` opens a window, with the
+`ui` extra). Everything runs through the single `zephyr <subcommand>` command, or the
 app that runs those commands for you; `zephyr <subcommand> --help` prints a one-line
 summary, so see each module's docstring (e.g. `src/zephyr/run.py`) for its flags.
 
@@ -44,70 +44,35 @@ of zephyr's dataset, one session per animal, downloaded into `data/vr-foraging/`
 
 ## The app
 
-`zephyr gui` is a desktop app (Qt, on Windows, macOS and Linux) that walks through a
-project from videos to predictions, as SLEAP's does:
+`zephyr app` serves an app to a browser from the machine that holds the videos and the
+GPU; the browser only shows it. It needs the `app` extra and no display; from another
+machine, `zephyr app --no-browser` there and `ssh -L 8000:localhost:8000 <host>` on your
+desktop, then open the printed link (its token is needed by every request).
 
 ```bash
-uv sync --locked --all-packages --extra gpu --extra ui   # --extra cpu without a GPU
-uv run zephyr gui my-project/          # a folder; an empty one starts a project
-uv run zephyr gui my-project/clips.toml
+uv sync --locked --all-packages --extra gpu --extra app   # --extra cpu without a GPU
+uv run zephyr app my-project/ --no-browser --port 8000
 ```
 
 A project is a folder: its clip lists (`*.toml`) and, beside them, `experiments/`,
-`frames/` (one frame per clip, for boxes), `cache/` (the feature cache), `runs/` and
-`predictions/`. Opening a folder that is not a project yet asks before making it
-one, the header says which project is open and where, and **Project → Recent
-projects** goes back to another. The steps are listed on the left, each marked done (✓), partly done (◐)
-or to do (○) from what the folder holds; above the page are the clip list every step
-works on and **Next**, highlighted once the step is done; below it, what the page's
-command is doing (its log opens on **Log**, and on its own when a command fails). The
-pages, in order:
+`frames/` (one frame per clip, for crops), `cache/` (the feature cache), `runs/` and
+`predictions/`. The app has two paths. **Train** makes a clip list from a folder of
+videos, places its crops, labels its breathing, splits its sessions into an experiment,
+trains and reads the scores (`clips scan`, `annotate --prepare`, `preprocess`, `run`,
+`evaluate`). **Measure** takes a folder of videos and a network into a set,
+`predictions/<name>/` (its `videos.toml`, `crops.json`, predictions and reports), places
+the snout crop and predicts, then shows each trace with its quality control: scores,
+never a verdict (`clips scan --checkpoint`, `annotate --prepare`, `predict
+--quality-control`).
 
-| Page | Does | Command it runs |
-| --- | --- | --- |
-| Project | opens or creates a project; where each step stands | |
-| Clips | makes a clip list from a video folder, showing first what it would list (each video's session, timestamps and breathing file; other file names under **Other file names**) and the frame size, fixed for the list; checks every file; **Edit TOML** opens the list in your text editor (add clips or paths by hand), **Reload** reads it again and says why if it does not load | `clips scan`, `clips check` |
-| Boxes | one crop box per recording, on the list's frame size (or a clip's own, **Input scale**); **Auto** matches your boxes on the rest | `annotate --prepare`, `clips frame` |
-| Breathing | each clip's events and detector, bad stretches and clips, opening on the suggestions for every clip; **Auto** gives every clip the default detector; a dot in the list marks unsaved changes | |
-| Train | writes a new experiment (one fold over the clip list's groups; **Auto split** draws sessions in train/val/test shares), preprocesses, smoke-runs, runs and resumes it | `preprocess`, `run --save-traces` |
-| Results | a run's scores per test group and clip, a clip's trace against its sensor (the run's `traces/`), its curves; scoring it on its test groups or another list | `run --evaluate-only`, `evaluate` |
-| Predict | a checkpoint's trace for each video, with the onset head's probability under it, the crop it came from (when its frames are cached) and its quality control (a **Quality** tab sets each video's scores beside the checkpoint's validation windows, split at a true F1 you set, and opens the one you click); **Videos** takes a folder of videos and timestamps from anywhere into a list you can see, add videos to and remove them from, its crops placed at the network's size; frames are read straight from the videos unless you ask to keep them in the cache | `clips scan --checkpoint`, `annotate --prepare`, `predict` (`--quality-control`) |
-
-The app writes only clip lists (as the two windows do) and new experiments (never
-editing one). Every command runs on this machine, in a child process of the app, with
-the same arguments the command line takes (**Copy command** gives that line), so a crash
-or **Cancel** leaves the app running and a stopped run continues with **Resume**.
-**Run** on an experiment that already has a run asks before starting it over
-(`--restart`), and **Score its test groups** on Results scores a run's `best.pt`,
-finished or stopped (`--evaluate-only`), asking before it replaces scores. Runs and
-scorings the app starts save the traces they score (`--save-traces`, about 1 MB a
-test clip), which Results draws against the sensor. Before anything fills the
-feature cache (**Preprocess**, or a prediction keeping its frames), the app says how
-much space it takes (frames kept × crop pixels, one byte each) and how much the drive
-has. While a
-run trains, its curves are read from its `history.json`, and after each validation
-scoring it sends the app a window of a few validation clips (the true and predicted
-traces, their inhales and the crop frames to play along): those snippets are shown,
-never saved.
-
-### The served app
-
-`zephyr app` serves the predicting half to a browser, from the machine that holds the
-videos and the GPU: choose a folder of videos and a network, place the snout crop,
-predict, and review each trace with its quality control (scores, never a verdict). It
-needs the `app` extra and no display; from another machine, `zephyr app --no-browser`
-there and `ssh -L 8000:localhost:8000 <host>` on your desktop, then open the printed
-link (its token is needed by every request). A set is `predictions/<name>/`: its
-`videos.toml`, `crops.json`, predictions and reports. It runs the same commands
-(`clips scan --checkpoint`, `annotate --prepare`, `predict --quality-control`) and asks
-before it makes a project, fills the cache or predicts a set again. Its front end is
-`app/` in the repository, built into `zephyr/app/static/`. Training stays in
-`zephyr gui` for now.
-
-```bash
-uv sync --locked --all-packages --extra gpu --extra app
-uv run zephyr app my-project/ --no-browser --port 8000
-```
+The app writes only clip lists, a set's `crops.json` and new experiments. Every command
+runs on this machine, in a child process of the server, with the same arguments the
+command line takes (**Copy command** gives that line), so a crash or **Cancel** leaves
+the app running. It asks before it makes a project, fills the cache, starts a run over,
+scores a run again or predicts a set again. Its front end is `app/` in the repository,
+built into `zephyr/app/static/` (a released wheel holds it; in a clone, `cd app && npm
+ci && npm run build` once). See [The served
+app](https://allenneuraldynamics.github.io/zephyr/reference/web-app/).
 
 ## Clone to an evaluated network
 
@@ -142,8 +107,8 @@ uv run zephyr app my-project/ --no-browser --port 8000
    To predict on videos that have only timestamps, from any folder, scan them for the
    network: `--checkpoint` writes its `[preprocess]`, no sensor, each video its own group
    (unless `--pattern`) and absolute paths. The crop must be the size the network trained
-   on (read from the run's training lists in the checkpoint): the app's Predict →
-   Videos places it at that size, so only the place is chosen, and `zephyr predict`
+   on (read from the run's training lists in the checkpoint): the app's Measure path
+   places it at that size, so only the place is chosen, and `zephyr predict`
    refuses any other size (`--restart` predicts a folder's videos again).
 
    ```bash
@@ -156,7 +121,7 @@ uv run zephyr app my-project/ --no-browser --port 8000
    One video, with no timestamps, is one command: `--frame-rate` puts frame *i* at
    *i* / rate s (no dropped frames assumed), and the crop is `--box X Y` in the video's
    own pixels (`--box-size S` of them become the network's crop; by default the share
-   of the frame its crops covered), `--box-gui` (the Boxes window) or `--box-from` an
+   of the frame its crops covered), `--box-gui` (a crop window; the `ui` extra) or `--box-from` an
    earlier `<stem>.clip.toml`, the one-clip list it keeps in `--out`:
 
    ```bash
@@ -169,8 +134,8 @@ uv run zephyr app my-project/ --no-browser --port 8000
    progress line for the decode and for the network's pass.
 
 3. **Annotate**: place one crop box per recording (one box covers a
-   recording's parts; `o` gives a single clip its own) on the app's Boxes page (needs
-   `--extra ui`). Boxes are written into the clip list as `box = [x, y, w, h]`, and
+   recording's parts; `o` gives a single clip its own) on the app's Snout step (the
+   `app` extra). Boxes are written into the clip list as `box = [x, y, w, h]`, and
    re-centring a recording (`r`) removes its box. `zephyr annotate --prepare` caches
    each clip's frame at 150 s, or halfway through a shorter clip, into `--frame-dir`;
    the app places boxes on the project's `frames/`, so a list whose clips are not on
@@ -178,10 +143,10 @@ uv run zephyr app my-project/ --no-browser --port 8000
 
    ```bash
    uv run zephyr annotate my_clips.toml --prepare --frame-dir frames
-   uv run zephyr gui my_clips.toml --page boxes   # frames from frames/ beside the list
+   uv run zephyr app .   # Train, Snout: frames from frames/ beside the list
    ```
 
-   **Auto** (`a` on the page, or `zephyr annotate --auto`) places a few boxes for you: the crop
+   **Auto** (**Auto** on the Snout step, or `zephyr annotate --auto`) places a few boxes for you: the crop
    of every recording you placed is a template, matched (normalised cross-correlation,
    on the cached frames at the list's size) against each unplaced recording; one whose
    best match reaches `--min-score` (0.5) gets a box there, shown as "match 0.73" until
@@ -327,7 +292,7 @@ section explains the ones whose behaviour is not obvious.
 
 - An entry **without a `video`** is thermistor only (`thermistor`, optional `group`
   defaulting to the file stem, no timestamps or box): a whole recording, e.g. a session
-  before clips are cut. The app's Breathing page (and its suggestions) read it;
+  before clips are cut. The app's Labels step (and its suggestions) read it;
   everything that needs frames refuses it (`require_videos`).
 - `timestamps`, `thermistor` and `group` are derived from the video name by `[derive]`;
   `thermistor = false` marks an unlabelled clip. `group` is the recording (session); a
@@ -430,8 +395,7 @@ section explains the ones whose behaviour is not obvious.
 
 ### Choosing the event detector
 
-The app's Breathing page (`uv run zephyr gui <list.toml> --page breathing`, needs `--extra
-ui`) compares detectors on a clip list; it never places events by hand. The **Editor** tab shows a clip's traces,
+The app's Labels step (`zephyr app`, on the Train path) compares detectors on a clip list; it never places events by hand. The **Editor** tab shows a clip's traces,
 events, rate and amplitude; **Methods** has one row per clip with its method, parameters
 and quality metrics; **Spans** lists the clip's spans. Apply a method to the current,
 selected or all clips, or **Auto** (`zephyr annotate events <list> --auto` saves it without the app):

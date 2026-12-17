@@ -2,7 +2,7 @@
 #   uvx zensical serve    # preview at http://localhost:8000
 #   uvx zensical build    # into site/
 # Pages are in docs/ (the theme override in docs/overrides/ is not published);
-# screenshots in docs/assets/screens/ come from scripts/docs_screenshots.py.
+# screenshots in docs/assets/screens/ come only from scripts/docs_screenshots.py.
 
 [project]
 site_name = "Zephyr"
@@ -40,7 +40,6 @@ nav = [
     { "Working across machines" = "guides/machines.md" },
   ] },
   { "Reference" = [
-    { "The app" = "reference/app.md" },
     { "The served app" = "reference/web-app.md" },
     { "Commands" = "reference/commands.md" },
     { "Clip lists" = "reference/clip-lists.md" },

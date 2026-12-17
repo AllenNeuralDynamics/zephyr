@@ -1,7 +1,7 @@
 # Installation
 
 Zephyr runs on Windows, macOS and Linux. Training wants a CUDA GPU. Everything else,
-including the app, runs on any desktop.
+including the app, runs on any machine.
 
 ## Quick install
 
@@ -31,15 +31,15 @@ To update, run the same command with the new release's wheel and `--force`. To r
 it, run `uv tool uninstall zephyr`.
 
 To run the app on another machine and use it from yours, see
-[the served app](reference/web-app.md).
+[the app](reference/web-app.md).
 
 ## Requirements
 
 - **[uv](https://docs.astral.sh/uv/)**, the package manager the repository is set up
   for. It installs Python 3.11 or newer if you have none.
 - **`ffmpeg` and `ffprobe`** on your `PATH`. Zephyr decodes video with them.
-- **A display**, for the desktop app only. Training, prediction, scoring and the served
-  app (`zephyr app`, used from a browser) run headless.
+- **No display.** Training, prediction, scoring and the app (`zephyr app`, used from a
+  browser) run headless. Only `zephyr predict --video --box-gui` opens a window.
 
 ??? tip "Installing ffmpeg"
 
@@ -77,13 +77,13 @@ Then pick the extras you need:
 === "GPU + app (recommended)"
 
     ```bash
-    uv sync --locked --all-packages --extra gpu --extra ui
+    uv sync --locked --all-packages --extra gpu --extra app
     ```
 
 === "CPU + app"
 
     ```bash
-    uv sync --locked --all-packages --extra cpu --extra ui
+    uv sync --locked --all-packages --extra cpu --extra app
     ```
 
 === "Headless GPU (cluster)"
@@ -92,13 +92,7 @@ Then pick the extras you need:
     uv sync --locked --all-packages --extra gpu
     ```
 
-=== "GPU server + served app"
-
-    ```bash
-    uv sync --locked --all-packages --extra gpu --extra app
-    ```
-
-A clone does not hold the served app's front end. Build it once, with
+A clone does not hold the app's front end. Build it once, with
 [Node](https://nodejs.org) 22 or newer (a released wheel already has it):
 
 ```bash
@@ -109,15 +103,14 @@ cd app && npm ci && npm run build
 | --- | --- | --- |
 | `gpu` | PyTorch built for CUDA 12.6 | training and prediction on an NVIDIA GPU |
 | `cpu` | PyTorch for CPU | machines without a GPU (`gpu` and `cpu` exclude each other) |
-| `ui` | PySide6 and pyqtgraph | the app (`zephyr gui`) |
-| `app` | FastAPI and uvicorn | the served app (`zephyr app`), used in a browser; needs no display |
+| `app` | FastAPI and uvicorn | the app (`zephyr app`), used in a browser; needs no display |
+| `ui` | PySide6 and pyqtgraph | only the crop window of `zephyr predict --video --box-gui` |
 
 Check the install:
 
 ```bash
 uv run zephyr --help
-uv run zephyr gui        # opens the app
-uv run zephyr app        # opens the served app in your browser (the `app` extra)
+uv run zephyr app        # opens the app in your browser (the `app` extra)
 ```
 
 !!! note "Run commands through `uv run`"
@@ -134,8 +127,8 @@ already have, with PyTorch:
 uv pip install "zephyr[app,gpu] @ <url of the .whl from the release>" --torch-backend auto
 ```
 
-The wheel holds the served app's front end, so no Node is needed. Use `ui` in place of
-`app` for the desktop app (`zephyr gui`).
+The wheel holds the app's front end, so no Node is needed. Leave `app` out on a headless
+machine that only trains or predicts.
 
 ## Hardware
 

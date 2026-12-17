@@ -29,7 +29,7 @@ become the list's `[derive]`.
 
 ```bash
 uv run zephyr annotate my_clips.toml --prepare --frame-dir frames   # one frame per clip
-uv run zephyr gui my_clips.toml --page boxes                        # place a few by hand
+uv run zephyr app .                                                 # place a few by hand (Train, Snout)
 uv run zephyr annotate my_clips.toml --auto --frame-dir frames      # match the rest
 ```
 
@@ -40,7 +40,7 @@ already has boxes.
 
 ```bash
 uv run zephyr annotate events my_clips.toml --auto   # the default detector for every clip
-uv run zephyr gui my_clips.toml --page breathing     # optional: check and mark by hand
+uv run zephyr app .                                  # optional: check and mark by hand (Train, Labels)
 ```
 
 ## 4. Preprocess
@@ -88,7 +88,7 @@ and `predict` refuses any other. See [Quality control](quality-control.md) to ju
 predictions.
 
 One video needs only one command. `--frame-rate` stands in for timestamps, and the crop
-is given in the video's own pixels (or placed on the Boxes window with `--box-gui`):
+is given in the video's own pixels (or placed in a crop window with `--box-gui`, which needs the `ui` extra):
 
 ```bash
 uv run zephyr predict --checkpoint best.pt --video session.mp4 --frame-rate 240 \

@@ -8,8 +8,7 @@ It has two paths. **Measure** measures breathing in your videos with a network y
 already have: choose the videos, place the snout crop, predict, and review each trace
 with its quality control. **Train** trains a network on your own recordings with a
 breathing sensor: make a clip list, place its crops, label its breathing, split its
-sessions, train, read the scores, and hand the network to Measure. The desktop app,
-[`zephyr gui`](app.md), does both too, on the same project folder.
+sessions, train, read the scores, and hand the network to Measure.
 
 It needs the `app` extra ([Installation](../installation.md)). It is not
 [Try it online](../online.md), which runs in your own browser with no server.
@@ -91,7 +90,7 @@ that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes t
    for each new folder), to take one camera's videos from a folder of several.
    **Timestamps** (beside it, `{stem}.parquet` by default) is each video's timestamps
    file in its folder, `{stem}` standing for the video's name; another pattern is
-   given to `zephyr clips scan --timestamps`, as the desktop app does. The
+   given to `zephyr clips scan --timestamps`. The
    app lists the videos and how many have no timestamps file. When some have none, **Frames per second** is
    required: it is given to every video of the folder, and frame *i* is taken at
    *i* / rate seconds (this assumes no dropped frames). Choose the **Network**: a
@@ -114,7 +113,7 @@ that opens its log, with **Copy command** and **Stop**. ++l++ opens and closes t
    the reference again with `zephyr quality-control` to use another). The quality-control window length has no `zephyr predict` flag, so it is
    not offered. **Settings** opens a side panel for the video on screen, or for all
    the videos selected on the Videos step when it is one of them: **Input scale**
-   (the video is resized by it before the crop, as in the desktop Boxes window, so
+   (the video is resized by it before the crop, so
    the crop covers less of a video above 1) and **Frame rate** (instead of its
    timestamps; **Use timestamps** takes it off). The crop size and the frame size are
    shown but not settable: the network was trained on them, and `zephyr predict`
@@ -297,11 +296,11 @@ experiment, Results a run). The small Measure / Train switch above the steps (al
 project's clip lists, with **New clip list…**. The routes are listed in `app/PLAN.md`
 ("The Train path").
 
-- **Lists.** A Train list is a clip list at the project's root, `<name>.toml`, as the
-  desktop app's Clips page writes it (`zephyr clips scan` without a network). Its crop
+- **Lists.** A Train list is a clip list at the project's root, `<name>.toml`, as
+  `zephyr clips scan` writes it without a network. Its crop
   size and frame ("Downsample to": native, 1/2, 1/3, 1/4 or any size) are free, unlike
   a Measure set's, which the network fixes. Every crop change is saved to the list at
-  once, as in the desktop Boxes window.
+  once.
 - **Videos**. With no list open it makes one from a folder: the list's name,
   which files (`*.mp4`), the frame (native, 1/2, 1/3, 1/4), the frames per second when
   a video has no timestamps file, and the name, timestamps and breathing-file patterns
@@ -335,7 +334,7 @@ project's clip lists, with **New clip list…**. The routes are listed in `app/P
   the video (or the videos selected on Videos). Changing the size or the frame once crops
   are placed says first what it invalidates (the cut frames, and the networks trained
   from the list) and asks, once per visit.
-- **Labels**. The desktop Breathing page's editor in one window that does not
+- **Labels**. The breathing label editor, in one window that does not
   scroll, with its three tabs. **Editor**: the list's videos (● unsaved, ✓ reviewed,
   the mark) and its events or spans (filters for inhale, exhale and violations; click
   an event to go to it; add, delete, or double-click a span's start or end to type
@@ -354,7 +353,7 @@ project's clip lists, with **New clip list…**. The routes are listed in `app/P
   unreviewed videos**, the marks and clearing spans, over the scores per video. These
   are scores only, never a verdict. Bulk tools show their progress in the header and
   write a line to the log. Changes stay on the server until **Save** (++ctrl+s++),
-  which writes the list exactly as the desktop Save does, comments kept. Leaving the
+  which writes the list, comments kept. Leaving the
   step with unsaved changes asks to save first.
 - **Split**. An experiment is `experiments/<name>.toml`. The form makes a new
   one only: a name, seeds, the train / validation / test shares (validation sessions pick the best epoch and stop training early) with **Draw** (its

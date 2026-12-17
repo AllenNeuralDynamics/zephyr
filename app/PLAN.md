@@ -4,6 +4,14 @@
 > interfaces it consumes and produces, and the tests that prove it. Read `AGENTS.md`
 > first; every rule there applies. Steps use `- [ ]` for tracking.
 
+> **Note (the Qt app is gone):** `zephyr gui` and `zephyr.gui` were removed once this app
+> replaced them; what this plan says of them is history. The headless modules it reuses
+> now live in `zephyr.app`: `gui/project.py` → `app/project.py`, `gui/jobs.py` →
+> `app/command.py`, `gui/worker.py` → `app/worker.py` (`COMMANDS`), `gui/quality.py` →
+> `app/quality.py`, `gui/labels.py` → `app/label_view.py`. `gui/boxes.py`'s window is
+> `zephyr/crop_window.py` (only `predict --box-gui`); the other `gui/` pages are deleted.
+> The `ui` extra serves only that window; the `app` extra is unchanged.
+
 **Goal:** a new `zephyr app` command that serves a browser app from the machine that
 holds the videos and the GPU, with the "Measure breathing in my videos" path working end
 to end: choose videos, place the snout crop, predict, review the trace and its quality
