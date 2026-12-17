@@ -23,7 +23,7 @@ export type ProjectInfo = {
   experiments: string[];                             // experiments/*.toml, by stem
 };
 export type SetSummary = { name: string; videos: number; placed: number; predicted: number;
-  checkpoint: string | null };                       // the network the set is for (crops.json), if it says
+  checkpoint: string | null };                       // the set's network: crops.json, else predictions.json, else the list's note
 export type CopyPlan = {                             // what a copy of a set for another network holds
   videos: number; placed: number;
   carry: boolean;                                    // the crops come along: same frame and crop size
@@ -33,7 +33,8 @@ export type CopyPlan = {                             // what a copy of a set for
 };
 export type CopyMade = CopyPlan & { name: string; carried: boolean; job: Job | null };
 export type FileEntry = { name: string; path: string; kind: "dir" | "video" | "checkpoint" | "file"; size: number | null };
-export type Listing = { path: string; parent: string | null; entries: FileEntry[]; roots: string[] };
+export type Listing = { path: string; parent: string | null; entries: FileEntry[];
+                        roots: string[] };          // each drive on Windows ("C:/", "D:/"), else ["/"]
 export type Job = {                               // a chain of commands run in order; one chain runs at a time
   id: string; command: string; command_line: string; label: string;  // command: the running (or stopping) step; command_line: every step, joined with " && "
   state: "queued" | "running" | "done" | "failed" | "cancelled";
@@ -41,7 +42,7 @@ export type Job = {                               // a chain of commands run in 
   returncode: number | null;
 };
 export type VideoRow = {
-  key: string;            // the recording's key in BoxState, URL-safe (see Task 3)
+  key: string;            // the recording's key in BoxState, URL-safe (see Measure details)
   stem: string; video: string;
   placed: boolean; by: "user" | "auto" | null; score: number | null;
   box: [number, number, number, number] | null;   // x, y, w, h on the list's frame
@@ -62,7 +63,7 @@ export type Trace = {
   onset: number[];                         // max onset probability per bucket
   inhales: number[]; threshold: number | null;
   peaks: number[]; troughs: number[];      // DSP peaks and troughs of the trace, [] when not available
-  rate: { start: number[]; end: number[]; hz: number[] };  // breathing rate from the network's inhales as bins, at most px (see PLAN)
+  rate: { start: number[]; end: number[]; hz: number[] };  // breathing rate from the network's inhales as bins, at most px (see Measure details)
 };
 export type Clock = {            // maps trace time to the original video, without any frame rate
   duration: number;       // the container's duration, seconds
@@ -84,7 +85,7 @@ export type Quality = {
 };
 export type QRow = { label: string; kind: "good" | "poor" | "video"; stem: string | null;
               spread: [number, number, number, number, number] | null; n: number };
-export type Windows = { good_range: [number, number] | null;
+export type Windows = { good_range: [number, number] | null;   // start, end: seconds from the trace's origin
                  windows: { start: number; end: number; value: number | null; percentile: number | null; outside: boolean }[] };
 
 export type Outside = { good_range: [number, number] | null;
@@ -108,15 +109,13 @@ export type OutputFile = {
 export type Outputs = { folder: string;      // the set's folder on the server
                         files: OutputFile[] };  // files only, no subfolder: predictions, reports, settings, lists, other; each by name
 
-// Shapes the contract gives inline in its route table.
+// Shapes the route tables give inline.
 export type LogChunk = { lines: string[]; next: number };
 export type LogPage = { entries: LogEntry[]; next: number };
 export type PreviewVideo = { path: string; name: string; has_timestamps: boolean };
 export type Preview = { videos: PreviewVideo[] };
 export type JobStarted = { job: Job };
 export type ApiErrorBody = { detail: string; reason?: string; [key: string]: unknown };
-// The Train path's inline shapes: Labels answers with a count, the snippets, and the
-// bodies of its ask-first 409s (the fields each carries beside `detail` and `reason`).
 export type LabelsCleared = Labels & { cleared: number };       // POST …/labels/spans/clear
 export type LabelsChanged = Labels & { changed: number };       // POST …/labels/suggestions/apply
 export type LabelsAdded = Labels & { added_now: number };       // POST …/labels/videos
@@ -128,7 +127,7 @@ export type RunsExistAsk = { smoke: boolean; runs: { label: string; status: stri
 export type RescoreAsk = { runs?: string[]; file?: string };   // 409 rescore: resume (run labels) / evaluate (the scores file)
 export type ExperimentExistsAsk = { runs?: number };           // 409 experiment_exists: from the text editor, runs trained from it
 
-// The Train path (PLAN.md, "The Train path").
+// The Train path: lists and crops.
 export type StepState = { state: "todo" | "partly" | "done"; detail: string };
 export type ListSummary = {
   name: string; path: string;            // <project>/<name>.toml
