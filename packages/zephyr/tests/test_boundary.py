@@ -1,5 +1,5 @@
-"""zephyr runs only the zephyr network and never depends on zephyr-benchmarks or
-zephyr-dataset (``zephyr.corpus``)."""
+"""zephyr runs only the zephyr network, never depends on zephyr-benchmarks or
+zephyr-dataset (``zephyr.corpus``) and imports no Qt."""
 
 import ast
 import re
@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.util import find_spec
 from pathlib import Path
 
 import numpy as np
@@ -19,37 +18,44 @@ from zephyr.model import BreathingNet
 SRC = Path(__file__).resolve().parents[1] / "src" / "zephyr"
 
 
-def _needs_qt(path: Path) -> bool:
-    text = path.read_text(encoding="utf-8")
-    return "from PySide6" in text or "import pyqtgraph" in text
-
-
 MODULES = sorted(
     "zephyr." + ".".join(p.relative_to(SRC).with_suffix("").parts)
     for p in SRC.rglob("*.py")
     if p.name not in ("__init__.py", "_version.py")
-    # predict --box-gui's window needs the optional `ui` extra, which CI does not install
-    and (find_spec("PySide6") or not _needs_qt(p))
 )
+QT = ("PySide2", "PySide6", "PyQt5", "PyQt6", "pyqtgraph", "qtpy")
+
+
+def _imports(path: Path) -> list[str]:
+    names = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names += [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names.append(node.module or "")
+            if node.level:
+                names += [alias.name for alias in node.names]
+    return names
 
 
 class BoundaryTests(unittest.TestCase):
     def test_no_module_imports_the_benchmarks(self):
-        offenders = []
-        for path in sorted(SRC.rglob("*.py")):
-            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-                names = []
-                if isinstance(node, ast.Import):
-                    names = [alias.name for alias in node.names]
-                elif isinstance(node, ast.ImportFrom):
-                    names = [node.module or ""]
-                    if node.level:
-                        names += [alias.name for alias in node.names]
-                for name in names:
-                    if name in ("benchmarks", "corpus") or name.startswith(
-                        ("zephyr.benchmarks", "zephyr.corpus")
-                    ):
-                        offenders.append(f"{path.name}: {name}")
+        offenders = [
+            f"{path.name}: {name}"
+            for path in sorted(SRC.rglob("*.py"))
+            for name in _imports(path)
+            if name in ("benchmarks", "corpus")
+            or name.startswith(("zephyr.benchmarks", "zephyr.corpus"))
+        ]
+        self.assertEqual(offenders, [])
+
+    def test_no_module_imports_qt(self):
+        offenders = [
+            f"{path.name}: {name}"
+            for path in sorted(SRC.rglob("*.py"))
+            for name in _imports(path)
+            if name.split(".")[0] in QT
+        ]
         self.assertEqual(offenders, [])
 
     def test_no_module_names_a_comparison_network(self):

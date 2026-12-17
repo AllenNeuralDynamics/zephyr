@@ -15,8 +15,8 @@ models; this file only says what must not be done.
   traces. `data/` is read-only.
 - Keep the `__path__` extension in `zephyr/__init__.py`; never add an `__init__.py` at
   `packages/*/src/zephyr/`.
-- Qt is imported only by `zephyr/crop_window.py` (`predict --box-gui`); never drop one
-  of its keys or controls (`tests/test_crop_window.py`).
+- Zephyr imports no Qt (PySide, PyQt, pyqtgraph) anywhere (`tests/test_boundary.py`);
+  placing a crop by hand is the served app's Snout step.
 
 ## Browser app (`web/`)
 

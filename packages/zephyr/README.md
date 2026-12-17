@@ -4,8 +4,7 @@ CNN + TCN network that predicts a mouse's breathing trace from video, covering
 everything from raw video to a trained, evaluated checkpoint.
 
 Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and `ffmpeg`/`ffprobe` on
-`PATH`. No display is needed (only `predict --video --box-gui` opens a window, with the
-`ui` extra). Everything runs through the single `zephyr <subcommand>` command, or the
+`PATH`. No display is needed. Everything runs through the single `zephyr <subcommand>` command, or the
 app that runs those commands for you; `zephyr <subcommand> --help` prints a one-line
 summary, so see each module's docstring (e.g. `src/zephyr/run.py`) for its flags.
 
@@ -121,12 +120,12 @@ app](https://allenneuraldynamics.github.io/zephyr/reference/web-app/).
    One video, with no timestamps, is one command: `--frame-rate` puts frame *i* at
    *i* / rate s (no dropped frames assumed), and the crop is `--box X Y` in the video's
    own pixels (`--box-size S` of them become the network's crop; by default the share
-   of the frame its crops covered), `--box-gui` (a crop window; the `ui` extra) or `--box-from` an
+   of the frame its crops covered) or `--box-from` an
    earlier `<stem>.clip.toml`, the one-clip list it keeps in `--out`:
 
    ```bash
    uv run zephyr predict --checkpoint best.pt --video session.mp4 --frame-rate 240 \
-       --box-gui --out predictions/session
+       --box 410 120 --out predictions/session
    ```
 
    Decoding takes most of the time; a video is decoded in pieces from its keyframes
