@@ -1,4 +1,4 @@
-// The Editor tab (option B of design/labels-options.html: everything visible). Left: the
+// The Editor tab, with everything visible. Left: the
 // videos, the Events / Spans tabs, the marks and previous / next. Centre: the five counts,
 // the controls row, the traces and the overview. Right: the three distributions, the band
 // reset, the detector and its parameters.
