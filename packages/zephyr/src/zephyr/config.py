@@ -293,8 +293,8 @@ class Clip(_Model):
     untrusted: nothing is scored there and no training window overlaps them."""
 
     included: list[tuple[float, float]] = []
-    """Spans ``[start, end]`` marked as good stretches of data in the app's Breathing
-    page: a note only, nothing downstream reads them."""
+    """Spans ``[start, end]`` marked as good stretches of data in the app's Labels
+    step: a note only, nothing downstream reads them."""
 
     @field_validator("excluded", "included")
     @classmethod

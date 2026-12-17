@@ -90,7 +90,7 @@ decoding video.
 
 | Writer | Writes |
 | --- | --- |
-| `clips scan` / Clips page | `[preprocess]`, `[derive]`, `[events]`, the `video` of each clip |
+| `clips scan` / the app's Videos step | `[preprocess]`, `[derive]`, `[events]`, the `video` of each clip |
 | the app's Snout step, `annotate --auto` | `box`, and `frame` (the app only) |
 | `clips frame` | `frame`, `box` |
 | the app's Labels step, `annotate events --auto` | `[events]`, `events`, `selection`, `reviewed`, `excluded`, `included` |

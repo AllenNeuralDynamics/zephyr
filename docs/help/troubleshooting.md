@@ -14,7 +14,7 @@ files** in the app) to see every problem of a list at once.
 | --- | --- |
 | `cannot derive timestamps: pattern ... does not match the video name` | Your file names differ from the default. Add `[derive]` (**Other file names**), or give the paths explicitly. |
 | `N file(s) do not exist (mark an unlabelled clip thermistor = false)` | A derived file is missing, or the clip has no breathing sensor. Scan videos without sensors with `--unlabelled`. |
-| `... does not load` on the Clips page | The TOML has an error or an unknown key. **Edit TOML**, fix it, then **Reload**. |
+| `... does not load` | The TOML has an error or an unknown key. Open the list with **Edit as text**, fix it, then **Save**. |
 
 ## Preprocessing
 

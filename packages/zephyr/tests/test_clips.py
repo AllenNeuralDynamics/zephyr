@@ -124,7 +124,7 @@ class AnnotateStateTests(_Tmp):
         doc = tomlkit.parse(path.read_text())
         for entry in doc["clip"]:
             del entry["box"]
-        doc["clip"][2]["selection"] = "exclude"  # the Breathing page, one clip only
+        doc["clip"][2]["selection"] = "exclude"  # marked in the Labels step, one clip only
         path.write_text(tomlkit.dumps(doc))
         clips = load(ClipList, path).resolve(include_excluded=True)
         state = initial_state(clips, (200, 160), (100, 80), 32, frozenset([videos[2]]))
