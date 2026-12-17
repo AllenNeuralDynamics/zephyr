@@ -275,6 +275,9 @@ data.
   rate+amplitude and overview tracks with spans and markers; right: Events/Spans tabs,
   counts, three distributions with the band, the detector and its parameters, marks,
   previous/next; Methods and Selection tabs for the bulk tools; Save.
+  Single-key shortcuts never fire while a field is focused (`isTyping`); the way out
+  is the field's: Enter commits, Escape reverts, both blur it (`leaveField`), and a
+  press on the trace or overview blurs it too (its blur commits).
 - **Split**: the list's sessions into train / stop-early / test (percentages and draw,
   or by hand), seeds, epochs, steps per epoch, device, precision, data workers, a
   name; Write experiment. **Edit as text** opens the experiment in the text editor.

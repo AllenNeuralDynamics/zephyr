@@ -7,6 +7,10 @@
 //   N / P next and previous video · and in the Editor: X / I a span's start then end at
 //   the pointer, Shift+X delete the span at the pointer, arrows pan (half a window,
 //   Shift a whole one), up / down zoom in and out by 1.5, Escape drops a span started.
+//
+// While a field is focused its keys are its own (`isTyping`); the way out is the
+// field's: Enter commits, Escape reverts, both blur it (`leaveField`), and a press on
+// the trace or overview blurs it too (`blurField`; its blur commits).
 import { panBy, spanView } from "@/lib/trace";
 import { isTyping } from "@/lib/utils";
 import {
