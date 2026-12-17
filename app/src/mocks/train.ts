@@ -132,6 +132,8 @@ export function trainListSummary(root: string): ListSummary {
 export const trainMock = {
   /** Change a list "on disk" (Labels' Save and the list editor then answer `409 list_changed`). */
   touchList: (_name: string) => undefined as void,
+  /** Stop a seed's run "on the server" (its next summary says stopped, so Resume shows). */
+  stopRun: (_seed: number) => undefined as void,
   /** Seconds between epochs of a run training in the mock. */
   epochSeconds: 2,
 };
@@ -467,6 +469,10 @@ export function trainHandlers(state: MockState) {
       l.text += "# edited elsewhere\n";
       l.touched = true;
     }
+  };
+  trainMock.stopRun = (seedN) => {
+    seed();
+    for (const r of runs) if (r.seed === seedN && !r.smoke && r.stoppedAt === null) r.stoppedAt = Date.now();
   };
 
   const authed = (request: Request) =>
