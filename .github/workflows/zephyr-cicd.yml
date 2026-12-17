@@ -116,20 +116,44 @@ jobs:
   # │                                                                 │
   # ╚─────────────────────────────────────────────────────────────────╝
 
+  # The release's tag (semver, a leading `v` dropped) is the version: hatch-vcs takes it
+  # from SETUPTOOLS_SCM_PRETEND_VERSION, so nothing is committed and the tag is never
+  # moved. A pre-release (v0.9.0-rc.1, say) is built and published like any release:
+  # PyPI marks it a pre-release and uv skips it unless asked (`--prerelease allow` or
+  # `zephyr-breathing==0.9.0rc1`).
   prepare-release:
     runs-on: ubuntu-latest
-    name: Build release wheel
-    needs: [tests, app]
+    name: Build release distributions
+    needs: [tests, web, app]
     if: github.event_name == 'release' && github.event.action == 'published'
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # required so hatch-vcs can read the full tag history
+          fetch-depth: 0
           ref: ${{ github.event.release.tag_name }}
 
       - uses: astral-sh/setup-uv@v8.2.0
         with:
           enable-cache: true
+
+      - name: Version from the release tag
+        id: version
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          tag="${TAG#v}"
+          if ! [[ "$tag" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-?(a|b|rc|alpha|beta)\.?[0-9]+)?$ ]]; then
+            echo "::error::Release tag '$TAG' is not a version (v1.2.3, or a pre-release such as v1.2.3-rc.1)"
+            exit 1
+          fi
+          # PEP 440's spelling of it (1.2.3-rc.1 -> 1.2.3rc1), which the file names carry.
+          version=$(uv run --no-project --with packaging python -c \
+            "import sys; from packaging.version import Version; print(Version(sys.argv[1]))" "$tag")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Release version: $version"
 
       - uses: actions/setup-node@v4
         with:
@@ -137,46 +161,74 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      # The served app's front end, built into zephyr/app/static/ so the wheel ships it.
+      # The served app's front end, built into zephyr/app/static/ so wheel and sdist ship it.
       - name: Build the served app's front end
         working-directory: app
         run: |
           npm ci
           npm run build
 
-      - name: Build wheel
+      - name: Build wheel and sdist
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION: ${{ steps.version.outputs.version }}
         run: uv build
 
-      - name: Upload wheel as artifact
+      - name: Check the distributions carry the release's version and the front end
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ls -1 dist/
+          if ls dist/*-0.0.0[.-]* >/dev/null 2>&1; then
+            echo "::error::Built version 0.0.0: hatch-vcs did not take the release's version"
+            exit 1
+          fi
+          wheel="dist/zephyr_breathing-${VERSION}-py3-none-any.whl"
+          sdist="dist/zephyr_breathing-${VERSION}.tar.gz"
+          for f in dist/*; do
+            if [ "$f" != "$wheel" ] && [ "$f" != "$sdist" ]; then
+              echo "::error::$f is not zephyr_breathing ${VERSION}"
+              exit 1
+            fi
+          done
+          test -f "$wheel" || { echo "::error::no $wheel"; exit 1; }
+          test -f "$sdist" || { echo "::error::no $sdist"; exit 1; }
+          unzip -l "$wheel" | grep -q " zephyr/app/static/index.html$" \
+            || { echo "::error::the wheel has no zephyr/app/static/index.html"; exit 1; }
+          unzip -p "$wheel" "zephyr_breathing-${VERSION}.dist-info/entry_points.txt" \
+            | grep -q "^zephyr = zephyr.cli:run$" \
+            || { echo "::error::the wheel has no zephyr command"; exit 1; }
+          tar -tzf "$sdist" | grep -q "/src/zephyr/app/static/index.html$" \
+            || { echo "::error::the sdist has no src/zephyr/app/static/index.html"; exit 1; }
+
+      - name: Upload distributions as artifact
         uses: actions/upload-artifact@v5
         with:
           name: dist
           path: dist/
           retention-days: 1
 
-  # ╔──────────────────────────────────────────────╗
-  # │      _         _   _  __            _        │
-  # │     / \   _ __| |_(_)/ _| __ _  ___| |_ ___  │
-  # │    / _ \ | '__| __| | |_ / _` |/ __| __/ __| │
-  # │   / ___ \| |  | |_| |  _| (_| | (__| |_\__ \ │
-  # │  /_/   \_\_|   \__|_|_|  \__,_|\___|\__|___/ │
-  # │                                              │
-  # ╚──────────────────────────────────────────────╝
-
-  attach-release-assets:
+  # To PyPI as zephyr-breathing (AIND_PYPI_TOKEN is the organisation's token), then the
+  # same files onto the GitHub release.
+  publish-to-pypi:
     runs-on: ubuntu-latest
-    name: Attach wheel to GitHub release
+    name: Publish to PyPI and the GitHub release
     needs: prepare-release
     permissions:
       contents: write
     steps:
-      - name: Download wheel artifact
+      - name: Download distributions
         uses: actions/download-artifact@v5
         with:
           name: dist
           path: dist/
 
-      - name: Upload wheel to GitHub release
+      - uses: astral-sh/setup-uv@v8.2.0
+
+      - name: Publish to PyPI
+        run: uv publish --token ${{ secrets.AIND_PYPI_TOKEN }}
+
+      - name: Attach the distributions to the GitHub release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event.release.tag_name }}
