@@ -1,4 +1,4 @@
-// The Train path's Snout step (app/PLAN.md, "The screens"): the Measure Snout screen on
+// The Train path's Snout step: the Measure Snout screen on
 // a list made without a network, so its crop size and frame are free, with per-recording
 // tools (exclude, copy previous, parts and their own crop, input scale). Every change is saved to the list at once.
 import { Copy, Crosshair, Ban } from "lucide-react";

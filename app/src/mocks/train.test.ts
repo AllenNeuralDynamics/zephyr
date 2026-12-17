@@ -1,5 +1,5 @@
-// The Train path's mock routes answer in the contract's shapes, with its ask-first 409s
-// (PLAN.md, "The Train path"), so the screens built on them meet the real server.
+// The Train path's mock routes answer in the contract's shapes, with its ask-first 409s,
+// so the screens built on them meet the real server.
 import { describe, expect, it } from "vitest";
 import type { BoxSet, ExperimentSummary, LabelAnalysis, LabelTrace, Labels, RunScores, RunSummary } from "@/lib/types";
 import { mockState } from "@/test/setup";

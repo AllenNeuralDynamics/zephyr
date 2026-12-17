@@ -1,5 +1,5 @@
 // The Train path's clip lists and their crops (`/api/train`, server `app/lists.py`):
-// the Videos and Snout steps. One function per route of PLAN.md's "Lists and crops".
+// the Videos and Snout steps. One function per route.
 // Asks are `409`s with a `reason` (an `ApiError`); the caller asks the user, then calls
 // again with the confirming field (`overwrite` here; `list_exists` asks for a new name).
 import { type AddClip, apiUrl, enc, request } from "../api";

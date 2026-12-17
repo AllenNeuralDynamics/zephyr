@@ -1,4 +1,4 @@
-// One typed function per route of the API contract (app/PLAN.md). The Train path's
+// One typed function per route of the API contract (lib/types.ts). The Train path's
 // routes are in lib/api/lists.ts, labels.ts and train.ts, on this file's `request`.
 import type { Clock, CopyMade, CopyPlan, Fragments, Outputs, Outside, Snippet, RecordingFiles } from "./types";
 import type {

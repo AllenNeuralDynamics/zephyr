@@ -1,5 +1,5 @@
 // The Train path's ask-first calls: each `409` becomes a question that says plainly what
-// happens, and the call is repeated with the field the answer confirms (PLAN.md: the
+// happens, and the call is repeated with the field the answer confirms (the
 // server answers with a reason, the UI asks, then repeats the call).
 import { confirm } from "@/components/ConfirmDialog";
 import { ApiError } from "@/lib/api";

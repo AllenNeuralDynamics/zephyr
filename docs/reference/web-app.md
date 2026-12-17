@@ -59,7 +59,7 @@ time](../guides/your-data.md#one-recording-at-a-time)).
 
 A step opens once what it needs exists. The status bar shows the running step and opens
 its log, with **Copy command** (the same command for a terminal) and **Stop**. The API
-the browser uses is listed in `app/PLAN.md` ("The API contract").
+the browser uses is typed in `app/src/lib/types.ts`.
 
 ## Quality control
 

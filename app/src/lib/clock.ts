@@ -1,7 +1,7 @@
 // Trace time <-> the original video's time, through the server's `Clock` (the
 // prediction's frame indices). The client never reads a frame rate from the stream: a
 // trace time becomes a frame by interpolating the clock's points, and a frame becomes a
-// video time as `frame / frames * duration` (app/PLAN.md, round 2).
+// video time as `frame / frames * duration`.
 import type { Clock } from "./types";
 import { lowerBound } from "./trace";
 

@@ -1,4 +1,4 @@
-// The Train path's Videos step (app/PLAN.md, "The screens"): a new clip list from a
+// The Train path's Videos step: a new clip list from a
 // folder (its naming and frame, a name), or the open list's videos (add, remove, check
 // files, edit as text). Its parts are in components/train-lists/.
 import { ListVideos } from "@/components/train-lists/ListVideos";

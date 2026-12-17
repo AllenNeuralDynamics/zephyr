@@ -1,4 +1,4 @@
-// The Train path's Labels step (app/PLAN.md, "The screens"): the label editor with
+// The Train path's Labels step: the label editor with
 // everything visible. Its parts are
 // in components/labels/, its state and requests in stores/labels.ts. One fixed window:
 // only the lists and tables scroll.

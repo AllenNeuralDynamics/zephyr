@@ -1,4 +1,4 @@
-// Mock routes of the Train path (PLAN.md, "The Train path"): clip lists made without a
+// Mock routes of the Train path: clip lists made without a
 // network and their free crops, the label editor on a breathing-like sensor trace, the
 // split (experiments as a form and as text), runs (one finished with curves and scores,
 // one training now) and their results, with every ask-first 409. Spread into

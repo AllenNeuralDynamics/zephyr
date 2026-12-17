@@ -1,4 +1,4 @@
-// The API contract's types, verbatim from app/PLAN.md ("The API contract").
+// The API contract's types: they change with the server's routes, never one without the other.
 // Change them only together with the contract and the server.
 
 export type Session = {
