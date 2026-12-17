@@ -1,6 +1,6 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ApiError, getOutputs } from "@/lib/api";
+import { errorText, getOutputs } from "@/lib/api";
 import { formatStamp, splitOutputs } from "@/lib/outputs";
 import { formatBytes } from "@/lib/paths";
 import type { OutputFile, Outputs } from "@/lib/types";
@@ -32,7 +32,7 @@ export function OutputsDialog({ setName, open, onOpenChange, onDownload }: Outpu
     setCopied(false);
     getOutputs(setName)
       .then((outputs) => live && setGot({ name: setName, outputs }))
-      .catch((e) => live && setGot({ name: setName, error: e instanceof ApiError ? e.detail : "Could not read the folder" }));
+      .catch((e) => live && setGot({ name: setName, error: errorText(e, "Could not read the folder") }));
     return () => {
       live = false;
     };

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { rateOk, SCALE_MAX, SCALE_MIN, scaleOk } from "@/components/VideoSettings";
-import { ApiError } from "@/lib/api";
+import { errorText } from "@/lib/api";
 import { setTrainVideoSettings } from "@/lib/api/lists";
 import { selectedIn, useSelection } from "@/lib/selection";
 import type { BoxSet, TrainVideoRow } from "@/lib/types";
@@ -60,7 +60,7 @@ export function TrainVideoSettings({
       setSaved(`${what} set${many ? ` for ${keys.length} videos` : ""}`);
     } catch (e) {
       setSaved(null);
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not save the setting");
+      useApp.getState().setNotice(errorText(e, "Could not save the setting"));
     } finally {
       setBusy(false);
     }

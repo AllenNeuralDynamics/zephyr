@@ -7,7 +7,7 @@ import { Bar, BarTitle } from "@/components/shell/Bar";
 import { SidePanel } from "@/components/shell/SidePanel";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError } from "@/lib/api";
+import { errorText } from "@/lib/api";
 import { checkList, prepareFrames, removeListVideos } from "@/lib/api/lists";
 import { formatCount } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
@@ -101,7 +101,7 @@ export function ListVideos({ name }: { name: string }) {
       clearSelection();
       refreshSoon(0);
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not remove the videos");
+      useApp.getState().setNotice(errorText(e, "Could not remove the videos"));
     }
   };
   const removeOne = (v: TrainVideoRow) => void removeKeys([v.key], [v.stem]);
@@ -137,7 +137,7 @@ export function ListVideos({ name }: { name: string }) {
         if (now && set && set.videos.some((v) => (rowCheck(now, v)?.files.length ?? 0) > 0)) setPanel(true);
       }
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not check the files");
+      useApp.getState().setNotice(errorText(e, "Could not check the files"));
     } finally {
       if (alive.current) setBusy(null);
     }
@@ -149,7 +149,7 @@ export function ListVideos({ name }: { name: string }) {
       const job = await runJob((await prepareFrames(name)).job);
       if (job.state === "done") await reload();
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not read the frames");
+      useApp.getState().setNotice(errorText(e, "Could not read the frames"));
     } finally {
       if (alive.current) setBusy(null);
     }

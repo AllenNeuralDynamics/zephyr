@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { VideoTable } from "@/components/VideoTable";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ApiError, frameUrl, getSet, removeVideo, removeVideos } from "@/lib/api";
+import { errorText, frameUrl, getSet, removeVideo, removeVideos } from "@/lib/api";
 import { formatCount, keepFor } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { openListEditor, useListEditor } from "@/lib/listDraft";
@@ -86,7 +86,7 @@ export function SetVideos({ setName }: { setName: string }) {
   const load = useCallback(() => {
     return getSet(setName)
       .then(adopt)
-      .catch((e) => alive.current && setFailed(e instanceof ApiError ? e.detail : "Could not read the set"));
+      .catch((e) => alive.current && setFailed(errorText(e, "Could not read the set")));
   }, [setName, adopt]);
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export function SetVideos({ setName }: { setName: string }) {
       try {
         adopt(await removeVideo(setName, v.key));
       } catch (e) {
-        useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not remove the video");
+        useApp.getState().setNotice(errorText(e, "Could not remove the video"));
       }
     },
     [setName, adopt],
@@ -156,7 +156,7 @@ export function SetVideos({ setName }: { setName: string }) {
       adopt(await removeVideos(setName, chosen));
       clearSelection();
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not remove the videos");
+      useApp.getState().setNotice(errorText(e, "Could not remove the videos"));
     }
   };
 

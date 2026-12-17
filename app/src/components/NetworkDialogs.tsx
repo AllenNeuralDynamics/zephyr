@@ -3,7 +3,7 @@ import { CheckpointPicker } from "@/components/CheckpointPicker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ApiError, copySet, planCopy } from "@/lib/api";
+import { ApiError, errorText, copySet, planCopy } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { startNewSet } from "@/lib/measureNav";
@@ -66,7 +66,7 @@ function ChangeNetwork() {
         const label = now?.checkpoints.find((c) => c.path === checkpoint)?.label;
         setName(copyName(set.name, checkpoint, now?.sets.map((s) => s.name) ?? [], label));
       })
-      .catch((e) => live && setFailed(e instanceof ApiError ? e.detail : "Could not read the network"));
+      .catch((e) => live && setFailed(errorText(e, "Could not read the network")));
     return () => {
       live = false;
     };
@@ -96,7 +96,7 @@ function ChangeNetwork() {
       );
     } catch (e) {
       if (e instanceof ApiError && e.reason === "set_exists") setTaken(name);
-      else setFailed(e instanceof ApiError ? e.detail : "Could not make the set");
+      else setFailed(errorText(e, "Could not make the set"));
     } finally {
       setBusy(false);
     }

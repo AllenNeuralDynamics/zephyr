@@ -12,7 +12,7 @@ import { OVERVIEW_PX, Tracks } from "@/components/Tracks";
 import { Button } from "@/components/ui/button";
 import { WindowSize } from "@/components/WindowSize";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError, exportUrl, getOutside, getQuality, getSet, getTrace, getWindows } from "@/lib/api";
+import { ApiError, errorText, exportUrl, getOutside, getQuality, getSet, getTrace, getWindows } from "@/lib/api";
 import { formatCount, formatHz, formatTime, keepFor } from "@/lib/format";
 import { clearFocus, focusIndex, openVideo } from "@/lib/measureNav";
 import { summarise } from "@/lib/project";
@@ -43,7 +43,7 @@ function useVideoTrace(setName: string | null, stem: string | null) {
     let live = true;
     getTrace(setName, stem, { px: OVERVIEW_PX })
       .then((trace) => live && setGot({ stem, trace }))
-      .catch((e) => live && setGot({ stem, error: e instanceof ApiError ? e.detail : "Could not read the trace" }));
+      .catch((e) => live && setGot({ stem, error: errorText(e, "Could not read the trace") }));
     return () => {
       live = false;
     };
@@ -101,7 +101,7 @@ export function Review() {
         clearFocus();
         if (asked >= 0) setIndex(asked);
       })
-      .catch((e) => live && setFailed(e instanceof ApiError ? e.detail : "Could not read the set"));
+      .catch((e) => live && setFailed(errorText(e, "Could not read the set")));
     return () => {
       live = false;
     };

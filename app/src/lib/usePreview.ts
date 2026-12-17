@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, measurePreview } from "./api";
+import { errorText, measurePreview } from "./api";
 import type { PreviewVideo } from "./types";
 
 export const DEFAULT_GLOB = "*.mp4";
@@ -54,7 +54,7 @@ export function usePreview(initialGlob = DEFAULT_GLOB, initialTimes = DEFAULT_TI
     measurePreview(folder, pattern, timesPattern === DEFAULT_TIMESTAMPS ? undefined : timesPattern)
       .then((p) => n === seq.current && setFound({ key, videos: p.videos }))
       .catch(
-        (e) => n === seq.current && setFound({ key, error: e instanceof ApiError ? e.detail : "Could not read this folder" }),
+        (e) => n === seq.current && setFound({ key, error: errorText(e, "Could not read this folder") }),
       );
   }, [folder, pattern, timesPattern]);
 

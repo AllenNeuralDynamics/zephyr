@@ -6,7 +6,7 @@ import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import { createList, type NewList as NewListBody } from "@/lib/api/lists";
 import { distinctKeep, formatCount } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
@@ -126,7 +126,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
       if (e instanceof ApiError && e.reason === "list_exists") setProblem(`${name}.toml exists: choose another name`);
       else {
         if (e instanceof ApiError && e.reason === "bad_naming") setOthers(true);
-        setProblem(e instanceof ApiError ? e.detail : "Could not make the list");
+        setProblem(errorText(e, "Could not make the list"));
       }
     } finally {
       if (alive.current) setBusy(false);

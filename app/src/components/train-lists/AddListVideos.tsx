@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError } from "@/lib/api";
+import { errorText } from "@/lib/api";
 import { addListVideos, readTrainList } from "@/lib/api/lists";
 import { distinctKeep, formatCount } from "@/lib/format";
 import type { BoxSet, Job } from "@/lib/types";
@@ -103,7 +103,7 @@ function Body({
       const started = await addListVideos(set.name, { paths: fresh.map((v) => v.path), ...(lacking ? { frame_rate: Number(fps) } : {}) });
       onStarted(started.job, p.folder);
     } catch (e) {
-      setProblem(e instanceof ApiError ? e.detail : "Could not add the videos");
+      setProblem(errorText(e, "Could not add the videos"));
       setBusy(false);
     }
   };

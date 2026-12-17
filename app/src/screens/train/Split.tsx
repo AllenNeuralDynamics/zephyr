@@ -22,7 +22,7 @@ import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import { getGroups } from "@/lib/api/lists";
 import { autoSplit, createExperiment } from "@/lib/api/train";
 import { refreshProject } from "@/lib/project";
@@ -84,7 +84,7 @@ export function Split() {
         const now = useTrain.getState().form;
         useTrain.setState({ form: now && now.list === list.name ? withGroups(now, names) : newForm(list.name, names) });
       })
-      .catch((e) => live && setFailed(e instanceof ApiError ? e.detail : "Could not read the list's sessions"));
+      .catch((e) => live && setFailed(errorText(e, "Could not read the list's sessions")));
     return () => {
       live = false;
     };
@@ -131,7 +131,7 @@ export function Split() {
       const auto = /^split-\d+$/.test(form.name) || !form.name;
       setForm({ sides, ...(auto ? { name: got.name } : {}) });
     } catch (e) {
-      setDrawFailed(e instanceof ApiError ? e.detail : "Could not draw the split");
+      setDrawFailed(errorText(e, "Could not draw the split"));
     } finally {
       setBusy(null);
     }
@@ -152,7 +152,7 @@ export function Split() {
       await Promise.all([loadTrain(), refreshProject()]);
     } catch (e) {
       if (e instanceof ApiError && e.reason === "experiment_exists") setTaken(form.name);
-      else setError(e instanceof ApiError ? e.detail : "Could not write the experiment");
+      else setError(errorText(e, "Could not write the experiment"));
     } finally {
       setBusy(null);
     }

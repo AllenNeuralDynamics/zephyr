@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ApiError, setVideoSettings } from "@/lib/api";
+import { errorText, setVideoSettings } from "@/lib/api";
 import { selectedIn, useSelection } from "@/lib/selection";
 import type { MeasureSet, VideoRow } from "@/lib/types";
 import { useApp } from "@/store";
@@ -70,7 +70,7 @@ export function VideoSettings({
             : `${what} set`,
         );
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not save the setting");
+      useApp.getState().setNotice(errorText(e, "Could not save the setting"));
     } finally {
       setBusy(false);
     }

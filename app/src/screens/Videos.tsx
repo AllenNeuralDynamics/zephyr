@@ -7,7 +7,7 @@ import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError, createSet, type CreateSet } from "@/lib/api";
+import { ApiError, errorText, createSet, type CreateSet } from "@/lib/api";
 import { formatCount, uniqueSetName } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { endNewSet, useMeasureNav } from "@/lib/measureNav";
@@ -134,7 +134,7 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
       now.setSetName(name);
       now.go("snout");
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not make the set");
+      useApp.getState().setNotice(errorText(e, "Could not make the set"));
     } finally {
       if (alive.current) setBusy(false);
     }

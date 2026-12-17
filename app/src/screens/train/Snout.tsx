@@ -14,7 +14,7 @@ import { Bar, BarTitle } from "@/components/shell/Bar";
 import { SidePanel } from "@/components/shell/SidePanel";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError } from "@/lib/api";
+import { errorText } from "@/lib/api";
 import {
   autoTrainBoxes,
   copyPrevious,
@@ -101,7 +101,7 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
           const next = await fn();
           if (next && alive.current) take(next);
         } catch (e) {
-          useApp.getState().setNotice(e instanceof ApiError ? e.detail : fallback);
+          useApp.getState().setNotice(errorText(e, fallback));
           wishes.current.clear();
           if (alive.current) {
             setLocal(null);
@@ -227,7 +227,7 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
       const job = await runJob((await prepareFrames(name)).job);
       if (job.state === "done") await reload();
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not read the frames");
+      useApp.getState().setNotice(errorText(e, "Could not read the frames"));
     } finally {
       if (alive.current) setBusy(null);
     }

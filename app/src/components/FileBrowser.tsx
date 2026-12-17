@@ -1,6 +1,6 @@
 import { ArrowUp, Box, ChevronDown, File, FileVideo, Folder } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, listFiles } from "@/lib/api";
+import { errorText, listFiles } from "@/lib/api";
 import { crumbs, formatBytes } from "@/lib/paths";
 import type { FileEntry, Listing } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -92,7 +92,7 @@ export function FolderView({
       callbacks.current.onSelect?.(shown[i] ?? null);
     } catch (e) {
       if (n !== seq.current) return;
-      setError(e instanceof ApiError ? e.detail : "Could not list this folder");
+      setError(errorText(e, "Could not list this folder"));
       if (path) callbacks.current.onTyped?.(path);
     } finally {
       if (n === seq.current) setLoading(false);

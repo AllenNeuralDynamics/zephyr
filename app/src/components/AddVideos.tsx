@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { addVideos, ApiError } from "@/lib/api";
+import { addVideos, errorText } from "@/lib/api";
 import { confirm } from "./ConfirmDialog";
 import { formatCount } from "@/lib/format";
 import { ASK_ABOVE, DEFAULT_GLOB, rateOk, usePreview } from "@/lib/usePreview";
@@ -82,7 +82,7 @@ function AddVideosBody({
       });
       onStarted(started.job, preview.folder);
     } catch (e) {
-      setProblem(e instanceof ApiError ? e.detail : "Could not add the videos");
+      setProblem(errorText(e, "Could not add the videos"));
       setBusy(false);
     }
   };

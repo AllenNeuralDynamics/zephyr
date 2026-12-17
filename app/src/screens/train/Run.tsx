@@ -4,7 +4,7 @@
 // run's curves and status from its event stream, the snippets, Cancel and the log. The
 // runs come from the server, so reopening the page mid-run shows it still training.
 import { useEffect, useMemo, useState } from "react";
-import { asksFailed, cacheText, startPreprocess, startTraining, type Mode } from "@/components/train/asks";
+import { cacheText, startPreprocess, startTraining, type Mode } from "@/components/train/asks";
 import { Curves } from "@/components/train/Curves";
 import { shapeText } from "@/components/train/ExperimentList";
 import { Select } from "@/components/train/Field";
@@ -16,7 +16,7 @@ import { useRunFollow } from "@/components/train/useRunFollow";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError, cancelJob, jobEvents } from "@/lib/api";
+import { errorText, cancelJob, jobEvents } from "@/lib/api";
 import { getCacheNeed, getRuns, getSnippets } from "@/lib/api/train";
 import { followJob } from "@/lib/jobs";
 import { formatBytes } from "@/lib/paths";
@@ -143,7 +143,7 @@ export function Run() {
       setTab("curves");
       useTrain.setState({ runs: await getRuns() });
     } catch (e) {
-      useApp.getState().setNotice(asksFailed(e, "Could not start the run"));
+      useApp.getState().setNotice(errorText(e, "Could not start the run"));
     } finally {
       setBusy(null);
     }
@@ -158,7 +158,7 @@ export function Run() {
       followJob(started.job);
       useApp.getState().showJobLog(started.job.id);
     } catch (e) {
-      useApp.getState().setNotice(asksFailed(e, "Could not preprocess"));
+      useApp.getState().setNotice(errorText(e, "Could not preprocess"));
     } finally {
       setBusy(null);
     }
@@ -170,7 +170,7 @@ export function Run() {
     try {
       useApp.getState().upsertJob(await cancelJob(job.id));
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not cancel");
+      useApp.getState().setNotice(errorText(e, "Could not cancel"));
     } finally {
       setBusy(null);
     }

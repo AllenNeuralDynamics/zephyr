@@ -1,7 +1,7 @@
 import { useNetworkDialog } from "./network";
 import { confirm } from "@/components/ConfirmDialog";
 import { currentSet, rememberedSet, resumeStep, useApp } from "@/store";
-import { ApiError, getSession, openProject } from "./api";
+import { ApiError, errorText, getSession, openProject } from "./api";
 import type { MeasureSet, SetSummary } from "./types";
 
 /** A set's counts, as the project lists them. */
@@ -49,7 +49,7 @@ export async function openProjectFolder(path: string, { navigate = true }: { nav
       .catch(() => undefined);
     return true;
   } catch (e) {
-    app.setNotice(e instanceof ApiError ? e.detail : "Could not open the project");
+    app.setNotice(errorText(e, "Could not open the project"));
     return false;
   }
 }
