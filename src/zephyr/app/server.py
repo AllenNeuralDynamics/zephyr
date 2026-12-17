@@ -26,6 +26,7 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel
 
+from .. import distribution
 from . import files
 from .labels import labels_router
 from .lists import Lists, lists_router
@@ -47,12 +48,7 @@ NOT_BUILT = (
 
 
 def zephyr_version() -> str:
-    from importlib.metadata import PackageNotFoundError, version
-
-    try:
-        return version("zephyr")
-    except PackageNotFoundError:
-        return "unknown"
+    return distribution.version()
 
 
 @functools.cache

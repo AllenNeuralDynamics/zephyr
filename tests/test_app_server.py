@@ -307,7 +307,7 @@ def test_need_app_names_the_extra(monkeypatch):
         "find_spec",
         lambda name, *a: None if name == "fastapi" else real(name, *a),
     )
-    with pytest.raises(SystemExit, match=r"zephyr\[app\]"):
+    with pytest.raises(SystemExit, match=r"zephyr-breathing\[app,gpu\]"):
         need_app()
 
 

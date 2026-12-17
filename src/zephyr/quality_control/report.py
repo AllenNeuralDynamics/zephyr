@@ -10,14 +10,13 @@ prediction alone, never a verdict, the same whether or not the video has a therm
 
 import json
 from datetime import UTC, datetime
-from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
 
-from .. import features
+from .. import distribution, features
 from ..config import (
     QualityParams,
     QualityReference,
@@ -182,7 +181,7 @@ def reference_record(
             "epoch": state.get("epoch"),
             "head_threshold": threshold,
             "created": datetime.now(UTC).isoformat(timespec="seconds"),
-            "zephyr_version": version("zephyr"),
+            "zephyr_version": distribution.version(),
             "calibration_clips": [entry.clip_id for entry, _ in videos],
             "onset_calibration": calibration,
             "validation": {"window_s": params.window_s, "windows": windows},

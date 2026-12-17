@@ -24,8 +24,9 @@ from pathlib import Path
 from .state import config_path
 
 APP_HINT = (
-    "zephyr app needs the `app` extra: `uv sync --extra app` in a clone, or "
-    "`pip install 'zephyr[app]'`"
+    "zephyr app needs the `app` extra: "
+    '`uv tool install "zephyr-breathing[app,gpu]" --torch-backend auto`, '
+    "or `uv sync --extra app` in a clone"
 )
 TRIES = 10
 """Ports after a busy one tried before giving up."""
