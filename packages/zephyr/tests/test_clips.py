@@ -279,10 +279,6 @@ class FeatureCacheTests(_Tmp):
             self.assertEqual(key[name], value)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CheckpointRecipeTest(unittest.TestCase):
     def test_a_file_that_is_not_a_checkpoint_stops_with_one_line(self):
         from zephyr.clips import checkpoint_recipe
@@ -296,3 +292,7 @@ class CheckpointRecipeTest(unittest.TestCase):
             # a real checkpoint in a mismatched environment fails here too
             self.assertIn(f"cannot read {path} as a zephyr checkpoint: ", message)
             self.assertNotIn("\n", message)
+
+
+if __name__ == "__main__":
+    unittest.main()
