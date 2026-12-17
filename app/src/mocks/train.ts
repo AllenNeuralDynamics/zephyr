@@ -1136,6 +1136,51 @@ export function trainHandlers(state: MockState) {
       }),
     ),
     http.post(
+      `${API}/train/lists/:name/clip`,
+      withList(async (l, { request }) => {
+        const b = await body<{ video?: string; group?: string; thermistor?: string; timestamps?: string; frame_rate?: number }>(request);
+        const video = b.video ?? "";
+        if (!video.startsWith("/") || video.split("/").includes("..")) return err(400, `video ${JSON.stringify(video)} must be an absolute path`);
+        if (!state.node(video)) return err(404, `no video file ${video}`);
+        const name = video.split("/").at(-1)!;
+        if (l.boxes.videos.some((v) => v.parts.some((p) => p.video === video))) return err(400, `${name} is in ${l.name}.toml already`, { reason: "listed" });
+        if (!!b.timestamps === !!b.frame_rate)
+          return err(400, `${name}: give its timestamps file or its frames per second`, b.timestamps ? {} : { reason: "no_timestamps", videos: [name] });
+        for (const [what, path] of [["sensor", b.thermistor], ["timestamps", b.timestamps]] as const)
+          if (path && !state.node(path)) return err(404, `no ${what} file ${path}`);
+        const stem = name.replace(/\.[^.]+$/, "");
+        const group = b.group?.trim() || stem;
+        const job = state.startJob(`Reading the videos added to ${l.name}`, "annotate", `${l.name}.toml --prepare`, {
+          steps: 3,
+          ms: 200,
+          onDone: () => {
+            const row = rowOf(group, l.boxes.videos.length, l.boxes.frame, l.boxes.box_size);
+            l.boxes.videos.push({
+              ...row,
+              key: keyOf(video),
+              stem,
+              group,
+              video,
+              sensor: !!b.thermistor,
+              placed: false,
+              by: null,
+              score: null,
+              box: null,
+              timestamps: b.frame_rate ? null : true,
+              frame_rate: b.frame_rate ?? null,
+              parts: [{ stem, video, own: false, box: null, frame: l.boxes.frame }],
+            });
+            const used = l.boxes.videos.filter((v) => !v.excluded);
+            l.boxes = { ...l.boxes, placed: used.filter((v) => v.placed).length, total: used.length };
+            l.text = listText(l);
+            summarise(l);
+          },
+        });
+        state.addLog("app", "info", `Added ${name} to ${l.name}.toml by its files: session ${group}`);
+        return ok({ job: job.job });
+      }),
+    ),
+    http.post(
       `${API}/train/lists/:name/videos/remove`,
       withList(async (l, { request }) => {
         const keys = new Set((await body<{ keys?: string[] }>(request)).keys ?? []);

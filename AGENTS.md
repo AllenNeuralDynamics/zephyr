@@ -9,7 +9,8 @@ models; this file only says what must not be done.
 - Never weaken a loading or `evaluate` check to make a config pass; fix the config.
 - Paths that identify a clip go through `config.canonical`, never `str()` or a raw
   comparison.
-- Never guess a frame rate from a video stream; a video with no timestamps is given one.
+- Never use a frame rate the user has not confirmed; the app may prefill one read from
+  the file's metadata, marked as such. A video with no timestamps is given one.
 - Feature caches are read only through `features.reader`.
 - A recording's timestamps and breathing sensor are read only through
   `signal.read_table`, parquet or CSV by suffix only (no sniffing, no fallback name).

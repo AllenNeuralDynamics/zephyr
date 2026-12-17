@@ -65,6 +65,12 @@ export function makeTree(): Node {
             ),
             "2024-06": dir(Object.fromEntries(stems.map((s, i) => [`${s}.mp4`, video(180 + i * 37)]))),
             "2024-07": dir({ "812001_span1.mp4": video(240), "812001_span1_timestamps.csv": { kind: "file", size: 91_000 } }),
+            // One recording named as nothing else is: added with Add data.
+            "rig-b": dir({
+              "mouse A day1.avi": video(310),
+              "mouse A day1 frames.csv": { kind: "file", size: 77_000 },
+              "breathing.csv": { kind: "file", size: 640_000 },
+            }),
             "all-sessions": bigFolder(),
           }),
           models: dir({ "side-camera-v3.pt": { kind: "checkpoint", size: 48e6 }, "README.txt": { kind: "file", size: 1200 } }),

@@ -2,10 +2,10 @@
 // videos, the Events / Spans tabs, the marks and previous / next. Centre: the five counts,
 // the controls row, the traces and the overview. Right: the three distributions, the band
 // reset, the detector and its parameters.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { centreOn, TraceModel } from "@/lib/trace";
 import type { Labels, LabelTrace } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { blurField, cn, leaveField } from "@/lib/utils";
 import {
   addSpanHere,
   applyLive,
@@ -80,6 +80,7 @@ function Counts() {
 function Limit({ name, side }: { name: LimitName; side: 0 | 1 }) {
   const value = useLabels((s) => s.limits[name][side]);
   const [text, setText] = useState(value);
+  const reverting = useRef(false);
   useEffect(() => setText(value), [value]);
   const bad = text.trim() !== "" && !Number.isFinite(Number(text));
   const commit = () => {
@@ -100,11 +101,19 @@ function Limit({ name, side }: { name: LimitName; side: 0 | 1 }) {
       className={cn(field, "w-[38px] flex-none px-1 placeholder:text-faint/80")}
       value={text}
       onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-        else if (e.key === "Escape") setText(value);
+      onBlur={() => {
+        if (reverting.current) reverting.current = false;
+        else commit();
       }}
+      // Enter leaves the field and its blur commits; Escape puts the value back first.
+      onKeyDown={(e) =>
+        leaveField(e, {
+          revert: () => {
+            reverting.current = true;
+            setText(value);
+          },
+        })
+      }
     />
   );
 }
@@ -122,6 +131,7 @@ function Controls({ model }: { model: TraceModel | null }) {
           value={selectionLabel(video?.selection ?? null)}
           disabled={!video}
           onChange={(e) => video && void mark([video.key], SELECTIONS.find((s) => selectionLabel(s) === e.target.value) ?? null)}
+          onKeyDown={(e) => leaveField(e)}
         >
           {SELECTIONS.map((s) => (
             <option key={String(s)} value={selectionLabel(s)}>
@@ -320,7 +330,7 @@ export function Editor({ labels }: { labels: Labels }) {
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)_36px]">
         <Counts />
         <Controls model={model} />
-        <div className="relative min-h-0 min-w-0" data-tour="labels-tracks">
+        <div className="relative min-h-0 min-w-0" data-tour="labels-tracks" data-testid="labels-tracks" onPointerDownCapture={blurField}>
           {model && overview && name && videoKey ? (
             <LabelTracks
               key={videoKey}
@@ -341,7 +351,7 @@ export function Editor({ labels }: { labels: Labels }) {
             <div className="chrome grid h-full place-items-center text-dim">{videoKey ? "Reading the trace…" : "No video"}</div>
           )}
         </div>
-        <div className="chrome flex items-center border-t border-line px-[14px]">
+        <div className="chrome flex items-center border-t border-line px-[14px]" onPointerDownCapture={blurField}>
           <div className="min-w-0 flex-1">
             {model && overview && overview.key === videoKey ? <Overview key={videoKey} model={model} overview={overview} /> : null}
           </div>

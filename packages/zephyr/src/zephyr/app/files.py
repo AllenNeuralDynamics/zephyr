@@ -7,6 +7,7 @@ Hidden entries are left out; folders come first, in natural order.
 import os
 import stat
 import string
+import subprocess
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from ..clips import natural_key
@@ -59,6 +60,20 @@ def roots() -> list[str]:
             f"{c}:\\" for i, c in enumerate(string.ascii_uppercase) if mask >> i & 1
         ]
     return [Path(d).as_posix() for d in drives]
+
+
+def frame_rate(video: Path) -> float | None:
+    """The frame rate *video*'s metadata states (:func:`zephyr.video.probe_frame_rate`),
+    ``None`` when it states none or cannot be read: a value the app shows the user to
+    check before anything uses it, never one it uses itself."""
+    if not video.is_file():
+        raise ApiError(404, f"no video file {posix(video)}")
+    from ..video import probe_frame_rate
+
+    try:
+        return probe_frame_rate(video)
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return None
 
 
 def listing(folder: Path | None) -> dict:

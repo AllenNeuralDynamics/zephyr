@@ -353,6 +353,19 @@ export function createHandlers(state = new MockState()) {
       }),
     ),
 
+    http.get(
+      `${API}/files/frame-rate`,
+      guard(({ request }) => {
+        const path = new URL(request.url).searchParams.get("path") ?? "";
+        const bad = badPath(path) ?? (path ? null : "path: give a video");
+        if (bad) return err(400, bad);
+        const node = state.node(path);
+        if (!node || node.kind === "dir") return err(404, `no video file ${path}`);
+        // What ffprobe states of an NTSC camera's stream: 60000/1001.
+        return HttpResponse.json({ frame_rate: node.kind === "video" ? 60000 / 1001 : null });
+      }),
+    ),
+
     http.post(
       `${API}/project/open`,
       guard(async ({ request }) => {

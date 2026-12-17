@@ -42,6 +42,11 @@ export const trainTours = {
       title: "Edit as text",
       body: "The clip list as text, every setting of every clip. It is checked before it is saved.",
     },
+    {
+      anchor: "train-list-add-data",
+      title: "Add data",
+      body: "One recording by its files, for names no pattern fits: the video, its session, its sensor file, and its timestamps file or frame rate. Give an existing session to keep recordings together when the sessions are split.",
+    },
   ],
   "train-snout": [
     {

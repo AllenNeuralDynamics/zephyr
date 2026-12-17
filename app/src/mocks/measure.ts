@@ -264,6 +264,41 @@ export function measureHandlers(state: MockState) {
       return HttpResponse.json({ job: job.job });
     }),
 
+    http.post(`${API}/measure/sets/:name/clip`, async ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      const set = state.set(String(params.name));
+      if (!set) return err(404, "No such set");
+      const body = (await request.json()) as { video?: string; timestamps?: string; frame_rate?: number };
+      const video = body.video ?? "";
+      if (!video.startsWith("/") || video.split("/").includes("..")) return err(400, `video ${JSON.stringify(video)} must be an absolute path`);
+      if (!state.node(video)) return err(404, `no video file ${video}`);
+      const name = video.slice(video.lastIndexOf("/") + 1);
+      if (set.videos.some((v) => v.video === video)) return err(400, `${name} is in predictions/${set.name} already`, { reason: "listed" });
+      if (!!body.timestamps === !!body.frame_rate)
+        return err(400, `${name}: give its timestamps file or its frames per second`, body.timestamps ? {} : { reason: "no_timestamps", videos: [name] });
+      const job = state.startJob(`Reading the videos added to ${set.name}`, "annotate", `predictions/${set.name}/videos.toml --prepare`, {
+        steps: 3,
+        ms: 200,
+        onDone: () => {
+          set.videos.push({
+            key: keyOf(video),
+            stem: name.replace(/\.[^.]+$/, ""),
+            video,
+            placed: false,
+            by: null,
+            score: null,
+            box: null,
+            predicted: false,
+            has_qc: false,
+            ...rowTiming(!!body.frame_rate, 240),
+            ...(body.frame_rate ? { frame_rate: body.frame_rate } : {}),
+          } satisfies VideoRow);
+          state.summarise(set);
+        },
+      });
+      return HttpResponse.json({ job: job.job });
+    }),
+
     http.get(`${API}/measure/sets/:name/list`, ({ request, params }) => {
       if (!authed(request)) return err(401, "Open the link zephyr app printed");
       const set = state.set(String(params.name));

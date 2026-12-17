@@ -1,6 +1,7 @@
 import { MoreHorizontal } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSize } from "@/lib/useSize";
+import { AddDataDialog } from "@/components/AddData";
 import { AddVideosDialog } from "@/components/AddVideos";
 import { confirm } from "@/components/ConfirmDialog";
 import { ListEditor } from "@/components/ListEditor";
@@ -68,6 +69,7 @@ export function SetVideos({ setName }: { setName: string }) {
   const [set, setSet] = useState<MeasureSet | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [addingData, setAddingData] = useState(false);
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
@@ -120,6 +122,7 @@ export function SetVideos({ setName }: { setName: string }) {
 
   const onStarted = async (job: Job, folder: string) => {
     setAdding(false);
+    setAddingData(false);
     setBusy(true);
     store(FOLDER_KEY.measure + root, folder);
     try {
@@ -154,7 +157,7 @@ export function SetVideos({ setName }: { setName: string }) {
     }
   };
 
-  useSelectionKeys({ off: editing || adding || !set, set: setName, order, chosen: chosen.length, remove: () => void removeChosen() });
+  useSelectionKeys({ off: editing || adding || addingData || !set, set: setName, order, chosen: chosen.length, remove: () => void removeChosen() });
 
   const missing = set?.videos.some((v) => !v.placed) ?? false;
   const predicted = set?.videos.some((v) => v.predicted) ?? false;
@@ -199,6 +202,9 @@ export function SetVideos({ setName }: { setName: string }) {
           <Button disabled={!set || busy} onClick={() => setAdding(true)}>
             {busy ? "Adding videos…" : "Add videos"}
           </Button>
+          <Button data-tour="videos-add-data" disabled={!set || busy} onClick={() => setAddingData(true)} title="One video by its files, whatever its name">
+            Add data
+          </Button>
         </span>
         <Button
           variant="primary"
@@ -221,6 +227,7 @@ export function SetVideos({ setName }: { setName: string }) {
         <div />
       )}
       {set && <AddVideosDialog open={adding} onOpenChange={setAdding} set={set} start={start} onStarted={onStarted} />}
+      {set && <AddDataDialog open={addingData} onOpenChange={setAddingData} target={{ kind: "set", name: setName }} start={start} onStarted={onStarted} />}
     </section>
   );
 }

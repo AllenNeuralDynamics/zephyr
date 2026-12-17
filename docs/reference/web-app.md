@@ -53,6 +53,10 @@ on Windows, in a Remote Desktop session you disconnect from.
 | **Measure** | Videos, Snout, Breathing | measures breathing in your videos with a network you have: choose the videos and the network, place the snout crop, predict, and review each trace with its quality control |
 | **Train** | Videos, Snout, Labels, Split, Train, Results | trains a network on recordings with a breathing sensor: make a clip list, place its crops, check its breathing labels, split its sessions, train, read the scores, and hand the network to Measure |
 
+Both Videos steps also have **Add data**, to add one recording by picking its files
+when no name pattern fits it ([One recording at a
+time](../guides/your-data.md#one-recording-at-a-time)).
+
 A step opens once what it needs exists. The status bar shows the running step and opens
 its log, with **Copy command** (the same command for a terminal) and **Stop**. The API
 the browser uses is listed in `app/PLAN.md` ("The API contract").

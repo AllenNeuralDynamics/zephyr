@@ -1,5 +1,6 @@
 import { RotateCw, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AddDataDialog } from "@/components/AddData";
 import { confirm } from "@/components/ConfirmDialog";
 import { type EditorSource, ListEditor, trainListSource } from "@/components/ListEditor";
 import { Name } from "@/components/Name";
@@ -60,6 +61,7 @@ export function ListVideos({ name }: { name: string }) {
   const editing = useLists((s) => s.editing);
   const result = useLists((s) => s.checks[name]);
   const [adding, setAdding] = useState(false);
+  const [addingData, setAddingData] = useState(false);
   const [busy, setBusy] = useState<null | "add" | "check" | "prepare">(null);
   const [panel, setPanel] = useState(false);
   const alive = useRef(true);
@@ -109,6 +111,7 @@ export function ListVideos({ name }: { name: string }) {
 
   const onAdded = async (job: Job, folder: string) => {
     setAdding(false);
+    setAddingData(false);
     setBusy("add");
     store(FOLDER_KEY.train + root, folder);
     try {
@@ -147,7 +150,7 @@ export function ListVideos({ name }: { name: string }) {
     }
   };
 
-  useSelectionKeys({ off: editing || adding || !set, set: key, order, chosen: chosen.length, remove: removeChosen });
+  useSelectionKeys({ off: editing || adding || addingData || !set, set: key, order, chosen: chosen.length, remove: removeChosen });
 
   if (editing) {
     const base = trainListSource(name, {
@@ -224,6 +227,9 @@ export function ListVideos({ name }: { name: string }) {
         <Button disabled={!set || !!busy} onClick={() => setAdding(true)}>
           {busy === "add" ? "Adding videos…" : "Add videos"}
         </Button>
+        <Button data-tour="train-list-add-data" disabled={!set || !!busy} onClick={() => setAddingData(true)} title="One recording by its files, for a name no pattern fits">
+          Add data
+        </Button>
         <Button variant="primary" disabled={!set || set.total === 0} title="Place the snout crops" onClick={() => useApp.getState().go("train-snout")}>
           Continue
         </Button>
@@ -254,6 +260,15 @@ export function ListVideos({ name }: { name: string }) {
         <div />
       )}
       {set && <AddListVideos open={adding} onOpenChange={setAdding} set={set} start={start} onStarted={(job, folder) => void onAdded(job, folder)} />}
+      {set && (
+        <AddDataDialog
+          open={addingData}
+          onOpenChange={setAddingData}
+          target={{ kind: "list", name }}
+          start={start}
+          onStarted={(job, folder) => void onAdded(job, folder)}
+        />
+      )}
       {set && result && (
         <SidePanel open={panel}>
           <CheckPanel set={set} checks={checks} summary={result.summary} onClose={() => setPanel(false)} onPick={(k) => select(key, order, k)} />

@@ -136,6 +136,58 @@ describe("Labels: the detector", () => {
   });
 });
 
+describe("Labels: keys and fields", () => {
+  it("a key typed in a field stays there; Enter commits and leaves it, handing the keys back", async () => {
+    await openLabels();
+    const field = screen.getByLabelText("prominence_frac") as HTMLInputElement;
+    field.focus();
+    pointer.t = 12;
+    fireEvent.keyDown(field, { key: "x" });
+    expect(useLabels.getState().pending).toBeNull(); // the field's, not a span's
+    fireEvent.change(field, { target: { value: "0.3" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(document.activeElement).not.toBe(field);
+    expect(useLabels.getState().card!.params.prominence_frac).toBe("0.3");
+    await waitFor(() => expect(useLabels.getState().analysis!.detector.params.prominence_frac).toBe(0.3));
+    key("x");
+    expect(useLabels.getState().pending).toEqual({ t: 12, kind: "exclude" });
+  });
+
+  it("Escape puts a changed value back and leaves the field", async () => {
+    await openLabels();
+    const field = screen.getByLabelText("prominence_frac") as HTMLInputElement;
+    const was = field.value;
+    field.focus();
+    fireEvent.change(field, { target: { value: "0.5" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(document.activeElement).not.toBe(field);
+    expect(field.value).toBe(was);
+    expect(useLabels.getState().card!.params.prominence_frac).toBe(was);
+
+    const limit = screen.getByLabelText("raw min") as HTMLInputElement;
+    limit.focus();
+    fireEvent.change(limit, { target: { value: "7" } });
+    fireEvent.keyDown(limit, { key: "Escape" });
+    expect(document.activeElement).not.toBe(limit);
+    expect(limit.value).toBe("");
+    expect(useLabels.getState().limits.raw[0]).toBe("");
+  });
+
+  it("a press on the trace leaves the field, committing it as leaving it does", async () => {
+    await openLabels();
+    const limit = screen.getByLabelText("raw max") as HTMLInputElement;
+    limit.focus();
+    fireEvent.change(limit, { target: { value: "900" } });
+    fireEvent.pointerDown(screen.getByTestId("labels-tracks"));
+    expect(document.activeElement).not.toBe(limit);
+    expect(useLabels.getState().limits.raw[1]).toBe("900");
+    const mark = screen.getByLabelText("This video's mark");
+    mark.focus();
+    fireEvent.keyDown(mark, { key: "Enter" });
+    expect(document.activeElement).not.toBe(mark);
+  });
+});
+
 describe("Labels: save", () => {
   it("saves with Ctrl+S into the clip list", async () => {
     await openLabels();

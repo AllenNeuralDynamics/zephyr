@@ -114,6 +114,17 @@ thermistor = "sessions/2026-03-01/sniff.parquet"
 group = "2026-03-01"
 ```
 
+### One recording at a time
+
+A name pattern suits a folder whose files all follow one naming. For a recording that
+fits none (files named by hand, a one-off from another rig), the app's Videos step has
+**Add data**: pick the video, its session (by default the video's name, so it is a
+session of its own; give an existing one to keep it with that session's recordings
+when sessions are split), its sensor file, and its timestamps file or its frame rate.
+It writes one `[[clip]]` with every field given, as above. On a Measure set it asks only
+for the video and its timing. When the video's metadata states a frame rate, the field
+starts with it, marked "from the file": check it before you press **Add**.
+
 !!! tip "One list for a whole dataset"
     Put every session of a dataset in **one clip list**, each session its own group.
     Experiments then choose which sessions train and which are scored by group, so you
