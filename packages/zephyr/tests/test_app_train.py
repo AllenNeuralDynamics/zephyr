@@ -462,3 +462,20 @@ def test_train_routes_need_a_project(tmp_path):
             )
         response = client.get("/api/train/runs", headers={"Authorization": "Bearer no"})
         assert response.status_code == 401
+
+
+def test_a_trace_with_no_samples_or_a_bad_window_is_refused(tmp_path, monkeypatch):
+    project = Project.open(tmp_path / "project", create=True)
+    run = project.root / "runs" / "r"
+    run.mkdir(parents=True)
+    (run / "history.json").write_text("[]")
+    empty = {"time": [], "signal": [], "truth": None, "onset": None}
+    monkeypatch.setattr(Project, "scored_trace", lambda self, run, clip: empty)
+    url = f"/api/train/runs/{key_of(posix(run))}/trace"
+    with make_client(tmp_path, project) as client:
+        for bad in ("nan", "inf", "-inf"):
+            for name in ("t0", "t1"):
+                response = client.get(url, params={"clip": "c", name: bad})
+                assert response.status_code == 400, (name, bad, response.text)
+        response = client.get(url, params={"clip": "c"})
+        assert response.status_code == 404, response.text

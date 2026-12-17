@@ -231,28 +231,35 @@ class Labels:
         self.app, self.lists = state, lists
         self._guard = threading.Lock()
         self._drafts: dict[Path, Draft] = {}
+        self._making: dict[Path, threading.Lock] = {}
 
     def draft(self, name: str) -> Draft:
         """The list's draft: made the first time, read again when the list changed
-        on disk and nothing is unsaved."""
+        on disk and nothing is unsaved. One request at a time checks, makes and keeps
+        a list's draft, so two never each keep their own (losing the other's edits)."""
         path = self.lists.path(name).resolve()
         with self._guard:
-            draft = self._drafts.get(path)
-        if draft is not None:
-            with draft.lock:
-                if draft.stamp == _stamp(path) or draft.state.modified:
-                    return draft
-        try:
-            made = TuneState(path)
-        except ValueError as exc:
-            reason = "no_sensor" if "no labelled clips" in str(exc) else "invalid_list"
-            raise ApiError(400, f"{path.name}: {exc}", reason) from None
-        except OSError as exc:
-            raise ApiError(400, f"{path.name}: {exc}", "invalid_list") from None
-        draft = Draft(path, made, _stamp(path))
-        with self._guard:
-            self._drafts[path] = draft
-        return draft
+            making = self._making.setdefault(path, threading.Lock())
+        with making:
+            with self._guard:
+                draft = self._drafts.get(path)
+            if draft is not None:
+                with draft.lock:
+                    if draft.stamp == _stamp(path) or draft.state.modified:
+                        return draft
+            try:
+                made = TuneState(path)
+            except ValueError as exc:
+                reason = (
+                    "no_sensor" if "no labelled clips" in str(exc) else "invalid_list"
+                )
+                raise ApiError(400, f"{path.name}: {exc}", reason) from None
+            except OSError as exc:
+                raise ApiError(400, f"{path.name}: {exc}", "invalid_list") from None
+            draft = Draft(path, made, _stamp(path))
+            with self._guard:
+                self._drafts[path] = draft
+            return draft
 
     def forget(self, path: Path) -> None:
         with self._guard:

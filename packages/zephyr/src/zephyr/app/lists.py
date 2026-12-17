@@ -8,6 +8,8 @@ the frame ("Downsample to") are free. Its text is read and saved as a Measure se
 list is.
 """
 
+import os
+import shutil
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +39,7 @@ from .measure import (
     checked_glob,
     key_of,
     list_version,
+    plain_name,
     recording_of,
 )
 from .project import Project, preview_scan
@@ -54,13 +57,28 @@ MAX_TEXT = 8 * 1024 * 1024
 
 def list_name(name: str) -> str:
     """A list's name: its file ``<name>.toml`` at the project's root."""
-    if not NAME.match(name):
-        raise ApiError(
-            400,
-            f"list name {name!r}: 1 to 64 letters, digits, '.', '_' or '-', "
-            "starting and ending with a letter or digit",
-        )
-    return name
+    return plain_name(name, "list name")
+
+
+def add_in_one_write(
+    path: Path, batches: list[tuple[list[Path], bool]], rate: float | None
+) -> None:
+    """Append each batch's videos to the list *path* (``unlabelled`` or not) in one
+    write: every batch goes into a copy beside it, which replaces the list only when
+    all went in, so a failure leaves the list as it was. Call under the list's lock."""
+    from ..clips import update_clip_list
+
+    draft = path.with_name(f".{path.name}.adding.tmp")  # beside it: same relative paths
+    shutil.copy2(path, draft)
+    try:
+        for videos, unlabelled in batches:
+            if videos:
+                update_clip_list(
+                    draft, add=videos, unlabelled=unlabelled, frame_rate=rate
+                )
+        os.replace(draft, path)
+    finally:
+        draft.unlink(missing_ok=True)
 
 
 def footer_span(path: Path | None, column: str) -> float | None:
@@ -642,8 +660,6 @@ def lists_router(state: AppState, lists: Lists) -> APIRouter:
                     "no_timestamps",
                     videos=lacking,
                 )
-            from ..clips import update_clip_list
-
             # A video without its breathing file goes in unlabelled (``thermistor =
             # false``), as ``clips scan`` writes it; the rate, given, is every new one's.
             sensed = [
@@ -653,14 +669,11 @@ def lists_router(state: AppState, lists: Lists) -> APIRouter:
             ]
             rate = body.frame_rate if lacking else None
             try:
-                for videos, unlabelled in (
-                    (sensed, False),
-                    ([v for v in new if v not in sensed], True),
-                ):
-                    if videos:
-                        update_clip_list(
-                            path, add=videos, unlabelled=unlabelled, frame_rate=rate
-                        )
+                add_in_one_write(
+                    path,
+                    [(sensed, False), ([v for v in new if v not in sensed], True)],
+                    rate,
+                )
             except ValueError as exc:
                 raise ApiError(400, f"the list is unchanged: {exc}") from None
             lists.forget(path)

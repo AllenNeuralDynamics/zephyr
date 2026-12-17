@@ -239,3 +239,37 @@ def test_bulk_tools_metrics_and_suggestions(client):
 def test_unknown_videos_and_lists(client):
     assert client.get(f"{BASE}/videos/nope/analysis").status_code == 404
     assert client.get("/api/train/lists/other/labels").status_code == 404
+
+
+def test_a_draft_asked_for_at_once_is_made_once(tmp_path, monkeypatch):
+    """Two requests opening a list together share one draft: neither replaces the
+    other's (and its edits) with a draft of its own."""
+    import threading
+    import time
+    from types import SimpleNamespace
+
+    from zephyr.app import labels
+
+    path = tmp_path / "clips.toml"
+    path.write_text("")
+    made = []
+
+    class Slow:
+        def __init__(self, listed):
+            made.append(self)
+            time.sleep(0.3)
+            self.modified = False
+
+    monkeypatch.setattr(labels, "TuneState", Slow)
+    shelf = labels.Labels(None, SimpleNamespace(path=lambda name: path))
+    found = []
+    threads = [
+        threading.Thread(target=lambda: found.append(shelf.draft("clips")))
+        for _ in range(3)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    assert len(found) == 3 and len(made) == 1
+    assert all(d is found[0] for d in found)

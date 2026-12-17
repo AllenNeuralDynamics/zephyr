@@ -217,3 +217,33 @@ def test_fragments_is_null_for_a_video_the_browser_reads_whole(client, listed):
     found = client.get(url).json()
     assert found["fragments"] and found["init"][0] == 0
     assert client.get(url.replace("face_1", "face_2")).status_code == 404
+
+
+def test_fragments_reads_boxes_of_64_bit_sizes(tmp_path):
+    """A box may give its size in 64 bits (``size == 1``, a 16-byte header): its
+    payload starts after those 16 bytes."""
+    import struct
+
+    from _synthetic import HAS_FFMPEG
+
+    from zephyr.app.mp4 import fragments
+
+    if not HAS_FFMPEG:
+        pytest.skip("needs ffmpeg")
+    data = fragmented(tmp_path / "frag.mp4").read_bytes()
+    out, at = bytearray(), 0
+    while at < len(data):
+        size, kind = struct.unpack_from(">I4s", data, at)
+        payload = data[at + 8 : at + size]
+        if kind in (b"moov", b"moof", b"mdat"):
+            out += struct.pack(">I4sQ", 1, kind, len(payload) + 16) + payload
+        else:
+            out += data[at : at + size]
+        at += size
+    video = tmp_path / "large.mp4"
+    video.write_bytes(bytes(out))
+    found = fragments(video)
+    assert found is not None
+    pieces = found["fragments"]
+    assert [t for t, _, _ in pieces] == pytest.approx([0, 0.5, 1, 1.5, 2, 2.5])
+    assert all(out[s + 4 : s + 8] == b"moof" for _, s, _ in pieces)

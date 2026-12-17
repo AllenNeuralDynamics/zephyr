@@ -95,3 +95,38 @@ def test_add_and_remove_videos(client, data):
     assert every.status_code == 400
     unknown = client.post(f"{url}/videos/remove", json={"keys": ["nope"]})
     assert unknown.status_code == 404
+
+
+def test_videos_with_and_without_a_sensor_go_in_together_or_not_at_all(
+    client, data, monkeypatch
+):
+    from zephyr import clips
+
+    body = {"name": "clips", "folder": (data / "data").as_posix(), "glob": "*_1_*.mp4"}
+    finished(client, client.post("/api/train/lists", json=body))
+    path = client.zephyr.project.root / "clips.toml"
+    before = path.read_text()
+    names = sorted(p.name for p in path.parent.iterdir())
+    real, calls = clips.update_clip_list, []
+
+    def second_fails(*args, **kwargs):
+        calls.append(kwargs)
+        if len(calls) == 2:
+            raise ValueError("the second write")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(clips, "update_clip_list", second_fails)
+    paths = [
+        (data / "data" / "video_face_2_part_1.mp4").as_posix(),
+        (data / "more" / "video_face_3_part_1.mp4").as_posix(),
+    ]
+    refused = client.post("/api/train/lists/clips/videos", json={"paths": paths})
+    assert refused.status_code == 400 and "unchanged" in refused.json()["detail"]
+    assert path.read_text() == before
+    assert sorted(p.name for p in path.parent.iterdir()) == names  # no leftovers
+    monkeypatch.setattr(clips, "update_clip_list", real)
+    finished(
+        client, client.post("/api/train/lists/clips/videos", json={"paths": paths})
+    )
+    doc = tomllib.loads(path.read_text())
+    assert [c.get("thermistor", True) for c in doc["clip"]] == [True, True, False]

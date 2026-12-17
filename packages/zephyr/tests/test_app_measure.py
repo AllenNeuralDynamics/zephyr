@@ -2,6 +2,7 @@
 CPU): a set made from a folder of videos, its crops placed, predicted, its traces,
 crops, quality control and export."""
 
+import hashlib
 import io
 import json
 import os
@@ -531,6 +532,15 @@ def test_set_names_start_and_end_plainly_and_are_no_windows_device():
             measure.set_name(bad)
 
 
+def test_a_list_name_is_no_windows_device_either():
+    from zephyr.app.lists import list_name
+
+    assert list_name("console") == "console"
+    for bad in ("con", "NUL", "com1.toml", "Lpt9"):
+        with pytest.raises(measure.ApiError):
+            list_name(bad)
+
+
 def test_a_stem_is_a_plain_file_name():
     assert measure.checked_stem("video_face_1_part_1") == "video_face_1_part_1"
     for bad in ("", ".", "..", "a/b", "a\\b", "C:x", "a:b", "a\0b"):
@@ -596,3 +606,90 @@ def test_videos_are_added_to_a_set_and_taken_out_of_it(client, trained, tmp_path
     texts = [e["text"] for e in client.zephyr.log.since(0)[0]]
     assert f"Added 1 video(s) to mice: {bare.name}" in texts
     assert f"Took {bare.name} out of mice (the files are kept)" in texts
+
+
+def test_a_set_predicted_by_another_network_is_never_replaced(
+    client, trained, tmp_path
+):
+    folder = videos(trained, tmp_path / "videos")
+    make_set(client, trained, folder)
+    out = client.zephyr.project.predictions_dir / "mice"
+    best = trained / RUN / "best.pt"
+    record = {
+        "checkpoint": best.as_posix(),
+        "checkpoint_sha256": hashlib.sha256(best.read_bytes()).hexdigest(),
+    }
+    (out / measure.SETTINGS).write_text(json.dumps(record))
+    kept = out / f"{STEMS[0]}{measure.PREDICTION_SUFFIX}"
+    kept.write_bytes(b"")
+    other = tmp_path / "other.pt"
+    other.write_bytes(b"another network")
+    body = {
+        "name": "mice",
+        "folder": folder.as_posix(),
+        "checkpoint": other.as_posix(),
+        "replace": True,
+    }
+    crops = (out / measure.CROPS).read_text()
+    jobs = len(client.zephyr.jobs.all())
+    refused = client.post("/api/measure/sets", json=body)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["reason"] == "other_checkpoint"
+    assert refused.json()["checkpoint"] == best.as_posix()
+    assert len(client.zephyr.jobs.all()) == jobs  # nothing started
+    assert kept.exists() and json.loads((out / measure.SETTINGS).read_text()) == record
+    assert (out / measure.CROPS).read_text() == crops  # nothing written
+    same = tmp_path / "same.pt"  # the same network's bytes: its predictions stay good
+    shutil.copy(best, same)
+    finished(
+        client,
+        client.post("/api/measure/sets", json=body | {"checkpoint": same.as_posix()}),
+    )
+
+
+def test_an_excluded_video_is_in_the_set_to_add_and_to_take_out(
+    client, trained, tmp_path
+):
+    import tomlkit
+
+    folder = videos(trained, tmp_path / "videos")
+    make_set(client, trained, folder)
+    out = client.zephyr.project.predictions_dir / "mice"
+    keys = [v["key"] for v in client.get("/api/measure/sets/mice").json()["videos"]]
+    path = out / "videos.toml"
+    doc = tomlkit.parse(path.read_text())
+    doc["clip"][1]["selection"] = "exclude"
+    path.write_text(tomlkit.dumps(doc))
+    url = "/api/measure/sets/mice/videos"
+    jobs = len(client.zephyr.jobs.all())
+    again = client.post(url, json={"paths": [(folder / f"{STEMS[1]}.mp4").as_posix()]})
+    assert again.status_code == 400 and "already" in again.json()["detail"]
+    assert len(client.zephyr.jobs.all()) == jobs
+    removed = client.delete(f"{url}/{keys[1]}")
+    assert removed.status_code == 200, removed.text
+    listed = load(ClipList, path).resolve(include_excluded=True)
+    assert [c.video.stem for c in listed] == [STEMS[0]]
+
+
+def test_only_videos_without_timestamps_are_given_the_frame_rate(
+    client, trained, tmp_path
+):
+    folder = videos(trained, tmp_path / "videos")
+    make_set(client, trained, folder, glob=f"{STEMS[0]}.mp4")
+    bare = tmp_path / "bare" / "video_face_3_part_1.mp4"
+    bare.parent.mkdir()
+    shutil.copy(trained / "data" / bare.name, bare)  # no timestamps beside it
+    stamped = folder / f"{STEMS[1]}.mp4"
+    paths = [stamped.as_posix(), bare.as_posix()]
+    finished(
+        client,
+        client.post(
+            "/api/measure/sets/mice/videos", json={"paths": paths, "frame_rate": 60}
+        ),
+    )
+    out = client.zephyr.project.predictions_dir / "mice"
+    rates = {
+        c.video.stem: c.frame_rate
+        for c in load(ClipList, out / "videos.toml").resolve()
+    }
+    assert rates == {STEMS[0]: None, STEMS[1]: None, bare.stem: 60.0}

@@ -607,7 +607,7 @@ and bulk step.
 | Route | Does |
 | --- | --- |
 | `POST /measure/preview {folder, glob?, timestamps?}` | `{videos: {path, name, has_timestamps}[]}`; `glob` defaults to `*.mp4`; `timestamps` (default `{stem}.parquet`, `Derive().timestamps`) decides `has_timestamps`. A template outside the video's folder (absolute, `..`, starting `-`) or over fields other than `{stem}`/`{group}` is `400` |
-| `POST /measure/sets {name, folder, glob?, timestamps?, checkpoint, frame_rate?, replace?}` | starts `clips scan --checkpoint` then `annotate --prepare`; `{job: Job}`. A `timestamps` other than the default is passed as `clips scan --timestamps` unless `frame_rate` is given (then every video is on the rate). Exists and no `replace: true`: `409 reason: "set_exists"` |
+| `POST /measure/sets {name, folder, glob?, timestamps?, checkpoint, frame_rate?, replace?}` | starts `clips scan --checkpoint` then `annotate --prepare`; `{job: Job}`. A `timestamps` other than the default is passed as `clips scan --timestamps` unless `frame_rate` is given (then every video is on the rate). Exists and no `replace: true`: `409 reason: "set_exists"`. Its folder holds predictions of another checkpoint (`predictions.json`'s SHA-256 is not the new checkpoint's), replace or not: `409 reason: "other_checkpoint"` with `checkpoint` (the one recorded), nothing written or started; never with a confirming field (the predictions are kept): the set takes a new name |
 | `GET /measure/sets/{name}` | `MeasureSet` |
 | `GET /measure/sets/{name}/frames/{key}.png` | the recording's cached frame at the list's frame size, PNG |
 | `PUT /measure/sets/{name}/boxes/{key} {cx, cy}` | place the crop centred there (frame pixels), save the list; `VideoRow` |
@@ -771,7 +771,8 @@ Cancel is `POST /jobs/{id}/cancel`; a run's snippets are `GET /jobs/{id}/snippet
 
 Every ask-first reason is a `409` with `reason`; the UI asks with the numbers it
 carries and repeats the call with the confirming field: `not_a_project` (`create`),
-`set_exists` (`replace`; for a copy: another name), `predictions_exist` (`restart`),
+`set_exists` (`replace`; for a copy: another name), `other_checkpoint` (another name only:
+the other network's predictions are never deleted), `predictions_exist` (`restart`),
 `cache_space` (`confirm_cache`), `list_exists` (rename), `list_changed` (`overwrite`),
 `experiment_exists` (rename, or `replace` from the text editor), `experiment_changed`
 (`overwrite`), `runs_exist` (`restart`), `rescore` (`rescore`).
