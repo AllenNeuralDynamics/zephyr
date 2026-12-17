@@ -4,13 +4,14 @@
 import { useEffect, useRef } from "react";
 import type { LabelAnalysis } from "@/lib/types";
 import { HIST_MAX_HZ } from "./logic";
+import { alpha, THEME } from "@/lib/theme";
 
-const ACCENT = "rgba(108,196,255,0.78)";
-const POOR = "rgba(240,112,106,0.85)";
-const TEXT = "#E9ECEF";
-const FAINT = "#5B626A";
-const DIM = "#8A9199";
-const GRID = "#1D2024";
+const ACCENT = alpha(THEME.accent, 0.78);
+const POOR = alpha(THEME.poor, 0.85);
+const TEXT = THEME.text;
+const FAINT = THEME.faint;
+const DIM = THEME.dim;
+const GRID = THEME.raise;
 const MONO = "'IBM Plex Mono', ui-monospace, monospace";
 /** The plot's inset in its box: left, right, top (under the title), bottom (the ticks). */
 const INSET = { l: 8, r: 8, t: 30, b: 16 };
@@ -87,7 +88,7 @@ function Histogram({ title, edges, series, line, lineLabel, range, band, onBand 
     // the band behind the bars
     const b = live.current.band;
     if (b) {
-      g.fillStyle = "rgba(108,196,255,0.07)";
+      g.fillStyle = alpha(THEME.accent, 0.07);
       g.fillRect(x(b[0]), T, x(b[1]) - x(b[0]), B - T);
     }
     // bars: one per bin, square-edged
@@ -102,7 +103,7 @@ function Histogram({ title, edges, series, line, lineLabel, range, band, onBand 
         g.fillRect(a, y(c), Math.max(1, z - a - gap), B - y(c));
       }
     }
-    g.fillStyle = "#272B30";
+    g.fillStyle = THEME.line;
     g.fillRect(L, B, R - L, 1);
     // ticks
     g.font = `10px ${MONO}`;

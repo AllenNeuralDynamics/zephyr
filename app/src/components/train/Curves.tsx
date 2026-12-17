@@ -2,12 +2,13 @@
 // whole clips with the epoch best.pt came from, in two panels.
 import type { HistoryRow } from "@/lib/types";
 import { LineChart } from "./LineChart";
+import { THEME } from "@/lib/theme";
 
-const ACCENT = "#6CC4FF";
-const GOOD = "#4CC98A";
-const WARN = "#F2B950";
-const DIM = "#8A9199";
-const TEXT = "#E9ECEF";
+const ACCENT = THEME.accent;
+const GOOD = THEME.good;
+const WARN = THEME.warn;
+const DIM = THEME.dim;
+const TEXT = THEME.text;
 
 const val = (rows: HistoryRow[], key: string) =>
   rows.map((r) => (typeof r[key] === "number" && Number.isFinite(r[key]) ? (r[key] as number) : null));

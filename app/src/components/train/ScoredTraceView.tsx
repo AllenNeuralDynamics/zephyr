@@ -10,9 +10,10 @@ import { formatTime } from "@/lib/format";
 import type { ScoredTrace } from "@/lib/types";
 import { Select } from "./Field";
 import { LineChart } from "./LineChart";
+import { THEME } from "@/lib/theme";
 
-const ACCENT = "#6CC4FF";
-const DIM = "#8A9199";
+const ACCENT = THEME.accent;
+const DIM = THEME.dim;
 /** The windows offered, seconds; 0: the whole clip. */
 const SPANS = [10, 20, 60, 300, 0];
 

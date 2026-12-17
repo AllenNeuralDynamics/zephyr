@@ -18,18 +18,19 @@ import {
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { useEffect, useRef } from "react";
+import { alpha, THEME } from "@/lib/theme";
 
-const BG = "#0D0E10";
-const PANEL = "#15171A";
-const RAISE = "#1D2024";
-const LINE = "#272B30";
-const TEXT = "#E9ECEF";
-const DIM = "#8A9199";
-const FAINT = "#5B626A";
-const ACCENT = "#6CC4FF";
-const GOOD = "#4CC98A";
-const WARN = "#F2B950";
-const POOR = "#F0706A";
+const BG = THEME.bg;
+const PANEL = THEME.panel;
+const RAISE = THEME.raise;
+const LINE = THEME.line;
+const TEXT = THEME.text;
+const DIM = THEME.dim;
+const FAINT = THEME.faint;
+const ACCENT = THEME.accent;
+const GOOD = THEME.good;
+const WARN = THEME.warn;
+const POOR = THEME.poor;
 const MONO = "'IBM Plex Mono', ui-monospace, monospace";
 
 /** The legacy TOML mode, with table headers (`[preprocess]`, `[[clip]]`) told apart from `true` and dates. */
@@ -60,15 +61,15 @@ const theme = EditorView.theme(
     ".cm-line": { padding: "0 10px 0 6px" },
     ".cm-cursor, .cm-dropCursor": { borderLeftColor: ACCENT, borderLeftWidth: "1.5px" },
     "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
-      backgroundColor: "rgba(108,196,255,0.24)",
+      backgroundColor: alpha(THEME.accent, 0.24),
     },
-    ".cm-activeLine": { backgroundColor: "rgba(29,32,36,0.55)" },
+    ".cm-activeLine": { backgroundColor: alpha(THEME.raise, 0.55) },
     ".cm-gutters": { backgroundColor: PANEL, color: FAINT, border: "none", borderRight: `1px solid ${LINE}` },
     ".cm-lineNumbers .cm-gutterElement": { padding: "0 8px 0 10px", minWidth: "34px" },
     ".cm-activeLineGutter": { backgroundColor: RAISE, color: DIM },
-    ".cm-matchingBracket": { backgroundColor: "rgba(108,196,255,0.18)", outline: "none" },
-    ".cm-errorLine": { backgroundColor: "rgba(240,112,106,0.14)" },
-    ".cm-gutterElement.cm-errorGutter": { color: POOR, backgroundColor: "rgba(240,112,106,0.14)" },
+    ".cm-matchingBracket": { backgroundColor: alpha(THEME.accent, 0.18), outline: "none" },
+    ".cm-errorLine": { backgroundColor: alpha(THEME.poor, 0.14) },
+    ".cm-gutterElement.cm-errorGutter": { color: POOR, backgroundColor: alpha(THEME.poor, 0.14) },
   },
   { dark: true },
 );
