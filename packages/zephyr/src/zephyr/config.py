@@ -220,7 +220,7 @@ class EventsSource(_Model):
 
     Training (the onset head, rate balancing) and scoring both read them; see
     :mod:`zephyr.events`.  Set for a whole list with ``[events]`` or for one clip
-    with ``events = {...}`` next to its ``box`` (the app's Breathing step);
+    with ``events = {...}`` next to its ``box`` (the app's Labels step);
     without either, ``peak_detection`` with its defaults.
     """
 
@@ -252,7 +252,7 @@ class Clip(_Model):
     """One clip as written in a clip list; omitted fields are derived.
 
     Without a ``video`` the entry is a thermistor-only recording (e.g. a whole session):
-    it names its ``thermistor`` and has no timestamps or box. The app's Breathing step
+    it names its ``thermistor`` and has no timestamps or box. The app's Labels step
     and the corpus QC read such entries; everything that needs frames refuses
     them (:func:`require_videos`).
     """
@@ -280,14 +280,14 @@ class Clip(_Model):
     events: "EventsSource | None" = None
     """This clip's own detector, overriding the list's ``[events]``."""
     selection: Literal["include", "exclude"] | None = None
-    """Curation mark set on the app's Breathing step (or, for a whole recording, on
+    """Curation mark set on the app's Labels step (or, for a whole recording, on
     its Snout step).  ``"exclude"``: never use
     this video; it is left out of everything downstream (preprocessing, folds,
     training, scoring).  ``"include"`` is a note only; neither touches the clip's
     other settings."""
     reviewed: bool = False
     """Whether a person has confirmed ``selection`` (and the spans) on the app's
-    Breathing step; its suggestions never change a reviewed clip."""
+    Labels step; its suggestions never change a reviewed clip."""
     excluded: list[tuple[float, float]] = []
     """Spans ``[start, end]`` (seconds on the thermistor's clock) whose events are
     untrusted: nothing is scored there and no training window overlaps them."""

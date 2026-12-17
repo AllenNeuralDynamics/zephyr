@@ -1,4 +1,4 @@
-"""The label editor's numbers (``zephyr.app.label_view``), behind the app's Breathing
+"""The label editor's numbers (``zephyr.app.label_view``), behind the app's Labels
 step."""
 
 import numpy as np

@@ -1,4 +1,4 @@
-"""What the label editor draws: the numbers behind the Train path's Breathing step.
+"""What the label editor draws: the numbers behind the Train path's Labels step.
 
 :class:`zephyr.annotate_events.TuneState` holds the clips and their detectors; this
 module turns one clip of it into what the editor shows: the raw amplitude track, the
