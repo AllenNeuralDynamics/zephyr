@@ -496,7 +496,7 @@ def check_clip(clip: ResolvedClip, select_fs: float) -> ClipCheck:
                         "columns on the same clock?"
                     )
     if clip.video is not None and clip.box is None:
-        found.problems.append("no crop box: place one in `zephyr gui` (Boxes)")
+        found.problems.append("no crop box: place one in `zephyr app` (Snout)")
     return found
 
 

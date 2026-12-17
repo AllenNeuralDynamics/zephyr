@@ -2,10 +2,10 @@
 # session per animal (the documentation's tutorial downloads them into
 # data/vr-foraging/). Paths are relative to this file. Make your own with
 #   zephyr clips scan <dir> --glob '*_FaceCamera.mp4' -o <list.toml> --pattern ... --thermistor ...
-# and place the boxes in the app (`zephyr gui <list.toml> --page boxes`).
+# and place the boxes in the app (`zephyr app`, Snout).
 # A clip may choose its own breathing-event detector next to its box, e.g.
 #   events = { method = "adaptive_prominence", params = { prominence_frac = 0.3 } }
-# (written for you by the app's Breathing page). timestamps, thermistor and group
+# (written for you by the app's Breathing step). timestamps, thermistor and group
 # are derived from each video name by [derive]; give them explicitly when your files
 # are named otherwise.
 

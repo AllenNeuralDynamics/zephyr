@@ -6,8 +6,8 @@ parameters) can be picked per clip.  Events are never placed by hand, only stret
 to exclude are marked: saving writes each clip's ``events = {method, params}`` and
 ``excluded = [[start, end], ...]`` next to its ``box`` in the clip list.
 
-:class:`TuneState` is the logic of the app's Breathing page (``zephyr gui <list>
---page breathing``).
+:class:`TuneState` is the logic of the app's Breathing step (``zephyr app``, through
+:mod:`zephyr.app.labels`).
 
 CLI
 ---
@@ -558,7 +558,7 @@ class TuneState:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description="Give every clip the default detector (choosing one by hand is "
-        "the app's: zephyr gui <list> --page breathing)."
+        "the app's: zephyr app, Breathing)."
     )
     parser.add_argument("clips", type=Path, help="Clip list TOML file.")
     parser.add_argument(

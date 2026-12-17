@@ -526,7 +526,7 @@ def main(argv: list[str] | None = None) -> None:
     crop.add_argument(
         "--box-gui",
         action="store_true",
-        help="With --video: place the crop in the app's Boxes window (needs the ui "
+        help="With --video: place the crop in a crop window (needs the ui "
         "extra); prediction starts when it is closed.",
     )
     parser.add_argument(

@@ -55,7 +55,7 @@ def cache_key(clip: ResolvedClip, params: PreprocessParams) -> dict:
     if clip.video is None:
         raise ValueError(f"{clip.name} is thermistor only; features need its video")
     if clip.box is None:
-        raise ValueError(f"{clip.name} has no box; place it in `zephyr gui` (Boxes)")
+        raise ValueError(f"{clip.name} has no box; place it in `zephyr app` (Snout)")
     params = params.for_clip(clip)
     recipe = params.KEY_RETIRED | {
         k: v

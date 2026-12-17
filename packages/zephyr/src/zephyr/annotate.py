@@ -6,8 +6,9 @@ within it); ``o`` or a frame of its own gives a single clip its own. Boxes are w
 leaving the rest of the file untouched; an unplaced recording gets no box and
 preprocessing refuses it.
 
-Boxes are placed by hand in the app (``zephyr gui <list> --page boxes``,
-:mod:`zephyr.gui.boxes`); :class:`BoxState` is that page's logic.
+Boxes are placed by hand in the app (``zephyr app``, its Snout step, through
+:mod:`zephyr.app.lists` and :mod:`zephyr.app.measure`); :class:`BoxState` is that step's
+logic.
 
 CLI
 ---
@@ -588,7 +589,7 @@ def main(argv: list[str] | None = None) -> None:
         return
     parser = argparse.ArgumentParser(
         description="Cache a frame per clip, or box the rest from the boxes placed "
-        "(placing them by hand is the app's: zephyr gui <list> --page boxes)."
+        "(placing them by hand is the app's: zephyr app, Snout)."
     )
     parser.add_argument("clips", type=Path, help="Clip list TOML file.")
     parser.add_argument("--frame-dir", type=Path, default=Path("artifacts/frames"))
@@ -600,7 +601,7 @@ def main(argv: list[str] | None = None) -> None:
         "--auto",
         action="store_true",
         help="Box the unplaced recordings where the list's boxes match their cached "
-        "frame, and save (A in the app's Boxes page).",
+        "frame, and save (Auto on the app's Snout step).",
     )
     parser.add_argument("--min-score", type=float, default=AUTO_MIN_SCORE)
     parser.add_argument(

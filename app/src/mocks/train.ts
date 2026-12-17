@@ -1074,7 +1074,7 @@ export function trainHandlers(state: MockState) {
         used.forEach((v, i) => {
           const problems: string[] = [];
           if (i === 3) problems.push("the video has 3601 frames but its timestamps 3600 rows: one row per frame is needed");
-          if (!v.placed) problems.push("no crop box: place one in `zephyr gui` (Boxes)");
+          if (!v.placed) problems.push("no crop box: place one in `zephyr app` (Snout)");
           const folder = v.video.split("/").at(-2);
           const facts = `timestamps 3600 camera_hz 60.0 duration_s 59.98 frames ${i === 3 ? 3601 : 3600}${v.sensor ? " sensor_hz 500.0 overlap_s 59.98" : ""}`;
           output.push(`${problems.length ? "BAD" : "ok "} ${folder}/${v.stem}  [${v.group}]  ${facts}`);

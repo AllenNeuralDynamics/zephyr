@@ -202,7 +202,7 @@ describe("Train list helpers", () => {
       "ok  data/video_face_1_part_1  [1]  timestamps 600 camera_hz 30.0",
       "BAD data/video_face_2_part_1  [2]  timestamps 600",
       "      - thermistor /x/thermistor_2_part_1.parquet does not exist",
-      "      - no crop box: place one in `zephyr gui` (Boxes)",
+      "      - no crop box: place one in `zephyr app` (Snout)",
       "1 of 2 clip(s) ok",
     ]);
     expect(parsed.summary).toBe("1 of 2 clip(s) ok");
