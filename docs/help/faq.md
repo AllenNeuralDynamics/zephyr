@@ -9,7 +9,7 @@
 ??? question "Can I use a network trained on someone else's rig?"
     Yes, if your `[preprocess]` recipe matches the one it trained with: frame size, box
     size, `select_fs` and `output_fs`. `clips scan --checkpoint` writes a list with the
-    checkpoint's recipe, and the app's Predict → Videos places crops at its size. A
+    checkpoint's recipe, and the app's Measure path places crops at its size. A
     different camera angle or lighting can lower its accuracy: judge it with [quality
     control](../guides/quality-control.md), or fine-tune it on a few of your own
     labelled sessions (`init_from`).
@@ -49,8 +49,8 @@
 
 ??? question "Where do I place the crop box?"
     Over the nostrils and mouth, with some cheek and whisker pad around them, the same
-    size for every clip. Keep the eye out if you can. See [Place crop
-    boxes](../tutorial/boxes.md).
+    size for every clip. Keep the eye out if you can. See [Snout: place the
+    crops](../tutorial/boxes.md).
 
 ??? question "What does each score mean?"
     See [Scoring](../reference/scoring.md).

@@ -102,15 +102,18 @@ network chooses on its own validation clips.
 
 ## The workflow
 
+`zephyr app` serves the app ([The served app](reference/web-app.md)); every step runs
+a `zephyr` command, which you can also run yourself.
+
 | Step | In the app | Command |
 | --- | --- | --- |
-| List the videos and check their files | [Clips](tutorial/clips.md) | `zephyr clips scan`, `zephyr clips check` |
-| Place one crop box per recording | [Boxes](tutorial/boxes.md) | `zephyr annotate --prepare`, `--auto` |
-| Check the breathing events the network learns from | [Breathing](tutorial/breathing.md) | `zephyr annotate events --auto` |
-| Crop every clip into a feature cache | [Train](tutorial/train.md) | `zephyr preprocess` |
-| Split sessions, train and score | [Train](tutorial/train.md) | `zephyr run` |
-| Read the scores and traces | [Results](tutorial/results.md) | `zephyr evaluate` |
-| Predict and judge new videos | [Predict](tutorial/predict.md) | `zephyr predict`, `zephyr quality-control` |
+| List the videos and check their files | Train › [Videos](tutorial/clips.md) | `zephyr clips scan`, `zephyr clips check` |
+| Place one snout crop per recording | Train › [Snout](tutorial/boxes.md) | `zephyr annotate --prepare`, `--auto` |
+| Check the breathing events the network learns from | Train › [Labels](tutorial/breathing.md) | `zephyr annotate events --auto` |
+| Split sessions into an experiment | Train › [Split](tutorial/train.md) | an experiment file |
+| Crop every clip into a feature cache, train and score | Train › [Train](tutorial/train.md#train) | `zephyr preprocess`, `zephyr run` |
+| Read the scores and traces | Train › [Results](tutorial/results.md) | `zephyr evaluate` |
+| Measure and review new videos | Measure › [Videos, Snout, Breathing](tutorial/predict.md) | `zephyr predict --quality-control` |
 
 ## About
 

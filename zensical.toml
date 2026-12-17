@@ -2,7 +2,8 @@
 #   uvx zensical serve    # preview at http://localhost:8000
 #   uvx zensical build    # into site/
 # Pages are in docs/ (the theme override in docs/overrides/ is not published);
-# screenshots in docs/assets/screens/ come only from scripts/docs_screenshots.py.
+# screenshots in docs/assets/screens/ come only from scripts/docs_screenshots.py
+# (the served app, driven in a headless browser).
 
 [project]
 site_name = "Zephyr"
@@ -24,13 +25,13 @@ nav = [
   { "Installation" = "installation.md" },
   { "Tutorial" = [
     "tutorial/index.md",
-    { "1. Create a project" = "tutorial/project.md" },
-    { "2. List the clips" = "tutorial/clips.md" },
-    { "3. Place crop boxes" = "tutorial/boxes.md" },
-    { "4. Check the breathing labels" = "tutorial/breathing.md" },
-    { "5. Train a network" = "tutorial/train.md" },
-    { "6. Inspect the results" = "tutorial/results.md" },
-    { "7. Predict new videos" = "tutorial/predict.md" },
+    { "1. Open a project" = "tutorial/project.md" },
+    { "2. Videos" = "tutorial/clips.md" },
+    { "3. Snout" = "tutorial/boxes.md" },
+    { "4. Labels" = "tutorial/breathing.md" },
+    { "5. Split and Train" = "tutorial/train.md" },
+    { "6. Results" = "tutorial/results.md" },
+    { "7. Measure new videos" = "tutorial/predict.md" },
   ] },
   { "Guides" = [
     { "Preparing your own data" = "guides/your-data.md" },

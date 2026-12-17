@@ -16,10 +16,8 @@ but the UI, so the app is used locally or through `ssh -L`.
 v4, shadcn/ui (Radix), Zustand, lucide-react, uPlot, CodeMirror 6, vitest, MSW. Fonts
 bundled with `@fontsource` (no CDN: the server may be offline).
 
-**Design reference** (open in a browser; the data is made up): `design/shell-v3.html` is
-the approved look and layout; `design/shell-v4.html` replaces it for Welcome, Videos and
-Breathing; the Labels step is option B of `design/labels-options.html` (everything
-visible).
+**Design reference:** the app itself. The HTML mocks it was drawn from (`app/design/`)
+were removed with the desktop app; the Labels step keeps everything visible at once.
 
 ## Decisions (do not reopen)
 
@@ -66,7 +64,7 @@ visible).
   instruction and one primary button per screen. Detail goes in tooltips and panels
   that open on demand. The window never scrolls; only panel bodies do.
 
-## Theme tokens (from the approved mock)
+## Theme tokens (`src/index.css`)
 
 `bg #0D0E10`, `panel #15171A`, `raise #1D2024`, `line #272B30`, `text #E9ECEF`,
 `dim #8A9199`, `faint #5B626A`, `accent #6CC4FF` (text on accent `#07212F`),

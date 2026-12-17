@@ -106,7 +106,8 @@ control.
 | Read the scores and traces | Train: Results | `zephyr evaluate` |
 | Predict and judge new videos | Measure | `zephyr predict`, `zephyr quality-control` |
 
-The app only runs these commands, so anything done in it can be repeated from the
+Each screen has a guided tour of its controls (**Help › Tour of this screen**; `?` lists
+its keys). The app only runs these commands, so anything done in it can be repeated from the
 command line (its **Copy command** button gives the exact one). It runs on the machine
 with the videos and the GPU; from your desktop, open it through `ssh -L`. See [The
 served app](https://allenneuraldynamics.github.io/zephyr/reference/web-app/).

@@ -98,7 +98,7 @@ class BoxState:
     """The chosen geometry, plus where every recording's box currently sits.
 
     Boxes are stored in *target_size* coordinates -- the downsampled frame the
-    annotator placed them on.  Holds no Qt objects, so each
+    annotator placed them on.  Holds no UI objects, so each
     transition below is testable.
     """
 

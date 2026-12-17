@@ -2,8 +2,8 @@
 
 A React single-page app, served by the Python server `zephyr.app`
 (`packages/zephyr/src/zephyr/app/`). The user's guide is
-`docs/reference/web-app.md`; the design and the API contract are in
-[`PLAN.md`](PLAN.md); the approved mocks are in `design/`.
+`docs/reference/web-app.md` and the tours (below); the design and the API contract are
+in [`PLAN.md`](PLAN.md).
 
 React 19, TypeScript, Vite, Tailwind v4, shadcn/ui (Radix), Zustand, uPlot, CodeMirror 6,
 vitest.
@@ -39,7 +39,8 @@ npm run build    # into ../packages/zephyr/src/zephyr/app/static/
 All three run in CI. The build goes into the Python package's `static/`, which the
 server serves and the release wheel ships. It is gitignored: never commit it. Without
 it, the server answers every page with "front end not built". `npm run build:mock`
-builds the mock-served app into `dist-mock/` instead (for screenshots).
+builds the mock-served app into `dist-mock/` instead. The documentation's screenshots
+come from the real server only (`scripts/docs_screenshots.py`).
 
 ## Layout of `src/`
 

@@ -1,21 +1,32 @@
 # Tutorial
 
-This tutorial walks through a whole project in the app, from a folder of videos to a
-network that predicts breathing on animals it has never seen. Each step also shows the
-command the app runs, so you can do the same on a cluster.
+This tutorial walks through a whole project in the served app, `zephyr app`, from a
+folder of videos to a network that predicts breathing on animals it has never seen.
+Each page shows one step of the app and the commands it runs, so you can do the same on
+a cluster.
+
+The app has two paths through a project:
+
+- **Train** a network on recordings with a breathing sensor: **Videos**, **Snout**,
+  **Labels**, **Split**, **Train** and **Results**.
+- **Measure** breathing in new videos with that network (or any you have):
+  **Videos**, **Snout** and **Breathing**.
 
 You will:
 
-1. [create a project](project.md), a folder that holds everything you make;
-2. [list the clips](clips.md) and check that every file is there;
-3. [place a crop box](boxes.md) around each recording's snout;
+1. [open a project](project.md), a folder that holds everything you make;
+2. [list the videos](clips.md) and check that every file is there;
+3. [place the snout crop](boxes.md) of each recording;
 4. [check the breathing labels](breathing.md) the network learns from;
-5. [train a network](train.md) on some sessions and hold out others;
-6. [inspect the results](results.md) on the held-out sessions;
-7. [predict breathing](predict.md) on new videos, which have no sensor, and judge
-   the predictions.
+5. [split the sessions and train](train.md), holding out whole animals;
+6. [read the results](results.md) on the held-out sessions;
+7. [measure breathing in new videos](predict.md), which have no sensor, and read
+   their quality control.
 
-![The app's steps, each marked done, partly done or to do](../assets/screens/project-progress.webp){ .screen }
+!!! tip "The details are in the app"
+    These pages give the workflow. Every screen of the app has its own guided tour,
+    which shows its controls one at a time: it starts the first time you open the
+    screen, and **Help › Tour of this screen** replays it. `?` lists the screen's keys.
 
 ## Get the example data
 
@@ -75,13 +86,16 @@ camera or sensor.
 ## Open the app
 
 ```bash
-uv run zephyr gui
+uv run zephyr app
 ```
 
-The steps are listed on the left. Each is marked **✓** done, **◐** partly done or
-**○** to do, from what the project folder holds. Above the page are the project, the
-clip list every step works on, and **Next**, which lights up once a step is done.
-Below the page, a panel shows the command the page is running. **Log** shows its
-output, and **Copy command** copies the same command for a terminal.
+It prints a link and opens it in your browser; on another machine, see [The served
+app](../reference/web-app.md#on-another-machine). The steps of the path you are on are
+listed on the left, each marked done or to do from what the project folder holds. The
+status bar shows the running step; its log shows each command the app runs, with **Copy
+command** to run it in a terminal.
 
-[Start: create a project :octicons-arrow-right-24:](project.md){ .md-button .md-button--primary }
+The screenshots come from the small synthetic project that
+`scripts/docs_screenshots.py` makes, so they show the same screens on other data.
+
+[Start: open a project :octicons-arrow-right-24:](project.md){ .md-button .md-button--primary }

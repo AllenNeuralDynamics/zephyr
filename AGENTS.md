@@ -60,5 +60,6 @@ models; this file only says what must not be done.
   from the root; a change under `app/` also runs `npm run check && npm test && npm run
   build` there.
 - Update the relevant README, `docs/` page and this file in the same change. Screenshots
-  and the demo come only from `scripts/docs_screenshots.py` and `scripts/demo_media.sh`,
-  never mocked or hand-edited.
+  and the demo come only from `scripts/docs_screenshots.py` (the served app on its
+  synthetic project) and `scripts/demo_media.sh`, never mocked or hand-edited; the
+  docs describe the workflow and leave each screen's controls to its in-app tour.
