@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/shell/AppShell";
 import { pathKeep, timingText } from "@/components/VideoTable";
-import { rateOk, scaleOk } from "@/components/VideoSettings";
+import { scaleOk } from "@/components/VideoSettings";
+import { rateOk } from "@/lib/usePreview";
 import { nextSelection, useSelection } from "@/lib/selection";
 import type { VideoRow } from "@/lib/types";
 import { mockState } from "@/test/setup";

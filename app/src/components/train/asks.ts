@@ -45,11 +45,6 @@ function runList(runs: { label: string; status: string }[]): string {
 
 export type Mode = StartRun["mode"];
 
-/** The server's message of a refusal (`runs_outside`, `no_checkpoint`…), else *fallback*. */
-export function asksFailed(e: unknown, fallback: string): string {
-  return e instanceof ApiError ? e.detail : fallback;
-}
-
 /**
  * Smoke test, Run or Resume, answering each ask with the user: `runs_exist` (delete and
  * train again, or Resume instead for Run), `rescore` (resume scores finished runs again),

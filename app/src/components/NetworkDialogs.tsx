@@ -3,15 +3,15 @@ import { CheckpointPicker } from "@/components/CheckpointPicker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ApiError, copySet, planCopy } from "@/lib/api";
-import { formatCount } from "@/lib/format";
+import { ApiError, errorText, copySet, planCopy } from "@/lib/api";
+import { formatCount, sizeText } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { startNewSet } from "@/lib/measureNav";
 import { closeNetworkDialog, copyName, setNameProblem, useNetworkDialog } from "@/lib/network";
 import { checkpointLabel } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
 import type { CopyPlan } from "@/lib/types";
-import { CHECKPOINT_KEY, store } from "@/screens/Videos";
+import { CHECKPOINT_KEY, store } from "@/lib/stored";
 import { currentSet, useApp } from "@/store";
 
 /** The shell's network dialogs: Change network…, and a new project's network. */
@@ -28,8 +28,6 @@ export function NetworkDialogs() {
     </>
   );
 }
-
-const size = ([w, h]: readonly [number, number]) => `${w}×${h}`;
 
 /** What the copy keeps, in one line. */
 export function carryText(plan: CopyPlan): string {
@@ -66,7 +64,7 @@ function ChangeNetwork() {
         const label = now?.checkpoints.find((c) => c.path === checkpoint)?.label;
         setName(copyName(set.name, checkpoint, now?.sets.map((s) => s.name) ?? [], label));
       })
-      .catch((e) => live && setFailed(e instanceof ApiError ? e.detail : "Could not read the network"));
+      .catch((e) => live && setFailed(errorText(e, "Could not read the network")));
     return () => {
       live = false;
     };
@@ -96,7 +94,7 @@ function ChangeNetwork() {
       );
     } catch (e) {
       if (e instanceof ApiError && e.reason === "set_exists") setTaken(name);
-      else setFailed(e instanceof ApiError ? e.detail : "Could not make the set");
+      else setFailed(errorText(e, "Could not make the set"));
     } finally {
       setBusy(false);
     }
@@ -141,7 +139,7 @@ function ChangeNetwork() {
           <ul aria-label="What the new set holds" className="m-0 grid list-none gap-1 p-0 text-dim">
             <li>
               <span className="mono text-text">{formatCount(plan.videos)}</span> {plan.videos === 1 ? "video" : "videos"},
-              on {size(plan.frame[1])} frames with a {plan.crop[1]} px crop
+              on {sizeText(plan.frame[1])} frames with a {plan.crop[1]} px crop
             </li>
             <li className={plan.carry ? undefined : "text-warn"}>{carryText(plan)}</li>
             <li>Frame rates and timestamps come along. Nothing is predicted until you ask.</li>

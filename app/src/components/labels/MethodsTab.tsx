@@ -148,7 +148,7 @@ export function MethodsTab({ labels, metrics }: { labels: Labels; metrics: Label
         <Button size="sm" variant="ghost" title="Clear every span of the picked videos" onClick={() => void clearSpans("picked")}>
           Clear spans
         </Button>
-        <Button size="sm" variant="ghost" title="Remove the picked videos from the list (Del)" onClick={() => void removeVideos()}>
+        <Button size="sm" variant="ghost" title="Remove the picked videos from the list (Delete)" onClick={() => void removeVideos()}>
           Remove
         </Button>
         <span className="flex-1" />

@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { formatValue } from "@/lib/format";
 import type { Snippet } from "@/lib/types";
 import { LineChart } from "./LineChart";
+import { THEME } from "@/lib/theme";
 
-const ACCENT = "#6CC4FF";
-const DIM = "#8A9199";
+const ACCENT = THEME.accent;
+const DIM = THEME.dim;
 
 export function Snippets({ snippets }: { snippets: Snippet[] }) {
   const [at, setAt] = useState<number | null>(null); // null: the newest

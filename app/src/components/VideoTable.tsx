@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useSize } from "@/lib/useSize";
 import { formatTime, keepFor } from "@/lib/format";
 import type { Mods } from "@/lib/selection";
 import type { MeasureSet, VideoRow } from "@/lib/types";
@@ -36,17 +37,8 @@ export function VideoTable({
   onOpen: (v: VideoRow) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [h, setH] = useState(0);
   const [top, setTop] = useState(0);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setH(el.clientHeight);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const { h } = useSize(box);
   const a = Math.max(0, Math.floor(top / ROW) - 5);
   const b = Math.min(set.videos.length, Math.ceil((top + h) / ROW) + 5);
   const head = "px-2 text-[11.5px] text-faint";

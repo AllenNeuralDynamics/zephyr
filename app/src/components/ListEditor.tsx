@@ -3,7 +3,7 @@ import { confirm, type ConfirmOptions } from "@/components/ConfirmDialog";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError, checkFiles, readList, saveList } from "@/lib/api";
+import { ApiError, errorText, checkFiles, readList, saveList } from "@/lib/api";
 import { checkList, readTrainList, saveTrainList } from "@/lib/api/lists";
 import { runJob } from "@/lib/jobs";
 import { closeListEditor, isDirty, setDraft, useListEditor } from "@/lib/listDraft";
@@ -141,7 +141,7 @@ export function ListEditor(props: ListEditorProps) {
       setDraft(key, { text: got.text, base: got.text, version: got.version });
       if (alive.current) setError(null);
     } catch (e) {
-      if (alive.current) setError(e instanceof ApiError ? e.detail : `Could not read the ${src.current.what}`);
+      if (alive.current) setError(errorText(e, `Could not read the ${src.current.what}`));
     } finally {
       if (alive.current) setBusy(null);
     }
@@ -186,7 +186,7 @@ export function ListEditor(props: ListEditorProps) {
         if ((await confirm(s.replace.ask(e))) === "confirm") return save({ ...asked, replace: true });
         return;
       }
-      if (alive.current) setError(e instanceof ApiError ? e.detail : `Could not save the ${s.what}`);
+      if (alive.current) setError(errorText(e, `Could not save the ${s.what}`));
       return;
     }
     // Keep typing made while it saved: only what was sent becomes the base.
@@ -221,7 +221,7 @@ export function ListEditor(props: ListEditorProps) {
       useApp.getState().showJobLog(started.job.id);
       await runJob(started.job);
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not check the files");
+      useApp.getState().setNotice(errorText(e, "Could not check the files"));
     } finally {
       if (alive.current) setBusy(null);
     }

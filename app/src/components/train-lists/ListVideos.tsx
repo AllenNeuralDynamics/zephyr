@@ -1,20 +1,21 @@
-import { LayoutGrid, List as ListIcon, RotateCw, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RotateCw, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { confirm } from "@/components/ConfirmDialog";
 import { type EditorSource, ListEditor, trainListSource } from "@/components/ListEditor";
 import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { SidePanel } from "@/components/shell/SidePanel";
 import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError } from "@/lib/api";
+import { WhyDisabled } from "@/components/ui/tooltip";
+import { ViewToggle } from "@/components/ViewToggle";
+import { errorText } from "@/lib/api";
 import { checkList, prepareFrames, removeListVideos } from "@/lib/api/lists";
 import { formatCount } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { refreshProject } from "@/lib/project";
-import { clearSelection, type Mods, select, selectAll, selectedIn, setView, useSelection } from "@/lib/selection";
+import { FOLDER_KEY, store, stored } from "@/lib/stored";
+import { clearSelection, select, useSelectionKeys, useVideoSelection } from "@/lib/selection";
 import type { BoxSet, Job, TrainVideoRow } from "@/lib/types";
-import { cn, isTyping } from "@/lib/utils";
 import { useApp } from "@/store";
 import { openOnSnout, selectionKey, setCheck, useLists } from "@/stores/lists";
 import { AddListVideos } from "./AddListVideos";
@@ -23,7 +24,6 @@ import { TrainVideoGrid, TrainVideoTable } from "./ListViews";
 import { SensorMark } from "./SensorMark";
 import { refreshSoon, useBoxSet } from "./useBoxSet";
 
-const FOLDER_KEY = "zephyr.train-videos:";
 
 /** "12 videos, 10 with a sensor, 4 sessions" (recordings in use; excluded ones said apart). */
 function listLine(set: BoxSet): string {
@@ -72,11 +72,7 @@ export function ListVideos({ name }: { name: string }) {
 
   const key = selectionKey(name);
   const order = useMemo(() => set?.videos.map((v) => v.key) ?? [], [set]);
-  const selection = useSelection();
-  const chosen = useMemo(() => selectedIn(selection, key, order), [selection, key, order]);
-  const picked = useMemo(() => new Set(chosen), [chosen]);
-  const pick = useCallback((k: string, mods: Mods) => select(key, order, k, mods), [key, order]);
-  const all = chosen.length > 0 && chosen.length === order.length;
+  const { view, chosen, picked, pick, all } = useVideoSelection(key, order);
 
   const checks = useMemo(() => new Map<string, RowCheck | null>(set?.videos.map((v) => [v.key, rowCheck(result, v)]) ?? []), [set, result]);
   const refused = useMemo(() => set?.videos.filter((v) => (checks.get(v.key)?.files.length ?? 0) > 0) ?? [], [set, checks]);
@@ -101,7 +97,7 @@ export function ListVideos({ name }: { name: string }) {
       clearSelection();
       refreshSoon(0);
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not remove the videos");
+      useApp.getState().setNotice(errorText(e, "Could not remove the videos"));
     }
   };
   const removeOne = (v: TrainVideoRow) => void removeKeys([v.key], [v.stem]);
@@ -114,11 +110,7 @@ export function ListVideos({ name }: { name: string }) {
   const onAdded = async (job: Job, folder: string) => {
     setAdding(false);
     setBusy("add");
-    try {
-      localStorage.setItem(FOLDER_KEY + root, folder);
-    } catch {
-      // The dialog then starts at home next time.
-    }
+    store(FOLDER_KEY.train + root, folder);
     try {
       await runJob(job);
       await reload();
@@ -137,7 +129,7 @@ export function ListVideos({ name }: { name: string }) {
         if (now && set && set.videos.some((v) => (rowCheck(now, v)?.files.length ?? 0) > 0)) setPanel(true);
       }
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not check the files");
+      useApp.getState().setNotice(errorText(e, "Could not check the files"));
     } finally {
       if (alive.current) setBusy(null);
     }
@@ -149,27 +141,13 @@ export function ListVideos({ name }: { name: string }) {
       const job = await runJob((await prepareFrames(name)).job);
       if (job.state === "done") await reload();
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not read the frames");
+      useApp.getState().setNotice(errorText(e, "Could not read the frames"));
     } finally {
       if (alive.current) setBusy(null);
     }
   };
 
-  // Keys: Ctrl+A selects every video, Escape clears, Delete removes the selected.
-  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
-  keys.current = (e) => {
-    if (editing || adding || isTyping(e) || !set) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") selectAll(key, order);
-    else if (e.key === "Escape" && chosen.length) clearSelection();
-    else if ((e.key === "Delete" || e.key === "Backspace") && chosen.length) removeChosen();
-    else return;
-    e.preventDefault();
-  };
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keys.current(e);
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, []);
+  useSelectionKeys({ off: editing || adding || !set, set: key, order, chosen: chosen.length, remove: removeChosen });
 
   if (editing) {
     const base = trainListSource(name, {
@@ -192,12 +170,7 @@ export function ListVideos({ name }: { name: string }) {
     return <ListEditor source={source} />;
   }
 
-  let start: string | undefined;
-  try {
-    start = localStorage.getItem(FOLDER_KEY + root) ?? undefined;
-  } catch {
-    start = undefined;
-  }
+  const start = stored(FOLDER_KEY.train + root) ?? undefined;
   const toEdit = () => useLists.setState({ editing: true });
 
   return (
@@ -232,36 +205,13 @@ export function ListVideos({ name }: { name: string }) {
         )}
         <span className="flex-1" />
         {chosen.length > 0 && (
-          <Tooltip content={all ? "A list keeps one video at least" : null} side="bottom">
-            <span tabIndex={all ? 0 : undefined}>
-              <Button variant="danger" disabled={all} onClick={removeChosen} title="Take them out of the list (Delete)">
-                {chosen.length === 1 ? "Remove 1 video" : `Remove ${formatCount(chosen.length)} videos`}
-              </Button>
-            </span>
-          </Tooltip>
-        )}
-        <div role="radiogroup" aria-label="Show videos as" className="flex">
-          {(
-            [
-              ["grid", "Thumbnails", LayoutGrid],
-              ["list", "List", ListIcon],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <Button
-              key={id}
-              size="icon"
-              variant="ghost"
-              role="radio"
-              aria-checked={selection.view === id}
-              aria-label={label}
-              title={label}
-              className={cn(selection.view === id && "text-accent")}
-              onClick={() => setView(id)}
-            >
-              <Icon size={15} />
+          <WhyDisabled why={all ? "A list keeps one video at least" : null}>
+            <Button variant="danger" disabled={all} onClick={removeChosen} title="Take them out of the list (Delete)">
+              {chosen.length === 1 ? "Remove 1 video" : `Remove ${formatCount(chosen.length)} videos`}
             </Button>
-          ))}
-        </div>
+          </WhyDisabled>
+        )}
+        <ViewToggle />
         <Button size="icon" variant="ghost" aria-label="Reload" title="Read the list again, as saved on the server" onClick={() => void reload()}>
           <RotateCw size={14} />
         </Button>
@@ -295,7 +245,7 @@ export function ListVideos({ name }: { name: string }) {
           )}
         </div>
       ) : set ? (
-        selection.view === "list" ? (
+        view === "list" ? (
           <TrainVideoTable set={set} checks={checks} selected={picked} onPick={pick} onOpen={(v) => openOnSnout(v.key)} />
         ) : (
           <TrainVideoGrid set={set} checks={checks} selected={picked} onPick={pick} onOpen={(v) => openOnSnout(v.key)} onRemove={removeOne} />

@@ -1,26 +1,28 @@
-import { LayoutGrid, List as ListIcon, MoreHorizontal } from "lucide-react";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { MoreHorizontal } from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSize } from "@/lib/useSize";
 import { AddVideosDialog } from "@/components/AddVideos";
 import { confirm } from "@/components/ConfirmDialog";
 import { ListEditor } from "@/components/ListEditor";
 import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/tooltip";
+import { WhyDisabled } from "@/components/ui/tooltip";
 import { VideoTable } from "@/components/VideoTable";
+import { ViewToggle } from "@/components/ViewToggle";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ApiError, frameUrl, getSet, removeVideo, removeVideos } from "@/lib/api";
+import { errorText, frameUrl, getSet, removeVideo, removeVideos } from "@/lib/api";
 import { formatCount, keepFor } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { openListEditor, useListEditor } from "@/lib/listDraft";
 import { openVideo } from "@/lib/measureNav";
 import { refreshProject, summarise } from "@/lib/project";
-import { clearSelection, type Mods, select, selectAll, selectedIn, setView, useSelection } from "@/lib/selection";
+import { FOLDER_KEY, store, stored } from "@/lib/stored";
+import { clearSelection, type Mods, useSelectionKeys, useVideoSelection } from "@/lib/selection";
 import type { Job, MeasureSet, VideoRow } from "@/lib/types";
-import { cn, isTyping } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { type Step, useApp } from "@/store";
 
-const FOLDER_KEY = "zephyr.videos:";
 /** The grid's cards: at least this wide (CSS px), this far apart, this much text under the frame. */
 const CARD_MIN = 170;
 const GAP = 12;
@@ -86,7 +88,7 @@ export function SetVideos({ setName }: { setName: string }) {
   const load = useCallback(() => {
     return getSet(setName)
       .then(adopt)
-      .catch((e) => alive.current && setFailed(e instanceof ApiError ? e.detail : "Could not read the set"));
+      .catch((e) => alive.current && setFailed(errorText(e, "Could not read the set")));
   }, [setName, adopt]);
 
   useEffect(() => {
@@ -110,7 +112,7 @@ export function SetVideos({ setName }: { setName: string }) {
       try {
         adopt(await removeVideo(setName, v.key));
       } catch (e) {
-        useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not remove the video");
+        useApp.getState().setNotice(errorText(e, "Could not remove the video"));
       }
     },
     [setName, adopt],
@@ -119,11 +121,7 @@ export function SetVideos({ setName }: { setName: string }) {
   const onStarted = async (job: Job, folder: string) => {
     setAdding(false);
     setBusy(true);
-    try {
-      localStorage.setItem(FOLDER_KEY + root, folder);
-    } catch {
-      // The dialog then starts at the home folder next time.
-    }
+    store(FOLDER_KEY.measure + root, folder);
     try {
       const done = await runJob(job);
       if (done.state === "done") {
@@ -136,11 +134,7 @@ export function SetVideos({ setName }: { setName: string }) {
   };
 
   const order = useMemo(() => set?.videos.map((v) => v.key) ?? [], [set]);
-  const selection = useSelection();
-  const chosen = useMemo(() => selectedIn(selection, setName, order), [selection, setName, order]);
-  const picked = useMemo(() => new Set(chosen), [chosen]);
-  const pick = useCallback((key: string, mods: Mods) => select(setName, order, key, mods), [setName, order]);
-  const all = chosen.length > 0 && chosen.length === order.length;
+  const { view, chosen, picked, pick, all } = useVideoSelection(setName, order);
 
   const removeChosen = async () => {
     if (!chosen.length || all) return;
@@ -156,35 +150,16 @@ export function SetVideos({ setName }: { setName: string }) {
       adopt(await removeVideos(setName, chosen));
       clearSelection();
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not remove the videos");
+      useApp.getState().setNotice(errorText(e, "Could not remove the videos"));
     }
   };
 
-  // Keys: Ctrl+A selects every video, Escape clears, Delete removes the selected.
-  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
-  keys.current = (e) => {
-    if (editing || adding || isTyping(e) || !set) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") selectAll(setName, order);
-    else if (e.key === "Escape" && chosen.length) clearSelection();
-    else if ((e.key === "Delete" || e.key === "Backspace") && chosen.length) void removeChosen();
-    else return;
-    e.preventDefault();
-  };
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keys.current(e);
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, []);
+  useSelectionKeys({ off: editing || adding || !set, set: setName, order, chosen: chosen.length, remove: () => void removeChosen() });
 
   const missing = set?.videos.some((v) => !v.placed) ?? false;
   const predicted = set?.videos.some((v) => v.predicted) ?? false;
   const next: Step = missing || !predicted ? "snout" : "review";
-  let start: string | undefined;
-  try {
-    start = localStorage.getItem(FOLDER_KEY + root) ?? undefined;
-  } catch {
-    start = undefined;
-  }
+  const start = stored(FOLDER_KEY.measure + root) ?? undefined;
 
   if (editing)
     return (
@@ -210,36 +185,13 @@ export function SetVideos({ setName }: { setName: string }) {
         ))}
         <span className="flex-1" />
         {chosen.length > 0 && (
-          <Tooltip content={all ? "A set keeps one video at least" : null} side="bottom">
-            <span tabIndex={all ? 0 : undefined}>
-              <Button variant="danger" disabled={all} onClick={() => void removeChosen()} title="Take them out of the set (Delete)">
-                {chosen.length === 1 ? "Remove 1 video" : `Remove ${formatCount(chosen.length)} videos`}
-              </Button>
-            </span>
-          </Tooltip>
-        )}
-        <div role="radiogroup" aria-label="Show videos as" data-tour="videos-view" className="flex">
-          {(
-            [
-              ["grid", "Thumbnails", LayoutGrid],
-              ["list", "List", ListIcon],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <Button
-              key={id}
-              size="icon"
-              variant="ghost"
-              role="radio"
-              aria-checked={selection.view === id}
-              aria-label={label}
-              title={label}
-              className={cn(selection.view === id && "text-accent")}
-              onClick={() => setView(id)}
-            >
-              <Icon size={15} />
+          <WhyDisabled why={all ? "A set keeps one video at least" : null}>
+            <Button variant="danger" disabled={all} onClick={() => void removeChosen()} title="Take them out of the set (Delete)">
+              {chosen.length === 1 ? "Remove 1 video" : `Remove ${formatCount(chosen.length)} videos`}
             </Button>
-          ))}
-        </div>
+          </WhyDisabled>
+        )}
+        <ViewToggle tour="videos-view" />
         <span className="flex items-center gap-2.5" data-tour="videos-edit">
           <Button variant="ghost" onClick={openListEditor} title="The set's list of videos as text">
             Edit as text
@@ -260,7 +212,7 @@ export function SetVideos({ setName }: { setName: string }) {
       {failed ? (
         <div className="chrome grid place-items-center text-poor">{failed}</div>
       ) : set ? (
-        selection.view === "list" ? (
+        view === "list" ? (
           <VideoTable set={set} selected={picked} onPick={pick} onOpen={(v) => openVideo(v.key, stepFor(v))} />
         ) : (
           <VideoGrid set={set} onRemove={remove} selected={picked} onPick={pick} />
@@ -286,19 +238,10 @@ function VideoGrid({
   onPick: (key: string, mods: Mods) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
   const [top, setTop] = useState(0);
   const [menu, setMenu] = useState<string | null>(null);
 
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const size = useSize(box);
 
   const aspect = set.frame[0] / Math.max(1, set.frame[1]);
   const g = gridLayout(size.w, set.videos.length, aspect);

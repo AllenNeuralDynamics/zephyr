@@ -7,7 +7,7 @@ import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 
 /** "Ctrl+Shift+A" as its keys; "+" is a key of its own. */
-export const chordKeys = (chord: string) => (chord === "+" ? ["+"] : chord.split("+"));
+const chordKeys = (chord: string) => (chord === "+" ? ["+"] : chord.split("+"));
 
 function Keys({ s }: { s: Shortcut }) {
   return (

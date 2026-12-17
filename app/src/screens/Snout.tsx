@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSize } from "@/lib/useSize";
 import { confirm } from "@/components/ConfirmDialog";
 import { PredictAdvanced } from "@/components/PredictAdvanced";
 import { SidePanel } from "@/components/shell/SidePanel";
@@ -6,7 +7,7 @@ import { VideoSettings } from "@/components/VideoSettings";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError, autoBoxes, frameUrl, getSet, placeBox, predict, type PredictOptions, removeBox } from "@/lib/api";
+import { ApiError, errorText, autoBoxes, frameUrl, getSet, placeBox, predict, type PredictOptions, removeBox } from "@/lib/api";
 import { runJob } from "@/lib/jobs";
 import { clearFocus, focusIndex } from "@/lib/measureNav";
 import { formatBytes } from "@/lib/paths";
@@ -62,7 +63,6 @@ export function Snout() {
   const [failed, setFailed] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState<null | "auto" | "predict">(null);
-  const [stage, setStage] = useState({ w: 0, h: 0 });
   const [panel, setPanel] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -102,7 +102,7 @@ export function Snout() {
         const first = s.videos.findIndex((v) => !v.placed);
         setIndex(asked >= 0 ? asked : first < 0 ? 0 : first);
       })
-      .catch((e) => live && setFailed(e instanceof ApiError ? e.detail : "Could not read the set"));
+      .catch((e) => live && setFailed(errorText(e, "Could not read the set")));
     return () => {
       live = false;
     };
@@ -120,15 +120,7 @@ export function Snout() {
     useApp.getState().setHints([`${placed} of ${total} placed`, "Click to place, arrows to nudge, N for the next video"]);
   }, [set, placed, total]);
 
-  useLayoutEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const measure = () => setStage({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [setName, failed]);
+  const stage = useSize(stageRef, [setName, failed]);
 
   useEffect(() => {
     stripRef.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -149,7 +141,7 @@ export function Snout() {
         .catch((e) => {
           const back = confirmed.current.get(key);
           if (!pending.current.has(key) && back) replaceRow(back);
-          useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not save the crop");
+          useApp.getState().setNotice(errorText(e, "Could not save the crop"));
         })
         .finally(() => {
           inflight.current.delete(key);
@@ -200,7 +192,7 @@ export function Snout() {
     try {
       adopt(await autoBoxes(setName));
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not place the rest");
+      useApp.getState().setNotice(errorText(e, "Could not place the rest"));
     } finally {
       if (alive.current) setBusy(null);
     }
@@ -217,7 +209,7 @@ export function Snout() {
       if (job.state === "done") useApp.getState().go("review");
       else if (alive.current) adopt(await getSet(setName));
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not start the prediction");
+      useApp.getState().setNotice(errorText(e, "Could not start the prediction"));
     } finally {
       if (alive.current) setBusy(null);
     }

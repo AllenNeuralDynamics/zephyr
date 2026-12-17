@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import { type Naming, previewList } from "@/lib/api/lists";
 import type { TrainPreview } from "@/lib/types";
 import { DEFAULT_GLOB } from "@/lib/usePreview";
@@ -47,7 +47,7 @@ export function useTrainPreview(initial: NamingText = NO_NAMING) {
       .catch(
         (e) =>
           n === seq.current &&
-          setFound({ key, error: e instanceof ApiError ? e.detail : "Could not read this folder", reason: e instanceof ApiError ? e.reason : undefined }),
+          setFound({ key, error: errorText(e, "Could not read this folder"), reason: e instanceof ApiError ? e.reason : undefined }),
       );
   }, [folder, applied]);
 

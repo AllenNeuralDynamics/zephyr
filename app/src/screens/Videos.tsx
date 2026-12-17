@@ -1,46 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckpointPicker } from "@/components/CheckpointPicker";
 import { confirm } from "@/components/ConfirmDialog";
-import { FolderView, MAX_ROWS } from "@/components/FileBrowser";
+import { FolderView, MAX_ROWS, VIDEO_FOLDERS } from "@/components/FileBrowser";
+import { FilesField, FoundState, FpsField, MissingTimestamps, MoreRows } from "@/components/FolderFields";
 import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError, createSet, type CreateSet } from "@/lib/api";
+import { Tooltip, WhyDisabled } from "@/components/ui/tooltip";
+import { ApiError, errorText, createSet, type CreateSet } from "@/lib/api";
 import { formatCount, uniqueSetName } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { endNewSet, useMeasureNav } from "@/lib/measureNav";
 import { baseName } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
+import { CHECKPOINT_KEY, FOLDER_KEY, store, stored } from "@/lib/stored";
 import { ASK_ABOVE, DEFAULT_GLOB, DEFAULT_TIMESTAMPS, rateOk as fpsOk, usePreview } from "@/lib/usePreview";
 import { cn } from "@/lib/utils";
 import { currentSet, useApp } from "@/store";
 import { SetVideos } from "./SetVideos";
 
-const FOLDER_KEY = "zephyr.videos:";
-export const CHECKPOINT_KEY = "zephyr.checkpoint:";
 const GLOB_KEY = "zephyr.glob:";
 const TIMES_KEY = "zephyr.timestamps:";
-/** The inline folder view lists folders and videos only; the panel sums up the rest. */
-export const LISTED = ["dir", "video"] as const;
-/** Above this many videos, making the set is asked first. */
-
-export function stored(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-export function store(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Without storage the screen just starts from the defaults next time.
-  }
-}
 
 /**
  * The Videos step: the current set's videos, or (for a project without a set, or after
@@ -57,7 +38,7 @@ export function Videos() {
 function ChooseVideos({ canCancel }: { canCancel: boolean }) {
   const project = useApp((s) => s.project);
   const root = project?.root ?? "";
-  const [start] = useState(() => stored(FOLDER_KEY + root) ?? undefined);
+  const [start] = useState(() => stored(FOLDER_KEY.measure + root) ?? undefined);
   const preview = usePreview(stored(GLOB_KEY + root) ?? DEFAULT_GLOB, stored(TIMES_KEY + root) ?? DEFAULT_TIMESTAMPS);
   const { folder, showFolder, glob, setGlob, pattern, times, setTimes, timesPattern, pending, videos } = preview;
   const [fps, setFps] = useState("");
@@ -107,7 +88,7 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
       const answer = await confirm({ title: `Use all ${formatCount(videos.length)} videos?`, confirmLabel: "Use all" });
       if (answer !== "confirm") return;
     }
-    store(FOLDER_KEY + root, folder);
+    store(FOLDER_KEY.measure + root, folder);
     store(GLOB_KEY + root, pattern);
     store(TIMES_KEY + root, timesPattern);
     setBusy(true);
@@ -134,7 +115,7 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
       now.setSetName(name);
       now.go("snout");
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not make the set");
+      useApp.getState().setNotice(errorText(e, "Could not make the set"));
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -157,49 +138,23 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
             Cancel
           </Button>
         )}
-        <Tooltip content={busy ? null : why} side="bottom">
-          <span tabIndex={why && !busy ? 0 : undefined} data-tour="videos-use">
-            {primary}
-          </span>
-        </Tooltip>
+        <WhyDisabled why={busy ? null : why} tour="videos-use">
+          {primary}
+        </WhyDisabled>
       </Bar>
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_272px] gap-3 p-3">
-        <FolderView mode="folder" kinds={LISTED} start={start} onFolder={showFolder} autoFocus tour="videos-folder" />
+        <FolderView mode="folder" kinds={VIDEO_FOLDERS} start={start} onFolder={showFolder} autoFocus tour="videos-folder" />
         <aside aria-label="Found" data-tour="videos-found" className="chrome flex min-h-0 flex-col gap-3 rounded-md border border-line bg-panel p-3">
           <div className="grid gap-0.5">
-            {preview.error ? (
-              <span className="text-poor">{preview.error}</span>
-            ) : videos === null ? (
-              <span className="text-faint">…</span>
-            ) : n === 0 ? (
-              <span className="text-[15px] text-dim">{pattern === DEFAULT_GLOB ? "No videos here" : "No videos match"}</span>
-            ) : (
+            <FoundState error={preview.error} count={videos?.length ?? null} pattern={pattern}>
               <span className="text-[20px] leading-tight font-semibold">
                 <span className="mono">{formatCount(n)}</span> {n === 1 ? "video" : "videos"}
               </span>
-            )}
-            {missing > 0 && (
-              <Tooltip content="Their frame times are unknown: give the rate they were recorded at" side="left">
-                <span className="w-fit text-warn">
-                  <span className="mono">{missing}</span> without a timestamps file
-                </span>
-              </Tooltip>
-            )}
+            </FoundState>
+            {missing > 0 && <MissingTimestamps n={missing} />}
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2">
-            <label className="grid gap-1">
-              <Tooltip content="Which files of the folder are videos: * matches anything" side="left">
-                <span className="w-fit text-dim">Files</span>
-              </Tooltip>
-              <Input
-                className="mono"
-                aria-label="Files"
-                spellCheck={false}
-                value={glob}
-                placeholder={DEFAULT_GLOB}
-                onChange={(e) => setGlob(e.target.value)}
-              />
-            </label>
+            <FilesField value={glob} onChange={setGlob} />
             <label className="grid gap-1">
               <Tooltip content="Each video's timestamps file beside it: {stem} is the video's name" side="left">
                 <span className="w-fit text-dim">Timestamps</span>
@@ -214,21 +169,7 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
               />
             </label>
           </div>
-          {missing > 0 && (
-            <label className="grid gap-1">
-              <span className="text-dim">Frames per second</span>
-              <Input
-                className="mono w-[110px]"
-                inputMode="decimal"
-                required
-                aria-required
-                aria-invalid={fps.trim() !== "" && !rateOk}
-                value={fps}
-                placeholder="e.g. 60"
-                onChange={(e) => setFps(e.target.value)}
-              />
-            </label>
-          )}
+          {missing > 0 && <FpsField value={fps} onChange={setFps} ok={rateOk} />}
           <label className="grid gap-1" data-tour="videos-network">
             <span className="text-dim">Network</span>
             <CheckpointPicker
@@ -252,11 +193,7 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
                   <Name text={v.name} />
                 </li>
               ))}
-              {n > MAX_ROWS && (
-                <li className="flex h-[22px] items-center text-faint">
-                  and <span className="mono mx-1">{formatCount(n - MAX_ROWS)}</span> more
-                </li>
-              )}
+              <MoreRows total={n} />
             </ul>
           )}
         </aside>

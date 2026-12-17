@@ -6,7 +6,7 @@
 import { ChevronDown, FolderOpen } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { FileBrowser } from "@/components/FileBrowser";
-import { asksFailed, startScoring } from "@/components/train/asks";
+import { startScoring } from "@/components/train/asks";
 import { Curves } from "@/components/train/Curves";
 import { Select } from "@/components/train/Field";
 import { RunList, shortLabel } from "@/components/train/RunList";
@@ -17,7 +17,7 @@ import { useRunFollow } from "@/components/train/useRunFollow";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ApiError } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import { getRun, getScores, runIdOf } from "@/lib/api/train";
 import { formatValue } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
@@ -90,7 +90,7 @@ export function Results() {
     setScoresFailed(null);
     getScores(run.id, shownSource)
       .then((s) => live && setScores(s))
-      .catch((e) => live && (setScores(null), setScoresFailed(e instanceof ApiError ? e.detail : "Could not read the scores")));
+      .catch((e) => live && (setScores(null), setScoresFailed(errorText(e, "Could not read the scores"))));
     return () => {
       live = false;
     };
@@ -117,7 +117,7 @@ export function Results() {
       });
       if (job.state === "done") setSource(list ?? "test");
     } catch (e) {
-      useApp.getState().setNotice(asksFailed(e, "Could not score the run"));
+      useApp.getState().setNotice(errorText(e, "Could not score the run"));
     } finally {
       setBusy(false);
     }
@@ -130,7 +130,7 @@ export function Results() {
       if (!mine) useTrain.setState((s) => ({ extra: [...s.extra, found] }));
       choose(found.id);
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError && e.status === 404 ? `No run in ${path}` : asksFailed(e, "Could not read the run"));
+      useApp.getState().setNotice(e instanceof ApiError && e.status === 404 ? `No run in ${path}` : errorText(e, "Could not read the run"));
     }
   };
 

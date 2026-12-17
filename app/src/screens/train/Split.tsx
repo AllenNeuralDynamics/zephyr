@@ -21,8 +21,8 @@ import { ListEditor } from "@/components/ListEditor";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError } from "@/lib/api";
+import { Tooltip, WhyDisabled } from "@/components/ui/tooltip";
+import { ApiError, errorText } from "@/lib/api";
 import { getGroups } from "@/lib/api/lists";
 import { autoSplit, createExperiment } from "@/lib/api/train";
 import { refreshProject } from "@/lib/project";
@@ -84,7 +84,7 @@ export function Split() {
         const now = useTrain.getState().form;
         useTrain.setState({ form: now && now.list === list.name ? withGroups(now, names) : newForm(list.name, names) });
       })
-      .catch((e) => live && setFailed(e instanceof ApiError ? e.detail : "Could not read the list's sessions"));
+      .catch((e) => live && setFailed(errorText(e, "Could not read the list's sessions")));
     return () => {
       live = false;
     };
@@ -131,7 +131,7 @@ export function Split() {
       const auto = /^split-\d+$/.test(form.name) || !form.name;
       setForm({ sides, ...(auto ? { name: got.name } : {}) });
     } catch (e) {
-      setDrawFailed(e instanceof ApiError ? e.detail : "Could not draw the split");
+      setDrawFailed(errorText(e, "Could not draw the split"));
     } finally {
       setBusy(null);
     }
@@ -152,7 +152,7 @@ export function Split() {
       await Promise.all([loadTrain(), refreshProject()]);
     } catch (e) {
       if (e instanceof ApiError && e.reason === "experiment_exists") setTaken(form.name);
-      else setError(e instanceof ApiError ? e.detail : "Could not write the experiment");
+      else setError(errorText(e, "Could not write the experiment"));
     } finally {
       setBusy(null);
     }
@@ -241,13 +241,11 @@ export function Split() {
                     onChange={(v) => setForm({ draw: v ?? 0 })}
                   />
                 </Field>
-                <Tooltip content={splitProblem(form)} side="bottom">
-                  <span tabIndex={splitProblem(form) ? 0 : undefined}>
-                    <Button disabled={!!splitProblem(form) || !!busy} onClick={() => void draw()} title="Draw the sessions into these shares">
-                      <Shuffle size={13} /> Draw
-                    </Button>
-                  </span>
-                </Tooltip>
+                <WhyDisabled why={splitProblem(form)}>
+                  <Button disabled={!!splitProblem(form) || !!busy} onClick={() => void draw()} title="Draw the sessions into these shares">
+                    <Shuffle size={13} /> Draw
+                  </Button>
+                </WhyDisabled>
                 <span className="pb-1.5 text-[11.5px] text-faint">or click the sides</span>
                 {drawFailed && (
                   <span role="alert" className="pb-1.5 text-[11.5px] text-poor">

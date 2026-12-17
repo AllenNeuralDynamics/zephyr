@@ -5,7 +5,7 @@ import { useApp } from "@/store";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { Tooltip } from "./ui/tooltip";
+import { Tooltip, WhyDisabled } from "./ui/tooltip";
 
 const DEVICES: { id: Device; label: string }[] = [
   { id: "", label: "Auto" },
@@ -50,20 +50,18 @@ export function PredictAdvanced() {
             {DEVICES.map((d) => {
               const off = d.id === "cuda" && !cuda;
               return (
-                <Tooltip key={d.id} content={off ? "The server has no GPU" : null} side="bottom">
-                  <span tabIndex={off ? 0 : undefined}>
-                    <Button
-                      size="sm"
-                      role="radio"
-                      aria-checked={s.device === d.id}
-                      aria-pressed={s.device === d.id}
-                      disabled={off}
-                      onClick={() => usePredictSettings.setState({ device: d.id })}
-                    >
-                      {d.label}
-                    </Button>
-                  </span>
-                </Tooltip>
+                <WhyDisabled key={d.id} why={off ? "The server has no GPU" : null}>
+                  <Button
+                    size="sm"
+                    role="radio"
+                    aria-checked={s.device === d.id}
+                    aria-pressed={s.device === d.id}
+                    disabled={off}
+                    onClick={() => usePredictSettings.setState({ device: d.id })}
+                  >
+                    {d.label}
+                  </Button>
+                </WhyDisabled>
               );
             })}
           </div>

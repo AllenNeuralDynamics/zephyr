@@ -66,6 +66,11 @@ export class ApiError extends Error {
   }
 }
 
+/** The server's message of a refused request (an `ApiError`'s `detail`), else *fallback*. */
+export function errorText(e: unknown, fallback: string): string {
+  return e instanceof ApiError ? e.detail : fallback;
+}
+
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 function query(params: Query | undefined): string {

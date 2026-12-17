@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { uniqueSetName } from "./format";
 
 /** A set's name: its folder under `predictions/` (`measure.NAME` on the server). */
-export const SET_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$/;
+const SET_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$/;
 const DEVICES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
 /** Why *name* cannot be a new set's, or null. */

@@ -1,6 +1,6 @@
 import { ArrowUp, Box, ChevronDown, File, FileVideo, Folder } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, listFiles } from "@/lib/api";
+import { errorText, listFiles } from "@/lib/api";
 import { crumbs, formatBytes } from "@/lib/paths";
 import type { FileEntry, Listing } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,8 @@ const ICONS = { dir: Folder, video: FileVideo, checkpoint: Box, file: File } as 
 
 /** The most entries drawn at once; the rest are counted on one line. */
 export const MAX_ROWS = 300;
+/** What a "choose a folder of videos" view lists: folders and videos. */
+export const VIDEO_FOLDERS = ["dir", "video"] as const;
 
 /** Entries that can be highlighted: folders, and checkpoints in checkpoint mode. */
 function pickable(entry: FileEntry, mode: BrowseMode) {
@@ -92,7 +94,7 @@ export function FolderView({
       callbacks.current.onSelect?.(shown[i] ?? null);
     } catch (e) {
       if (n !== seq.current) return;
-      setError(e instanceof ApiError ? e.detail : "Could not list this folder");
+      setError(errorText(e, "Could not list this folder"));
       if (path) callbacks.current.onTyped?.(path);
     } finally {
       if (n === seq.current) setLoading(false);

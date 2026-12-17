@@ -2,7 +2,8 @@
 // a list made without a network, so its crop size and frame are free, with per-recording
 // tools (exclude, copy previous, parts and their own crop, input scale). Every change is saved to the list at once.
 import { Copy, Crosshair, Ban } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSize } from "@/lib/useSize";
 import { agreeToChange, type Change } from "@/components/train-lists/askFirst";
 import { centreBox, partOf, placed as placedRow, withRow } from "@/components/train-lists/boxes";
 import { CropSize, FrameMenu, nativeText } from "@/components/train-lists/CropControls";
@@ -13,8 +14,8 @@ import { clipName } from "@/components/train-lists/checks";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { SidePanel } from "@/components/shell/SidePanel";
 import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/tooltip";
-import { ApiError } from "@/lib/api";
+import { WhyDisabled } from "@/components/ui/tooltip";
+import { errorText } from "@/lib/api";
 import {
   autoTrainBoxes,
   copyPrevious,
@@ -66,7 +67,6 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
   const [part, setPart] = useState(0);
   const [busy, setBusy] = useState<null | "auto" | "prepare" | "change">(null);
   const [panel, setPanel] = useState(false);
-  const [stage, setStage] = useState({ w: 0, h: 0 });
   const [local, setLocal] = useState<BoxSet | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -101,7 +101,7 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
           const next = await fn();
           if (next && alive.current) take(next);
         } catch (e) {
-          useApp.getState().setNotice(e instanceof ApiError ? e.detail : fallback);
+          useApp.getState().setNotice(errorText(e, fallback));
           wishes.current.clear();
           if (alive.current) {
             setLocal(null);
@@ -145,15 +145,7 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
       ]);
   }, [shown, p?.box, row?.placed]);
 
-  useLayoutEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const measure = () => setStage({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [failed, set === null]);
+  const stage = useSize(stageRef, [failed, set === null]);
 
   useEffect(() => {
     stripRef.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -227,7 +219,7 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
       const job = await runJob((await prepareFrames(name)).job);
       if (job.state === "done") await reload();
     } catch (e) {
-      useApp.getState().setNotice(e instanceof ApiError ? e.detail : "Could not read the frames");
+      useApp.getState().setNotice(errorText(e, "Could not read the frames"));
     } finally {
       if (alive.current) setBusy(null);
     }
@@ -340,11 +332,9 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
         <Button variant="ghost" aria-pressed={panel} disabled={!row} title="The video's input scale and frame rate" onClick={() => setPanel((o) => !o)}>
           Settings
         </Button>
-        <Tooltip content={!done && shown && !byHand ? "Place one by hand first" : null} side="bottom">
-          <span tabIndex={!done && shown && !byHand ? 0 : undefined} data-tour="train-snout-primary">
-            {primary}
-          </span>
-        </Tooltip>
+        <WhyDisabled why={!done && shown && !byHand ? "Place one by hand first" : null} tour="train-snout-primary">
+          {primary}
+        </WhyDisabled>
       </Bar>
 
       <div className="chrome flex min-w-0 items-center gap-2 border-b border-line px-3 text-[11.5px]" data-tour="train-snout-tools">

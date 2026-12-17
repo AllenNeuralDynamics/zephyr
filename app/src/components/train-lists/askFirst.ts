@@ -5,7 +5,7 @@ import { confirm } from "@/components/ConfirmDialog";
 import type { BoxSet } from "@/lib/types";
 import { useTrain } from "@/stores/train";
 import { useLists } from "@/stores/lists";
-import { sizeText } from "./naming";
+import { sizeText } from "@/lib/format";
 
 export type Change = { kind: "size"; box: number } | { kind: "frame"; frame: [number, number] };
 

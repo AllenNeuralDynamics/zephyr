@@ -6,7 +6,7 @@ import { getTourSettings, putTourSettings } from "@/lib/api";
 import type { TourSettings } from "@/lib/types";
 import type { Screen } from "@/store";
 
-export const FIRST_LAUNCH: TourSettings = { offered: false, auto: true, seen: [] };
+const FIRST_LAUNCH: TourSettings = { offered: false, auto: true, seen: [] };
 
 type TourState = {
   /** Null until read (and when the server cannot say: then nothing starts by itself). */

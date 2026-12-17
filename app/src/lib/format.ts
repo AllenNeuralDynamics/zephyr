@@ -105,3 +105,6 @@ export function uniqueSetName(base: string, taken: readonly string[]): string {
     if (!used.has(name)) return name;
   }
 }
+
+/** A frame or crop size: "640 × 480". */
+export const sizeText = ([w, h]: readonly [number, number]) => `${w} × ${h}`;

@@ -25,7 +25,7 @@ const SETTLE_MS = 600;
 const GIVE_UP_MS = 15000;
 
 /** "Take a quick tour?": a card in the corner the first time the app opens, never a takeover. */
-export function TourOffer({ onTake, onSkip }: { onTake: () => void; onSkip: () => void }) {
+function TourOffer({ onTake, onSkip }: { onTake: () => void; onSkip: () => void }) {
   return (
     <div
       role="region"

@@ -34,6 +34,7 @@ import { COLOURS, LabelTracks } from "./LabelTracks";
 import { MARKER_MAX_WINDOW_S, SELECTIONS, selectionLabel, walkOrder } from "./logic";
 import { SpanTable } from "./SpanTable";
 import { VideoList } from "./VideoList";
+import { alpha, THEME } from "@/lib/theme";
 
 /** Where each video opens: the last window's length when markers show at it, else 10 s. */
 const lastSpan = { s: 10 };
@@ -154,7 +155,7 @@ function Overview({ model, overview }: { model: TraceModel; overview: LabelTrace
     () => (g: CanvasRenderingContext2D, w: number, h: number, d: number) => {
       for (const kind of ["exclude", "include"] as const)
         for (const [a, b] of spans?.[kind] ?? []) {
-          g.fillStyle = kind === "exclude" ? "rgba(242,185,80,0.28)" : "rgba(76,201,138,0.22)";
+          g.fillStyle = kind === "exclude" ? alpha(THEME.warn, 0.28) : alpha(THEME.good, 0.22);
           g.fillRect((a / d) * w, 3, Math.max(1.5, ((b - a) / d) * w), h - 6);
         }
       g.fillStyle = COLOURS.poor;

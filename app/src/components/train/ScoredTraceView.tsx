@@ -4,15 +4,16 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ApiError } from "@/lib/api";
+import { errorText } from "@/lib/api";
 import { getScoredTrace } from "@/lib/api/train";
 import { formatTime } from "@/lib/format";
 import type { ScoredTrace } from "@/lib/types";
 import { Select } from "./Field";
 import { LineChart } from "./LineChart";
+import { THEME } from "@/lib/theme";
 
-const ACCENT = "#6CC4FF";
-const DIM = "#8A9199";
+const ACCENT = THEME.accent;
+const DIM = THEME.dim;
 /** The windows offered, seconds; 0: the whole clip. */
 const SPANS = [10, 20, 60, 300, 0];
 
@@ -41,7 +42,7 @@ export function ScoredTraceView({ runId, clip }: { runId: string; clip: string |
     const view = span ? { t0, t1: t0 + span } : {};
     getScoredTrace(runId, clip, { px, ...view })
       .then((t) => live && setTrace(t))
-      .catch((e) => live && setFailed(e instanceof ApiError ? e.detail : "Could not read the trace"));
+      .catch((e) => live && setFailed(errorText(e, "Could not read the trace")));
     return () => {
       live = false;
     };

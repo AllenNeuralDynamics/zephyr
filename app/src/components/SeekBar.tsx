@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { centreOn, resizeView, selectView, spanView, type TraceModel } from "@/lib/trace";
 import { formatTime } from "@/lib/format";
 import type { Trace, Windows } from "@/lib/types";
+import { THEME } from "@/lib/theme";
 
 /**
  * The overview: the whole video's envelope, a thin `poor` strip under it for the flagged
@@ -46,7 +47,7 @@ export function SeekBar({
       if (!g || w <= 0) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, w, h);
-      g.fillStyle = "#15171A";
+      g.fillStyle = THEME.panel;
       g.beginPath();
       g.roundRect(0, 3, w, h - 6, 3);
       g.fill();
@@ -80,7 +81,7 @@ export function SeekBar({
         }
         g.stroke();
       }
-      g.fillStyle = "#F0706A";
+      g.fillStyle = THEME.poor;
       for (const win of windows?.windows ?? []) {
         if (!win.outside) continue;
         const x0 = (win.start / d) * w;

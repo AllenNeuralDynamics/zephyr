@@ -9,7 +9,7 @@ import { useListEditor } from "@/lib/listDraft";
 import { useNetworkDialog } from "@/lib/network";
 import type { HistoryRow, RunSummary } from "@/lib/types";
 import { TRAIN_EXPERIMENT, TRAIN_LIST } from "@/mocks/train";
-import { CHECKPOINT_KEY } from "@/screens/Videos";
+import { CHECKPOINT_KEY } from "@/lib/stored";
 import { mockState, server } from "@/test/setup";
 import { useApp } from "@/store";
 import { useTrain } from "@/stores/train";

@@ -5,7 +5,8 @@
 // Breathing screen's tracks (Tracks.tsx): one uPlot per track on the shared TraceModel,
 // redrawn together once per animation frame, the visible span fetched after the view has
 // been still for a moment. React never renders while panning or zooming.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useSize } from "@/lib/useSize";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { getLabelTrace } from "@/lib/api/labels";
@@ -16,6 +17,7 @@ import type { LabelTrace, Spans } from "@/lib/types";
 import type { Limits, LimitName } from "@/stores/labels";
 import { bindTrackPointer, PAD_X, timeAt } from "../trackPointer";
 import { HIST_MAX_HZ, labelCovers, labelFetch, rateBinsOf, seenRange, typedRange } from "./logic";
+import { alpha, THEME } from "@/lib/theme";
 
 type Track = "raw" | "proc" | "rate";
 type Kind = "exclude" | "include";
@@ -28,20 +30,20 @@ const EASE = 160;
 
 export const COLOURS = {
   raw: "#C9D1D9",
-  proc: "#6CC4FF",
-  inhale: "#4CC98A",
-  exhale: "#F0706A",
-  poor: "#F0706A",
+  proc: THEME.accent,
+  inhale: THEME.good,
+  exhale: THEME.poor,
+  poor: THEME.poor,
   amp: "#B79CFF",
-  exclude: "#F2B950",
-  include: "#4CC98A",
-  text: "#E9ECEF",
-  faint: "#5B626A",
-  dim: "#8A9199",
-  grid: "#1D2024",
-  accent: "#6CC4FF",
+  exclude: THEME.warn,
+  include: THEME.good,
+  text: THEME.text,
+  faint: THEME.faint,
+  dim: THEME.dim,
+  grid: THEME.raise,
+  accent: THEME.accent,
 };
-const SPAN_FILL: Record<Kind, string> = { exclude: "rgba(242,185,80,0.16)", include: "rgba(76,201,138,0.12)" };
+const SPAN_FILL: Record<Kind, string> = { exclude: alpha(THEME.warn, 0.16), include: alpha(THEME.good, 0.12) };
 const MONO = "'IBM Plex Mono', ui-monospace, monospace";
 const INCRS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
 const PAD_Y: Record<Track, [number, number]> = { raw: [20, 6], proc: [20, 6], rate: [20, 6] };
@@ -181,7 +183,7 @@ class LabelStack {
             space: 80,
             incrs: INCRS,
             grid: { show: false },
-            ticks: { stroke: "#272B30", width: 1, size: 3 },
+            ticks: { stroke: THEME.line, width: 1, size: 3 },
             values: (_u, splits, _i, _space, incr) => splits.map((v) => formatTick(v, incr)),
           },
           { show: false },
@@ -465,7 +467,7 @@ class LabelStack {
     const ctx = u.ctx;
     ctx.save();
     if (b > a) {
-      ctx.fillStyle = "rgba(108,196,255,0.07)";
+      ctx.fillStyle = alpha(THEME.accent, 0.07);
       ctx.fillRect(left, a, width, b - a);
     }
     ctx.strokeStyle = COLOURS.faint;
@@ -501,7 +503,7 @@ class LabelStack {
       2 * r,
     );
     for (const q of rects) {
-      ctx.fillStyle = "rgba(108,196,255,0.18)";
+      ctx.fillStyle = alpha(THEME.accent, 0.18);
       ctx.fillRect(q.x, q.y, q.w, q.h);
       ctx.fillStyle = COLOURS.accent;
       ctx.fillRect(q.x, q.y - 0.75 * r, q.w, 1.5 * r);
@@ -738,17 +740,8 @@ export function LabelTracks(props: LabelTracksProps) {
   const live = useRef<Live>({ band, spans, limits, pending });
   const handlers = useRef(props);
   handlers.current = props;
-  const [size, setSize] = useState({ w: 0, h: 0 });
 
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setSize((s) => (s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const size = useSize(box);
 
   const plotsH = Math.max(0, size.h - AXIS);
   const slots = layoutLabelTracks(plotsH);

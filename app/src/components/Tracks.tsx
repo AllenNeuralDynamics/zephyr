@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useSize } from "@/lib/useSize";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { getTrace } from "@/lib/api";
@@ -33,6 +34,7 @@ import { bindTrackPointer, PAD_X } from "./trackPointer";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Tooltip } from "./ui/tooltip";
+import { alpha, THEME } from "@/lib/theme";
 
 /** Bucket count of the whole-video trace the Breathing screen fetches first. */
 export const OVERVIEW_PX = 1600;
@@ -43,13 +45,13 @@ const EASE = 180;
 /** The time axis under the tracks (CSS px). */
 export const AXIS = 22;
 
-const ACCENT = "#6CC4FF";
-const GOOD = "#4CC98A";
-const POOR = "#F0706A";
-const TEXT = "#E9ECEF";
-const DIM = "#8A9199";
-const FAINT = "#5B626A";
-const GRID = "#1D2024";
+const ACCENT = THEME.accent;
+const GOOD = THEME.good;
+const POOR = THEME.poor;
+const TEXT = THEME.text;
+const DIM = THEME.dim;
+const FAINT = THEME.faint;
+const GRID = THEME.raise;
 const MONO = "'IBM Plex Mono', ui-monospace, monospace";
 const INCRS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
 /** Height of the strips marking windows beyond the good range (CSS px). */
@@ -154,7 +156,7 @@ class TrackStack {
         base("onset", {
           scales: { x: xScale, y: { auto: false, range: () => [0, 1.04] } },
           axes: [{ ...yGrid, splits: () => [0.5] }],
-          series: [{}, { stroke: GOOD, width: 1.2, fill: "rgba(76,201,138,0.15)", fillTo: 0, points: { show: false } }],
+          series: [{}, { stroke: GOOD, width: 1.2, fill: alpha(THEME.good, 0.15), fillTo: 0, points: { show: false } }],
           hooks: { draw: [(u) => this.threshold(u)] },
         }),
         [overview.t, overview.onset],
@@ -206,7 +208,7 @@ class TrackStack {
             space: 80,
             incrs: INCRS,
             grid: { show: false },
-            ticks: { stroke: "#272B30", width: 1, size: 3 },
+            ticks: { stroke: THEME.line, width: 1, size: 3 },
             values: (_u, splits, _i, _space, incr) => splits.map((v) => formatTick(v, incr)),
           },
           { show: false },
@@ -474,7 +476,7 @@ class TrackStack {
       u,
       this.rate,
       () => TEXT,
-      () => "rgba(233,236,239,0.16)",
+      () => alpha(THEME.text, 0.16),
     );
   }
 
@@ -492,7 +494,7 @@ class TrackStack {
       ctx.beginPath();
       ctx.rect(left, top, width, height);
       ctx.clip();
-      ctx.fillStyle = "rgba(76,201,138,0.10)";
+      ctx.fillStyle = alpha(THEME.good, 0.10);
       ctx.fillRect(left, a, width, b - a);
       ctx.restore();
     }
@@ -500,7 +502,7 @@ class TrackStack {
       u,
       w.windows,
       (b) => (b.outside ? POOR : ACCENT),
-      (b) => (b.outside ? "rgba(240,112,106,0.26)" : "rgba(108,196,255,0.18)"),
+      (b) => (b.outside ? alpha(THEME.poor, 0.26) : alpha(THEME.accent, 0.18)),
     );
     ctx.save();
     ctx.fillStyle = POOR;
@@ -585,17 +587,8 @@ export function Tracks(props: TracksProps) {
   const band = useRef<HTMLDivElement>(null);
   const stack = useRef<TrackStack | null>(null);
   const live = useRef<Live>({ marks, windows });
-  const [size, setSize] = useState({ w: 0, h: 0 });
 
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setSize((s) => (s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const size = useSize(box);
 
   const slots = layoutTracks(Math.max(0, size.h - AXIS), shown);
 

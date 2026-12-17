@@ -12,7 +12,7 @@ import {
   videos as videosText,
   walkOrder,
 } from "@/components/labels/logic";
-import { ApiError } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import {
   addLabelVideos,
   addSpan as addSpanApi,
@@ -132,14 +132,10 @@ const get = useLabels.getState;
 /** The band as the routes take it. */
 const bandQuery = (band = get().band): Band => ({ band_lo: band[0], band_hi: band[1] });
 
-function problem(e: unknown, fallback: string): string {
-  return e instanceof ApiError ? e.detail : fallback;
-}
-
 /** Say what went wrong in the status bar (in `poor`). */
 function fail(e: unknown, fallback: string) {
   if (e instanceof DOMException && e.name === "AbortError") return;
-  useApp.getState().setNotice(problem(e, fallback));
+  useApp.getState().setNotice(errorText(e, fallback));
 }
 
 function say(message: string) {
@@ -176,7 +172,7 @@ export async function loadLabels(name: string): Promise<void> {
     await openVideo(still ? key : (labels.videos[0]?.key ?? null), { force: true });
   } catch (e) {
     if (n !== loadSeq) return;
-    set({ failed: { detail: problem(e, "Could not read the labels"), reason: e instanceof ApiError ? e.reason : undefined } });
+    set({ failed: { detail: errorText(e, "Could not read the labels"), reason: e instanceof ApiError ? e.reason : undefined } });
   }
 }
 

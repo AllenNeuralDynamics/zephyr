@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { startNewSet } from "@/lib/measureNav";
 import { changeNetworkTo } from "@/lib/network";
-import { CHECKPOINT_KEY, store } from "@/screens/Videos";
+import { CHECKPOINT_KEY, store } from "@/lib/stored";
 import { resumeStep, useApp } from "@/store";
 
 /** A new set of videos measured with *checkpoint*: the Videos step, the network chosen. */
