@@ -22,6 +22,7 @@ from zephyr.predict import (
     SETTINGS,
     SUFFIX,
     crop_size,
+    csv_timestamps,
     main,
     read_checkpoint,
     select_clips,
@@ -211,6 +212,26 @@ class TrainedRunTests(unittest.TestCase):
         np.testing.assert_allclose(ours["signal"], theirs["signal"], atol=1e-5)
         np.testing.assert_array_equal(ours["frame"], theirs["frame"])
         np.testing.assert_allclose(ours["time"], theirs["time"] - 100.0)  # from 0 s
+
+    def test_one_video_falls_back_to_csv_timestamps_when_it_has_no_parquet(self):
+        video, out = self._bare_video("csv"), self.root / "predictions" / "csv"
+        times = pd.read_parquet(self.root / "data" / "video_face_1_part_1.parquet")
+        times[["Time"]].to_csv(video.with_suffix(".csv"), index=False)
+        self._video(video, out, "--box", "16", "8")
+        (clip,) = load(ClipList, out / f"video{RECORD}").resolve()
+        self.assertEqual(clip.timestamps, video.with_suffix(".csv").resolve())
+        ours = pd.read_parquet(out / f"video{SUFFIX}")
+        listed = self.root / "predictions" / "listed-csv"
+        self.predict(self.list, listed)  # the same video, box, on its parquet
+        theirs = pd.read_parquet(listed / f"video_face_1_part_1{SUFFIX}")
+        np.testing.assert_allclose(ours["signal"], theirs["signal"], atol=1e-5)
+        np.testing.assert_allclose(ours["time"], theirs["time"])  # the same clock
+        # parquet first, as always: with both, the list names neither (the default)
+        times[["Time"]].to_parquet(video.with_suffix(".parquet"))
+        self.assertIsNone(csv_timestamps(video, None))
+        self.assertIsNone(csv_timestamps(video.with_name("x.mp4"), None))  # neither
+        video.with_suffix(".parquet").unlink()
+        self.assertIsNone(csv_timestamps(video, 60.0))  # a frame rate wins
 
     def test_a_video_is_cropped_on_its_own_pixels_and_its_crop_kept(self):
         video, out = self._bare_video("native"), self.root / "predictions" / "native"

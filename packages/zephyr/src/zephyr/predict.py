@@ -351,6 +351,15 @@ def _write_list(doc, path: Path, video: Path) -> None:
     path.write_text(tomlkit.dumps(doc))
 
 
+def csv_timestamps(video: Path, frame_rate: float | None) -> Path | None:
+    """*video*'s ``{stem}.csv`` timestamps when it has no ``{stem}.parquet`` ones and
+    no *frame_rate*: parquet first, as always, then CSV (else None: the default)."""
+    if frame_rate is not None or video.with_suffix(".parquet").is_file():
+        return None
+    csv = video.with_suffix(".csv")
+    return csv.resolve() if csv.is_file() else None
+
+
 def write_video_list(
     path: Path,
     video: Path,
@@ -361,7 +370,8 @@ def write_video_list(
     box_size: int | None,
 ) -> None:
     """Write the one-clip list *path* that predicts *video* with *checkpoint*: its
-    recipe, the video on *frame_rate* (else its ``{stem}.parquet`` timestamps), and a
+    recipe, the video on *frame_rate* (else its ``{stem}.parquet`` timestamps, or
+    ``{stem}.csv`` when there is no parquet: :func:`csv_timestamps`), and a
     box at native-pixel *corner* (default: centred) of *box_size* native pixels,
     which becomes the checkpoint's crop (:func:`video_frame`)."""
     from .clips import EACH_VIDEO, checkpoint_recipe
@@ -396,6 +406,8 @@ def write_video_list(
     entry.add("video", Path(video).resolve().as_posix())
     if frame_rate is not None:
         entry.add("frame_rate", frame_rate)
+    if (csv := csv_timestamps(video, frame_rate)) is not None:
+        entry.add("timestamps", csv.as_posix())
     entry.add("thermistor", False)
     if frame != target:
         entry.add("frame", list(frame))
@@ -426,6 +438,8 @@ def reuse_video_list(source: Path, path: Path, video: Path, frame_rate) -> None:
             del entry[key]
     if frame_rate is not None:  # else the source's, if it has one
         entry["frame_rate"] = frame_rate
+    if (csv := csv_timestamps(video, entry.get("frame_rate"))) is not None:
+        entry["timestamps"] = csv.as_posix()
     _write_list(doc, path, video)
     print(f"{video.name}: the crop of {source} ({path.name})", flush=True)
 
@@ -494,8 +508,8 @@ def main(argv: list[str] | None = None) -> None:
         type=float,
         metavar="HZ",
         help="With --video: it has no timestamps, frame i is at i / HZ s (assumes "
-        "no dropped frames); default: its {stem}.parquet timestamps (CSV ones: "
-        "predict a list, clips scan --timestamps '{stem}.csv').",
+        "no dropped frames); default: its {stem}.parquet timestamps, else its "
+        "{stem}.csv ones.",
     )
     crop = parser.add_mutually_exclusive_group()
     crop.add_argument(
