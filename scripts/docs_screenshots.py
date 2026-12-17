@@ -39,6 +39,7 @@ import pandas as pd
 from PIL import Image
 
 VIEWPORT = {"width": 1440, "height": 900}
+HOST_SHOWN = "lab-workstation"
 QUALITY = 85
 """WebP quality: small UI text stays sharp, a screen is well under 100 kB."""
 FPS = 120
@@ -284,6 +285,16 @@ def shoot(server: Server, out: Path, recordings: Path) -> list[str]:
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport=VIEWPORT, device_scale_factor=1)
+
+        def neutral_host(route) -> None:
+            # The status bar shows the server's computer name; the published shots
+            # show a neutral one instead of the machine that made them.
+            response = route.fetch()
+            body = response.json()
+            body["host"] = HOST_SHOWN
+            route.fulfill(response=response, json=body)
+
+        page.route("**/api/session", neutral_host)
 
         def grab(name: str, settle: float = 2.0) -> None:
             page.mouse.move(VIEWPORT["width"] - 2, VIEWPORT["height"] - 2)

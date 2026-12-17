@@ -30,16 +30,17 @@ You will:
 
 ## Your recordings
 
-Zephyr does not care how you acquired your data. Per recording it needs three files:
+Zephyr does not care how you acquired your data. Per recording it reads up to three
+files:
 
-| File | What it holds |
-| --- | --- |
-| a **video** | anything `ffmpeg` decodes (`.mp4`, `.avi`, ...), from a fixed camera that sees the snout |
-| its **frame timestamps** | a parquet file with a column `Time`: seconds, one row per frame, in decode order |
-| a **breathing sensor** | a parquet file with columns `Time` (seconds) and `Signal`, inhale up, for example a nasal thermistor |
+| File | What it holds | Needed |
+| --- | --- | --- |
+| a **video** | anything `ffmpeg` decodes (`.mp4`, `.avi`, ...), from a fixed camera that sees the snout | always |
+| its **frame timestamps** | a parquet file with a column `Time`: seconds, one row per frame, in decode order | optional: give the video's frame rate instead |
+| a **breathing sensor** | a parquet file with columns `Time` (seconds) and `Signal`, inhale up, for example a nasal thermistor | to train and to score; not to measure |
 
 Both `Time` columns must be on the same clock. The names are yours. This tutorial uses
-a folder like this one, one session from each of six mice:
+a folder like this one, one session from each of six mice, with hardware timestamps:
 
 ```text
 recordings/
@@ -60,9 +61,11 @@ new-videos/                             # measured at the end: no sensor
 
 Two cases are common and both are fine:
 
-- **A video with no timestamps file.** Give its frame rate instead: the app asks for it
-  when it lists the videos. Frame *i* is then at *i* / rate seconds, which assumes the
-  camera dropped no frames.
+- **A video with no timestamps file.** Timestamps are optional: give the video's frame
+  rate instead, and the app asks for it when it lists the videos. Frame *i* is then at
+  *i* / rate seconds from the first frame, which assumes the camera dropped no frames.
+  To train against a sensor this way, the sensor's `Time` must also count from the
+  video's first frame; to only measure breathing, nothing else is needed.
 - **A video with no sensor.** It cannot be trained on or scored, but it can be
   measured: put it on the Measure path ([step 7](predict.md)).
 

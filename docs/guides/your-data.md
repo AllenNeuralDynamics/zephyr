@@ -6,12 +6,12 @@ how to lay them out so a clip list stays short. Once your files follow it, the
 
 ## What zephyr needs
 
-For each recording, three files:
+For each recording, up to three files:
 
 | File | Format | Notes |
 | --- | --- | --- |
 | **Video** | anything `ffmpeg` decodes (`.mp4`, `.avi`, ...) | A fixed camera that sees the animal's snout. Gray or colour; it is converted to gray. |
-| **Frame timestamps** | `.parquet`, a float column `Time` in seconds | One row per frame, in decode order, increasing. |
+| **Frame timestamps** (optional) | `.parquet`, a float column `Time` in seconds | One row per frame, in decode order, increasing. Without it, give the video's frame rate ([below](#timestamps-from-the-video)). |
 | **Breathing reference** | `.parquet`, float columns `Time` (seconds) and `Signal` | A thermistor or any other breathing sensor. Leave it out for videos you only want predictions on. |
 
 ## Rules the files must follow
@@ -25,8 +25,8 @@ Each rule is checked, and each error names the clip it failed on. `zephyr clips 
     cover. Zephyr cannot synchronise them for you.
 
 **Every frame has a timestamp.**
-:   A video whose decoded frame count differs from its number of timestamp rows is
-    refused. With no hardware timestamps, write the video's own (see
+:   When a video has a timestamps file, a decoded frame count that differs from its
+    number of rows is refused. A video without one is given a frame rate instead (see
     [below](#timestamps-from-the-video)).
 
 **Inhale is up.**
