@@ -14,12 +14,12 @@ data) to start from.
 ## 1. Make a clip list
 
 ```bash
-uv run zephyr clips scan recordings --glob '*.mp4' \
+zephyr clips scan recordings --glob '*.mp4' \
     --target-size 360 270 -o my_clips.toml \
     --pattern '(?P<group>.+)' \
     --timestamps '{stem}_timestamps.parquet' \
     --thermistor '{stem}_thermistor.parquet'
-uv run zephyr clips check my_clips.toml
+zephyr clips check my_clips.toml
 ```
 
 The scan checks that every derived file exists, so a folder of videos without sensors
@@ -30,9 +30,9 @@ become the list's `[derive]`.
 ## 2. Place the boxes
 
 ```bash
-uv run zephyr annotate my_clips.toml --prepare --frame-dir frames   # one frame per clip
-uv run zephyr app .                                                 # place a few by hand (Train, Snout)
-uv run zephyr annotate my_clips.toml --auto --frame-dir frames      # match the rest
+zephyr annotate my_clips.toml --prepare --frame-dir frames   # one frame per clip
+zephyr app .                                                 # place a few by hand (Train, Snout)
+zephyr annotate my_clips.toml --auto --frame-dir frames      # match the rest
 ```
 
 The app reads frames from a `frames/` folder beside the list.
@@ -40,14 +40,14 @@ The app reads frames from a `frames/` folder beside the list.
 ## 3. Choose the breathing events
 
 ```bash
-uv run zephyr annotate events my_clips.toml --auto   # the default detector for every clip
-uv run zephyr app .                                  # optional: check and mark by hand (Train, Labels)
+zephyr annotate events my_clips.toml --auto   # the default detector for every clip
+zephyr app .                                  # optional: check and mark by hand (Train, Labels)
 ```
 
 ## 4. Preprocess
 
 ```bash
-uv run zephyr preprocess my_clips.toml --cache features
+zephyr preprocess my_clips.toml --cache features
 ```
 
 This takes about one to two minutes per clip on CPU. Clips are processed in parallel
@@ -56,8 +56,8 @@ This takes about one to two minutes per clip on CPU. Clips are processed in para
 ## 5. Train and score
 
 ```bash
-uv run zephyr run my_experiment.toml --smoke    # 1 epoch of 2 steps: check the plumbing
-uv run zephyr run my_experiment.toml
+zephyr run my_experiment.toml --smoke    # 1 epoch of 2 steps: check the plumbing
+zephyr run my_experiment.toml
 ```
 
 `my_experiment.toml` is a copy of `examples/experiment.toml` with its clip list,
@@ -68,7 +68,7 @@ test groups into `evaluation.json`. See [Output files](../reference/outputs.md).
 ## 6. Score a checkpoint on more clips
 
 ```bash
-uv run zephyr evaluate --checkpoint runs/example/fold/seed-42/best.pt \
+zephyr evaluate --checkpoint runs/example/fold/seed-42/best.pt \
     --clips new-animals.toml --cache features --out new-animals.json
 ```
 
@@ -79,10 +79,10 @@ sensor, so the videos need not be on the machine once cached.
 ## 7. Predict new videos
 
 ```bash
-uv run zephyr clips scan D:/new-videos --glob '*.mp4' -o new.toml --checkpoint best.pt
-uv run zephyr annotate new.toml --prepare --frame-dir frames
-uv run zephyr annotate new.toml --auto --frame-dir frames --checkpoint best.pt
-uv run zephyr predict --checkpoint best.pt --clips new.toml --out predictions/new
+zephyr clips scan D:/new-videos --glob '*.mp4' -o new.toml --checkpoint best.pt
+zephyr annotate new.toml --prepare --frame-dir frames
+zephyr annotate new.toml --auto --frame-dir frames --checkpoint best.pt
+zephyr predict --checkpoint best.pt --clips new.toml --out predictions/new
 ```
 
 `clips scan --checkpoint` writes a list for that network: its `[preprocess]`, no
@@ -94,7 +94,7 @@ One video needs only one command. `--frame-rate` stands in for timestamps, and t
 is given in the video's own pixels (to place it on a frame, use the app's Snout step):
 
 ```bash
-uv run zephyr predict --checkpoint best.pt --video session.mp4 --frame-rate 240 \
+zephyr predict --checkpoint best.pt --video session.mp4 --frame-rate 240 \
     --box 410 120 --out predictions/session
 ```
 
@@ -113,7 +113,7 @@ takes about 2.5 minutes on a machine with 32 CPU threads and a GPU.
 ## Editor support
 
 ```bash
-uv run zephyr schema schemas/
+zephyr schema schemas/
 ```
 
 writes JSON schemas of clip lists and experiments. Point your editor's TOML extension at

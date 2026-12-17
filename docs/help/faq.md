@@ -43,8 +43,9 @@
 
 ??? question "Can I run zephyr on a cluster?"
     Yes. Everything but placing boxes and choosing detectors runs headless. Install
-    without the `app` extra, and use the commands the app shows under **Copy command**.
-    See [Working across machines](../guides/machines.md).
+    without the `app` extra ([Installation](../installation.md#headless-machines-and-clusters)),
+    and use the commands the app shows under **Copy command**. See [Working across
+    machines](../guides/machines.md).
 
 ??? question "Where do I place the crop box?"
     Over the nostrils and mouth, with some cheek and whisker pad around them, the same

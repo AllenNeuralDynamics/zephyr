@@ -10,6 +10,7 @@ the complete list.
 
 CLI
 ---
+    zephyr --version
     zephyr app [<project folder>] [--host 127.0.0.1] [--port 8000] [--no-browser]
     zephyr clips scan <dir> --glob <pattern> -o <list.toml>
     zephyr clips check <list.toml>
@@ -29,6 +30,7 @@ from pydantic_settings import (
     BaseSettings,
     CliApp,
     CliSubCommand,
+    CliToggleFlag,
     CliUnknownArgs,
     SettingsConfigDict,
 )
@@ -135,8 +137,21 @@ class Zephyr(BaseSettings):
     predict: CliSubCommand[PredictCommand]
     quality_control: CliSubCommand[QualityControlCommand]
     schema_: CliSubCommand[SchemaCommand] = Field(alias="schema")
+    version: CliToggleFlag[bool] = Field(
+        False, description="print the installed version and exit"
+    )
+
+    @classmethod
+    def settings_customise_sources(cls, settings_cls, init_settings, **_):
+        """Only the command line: no environment variable (``VERSION``) sets a field."""
+        return (init_settings,)
 
     def cli_cmd(self) -> None:
+        if self.version:
+            from . import distribution
+
+            print(f"{distribution.NAME} {distribution.version()}")
+            return
         CliApp.run_subcommand(self)
 
 

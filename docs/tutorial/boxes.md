@@ -25,8 +25,8 @@ h]`.
 ??? example "The same from the command line"
 
     ```bash
-    uv run zephyr annotate mouse-breathing/clips.toml --prepare --frame-dir mouse-breathing/frames
-    uv run zephyr annotate mouse-breathing/clips.toml --auto --frame-dir mouse-breathing/frames
+    zephyr annotate mouse-breathing/clips.toml --prepare --frame-dir mouse-breathing/frames
+    zephyr annotate mouse-breathing/clips.toml --auto --frame-dir mouse-breathing/frames
     ```
 
     Placing crops by hand happens only in the app; `annotate --auto` places the rest

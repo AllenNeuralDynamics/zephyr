@@ -43,8 +43,8 @@ number to aim for. Some ways to read them:
 ??? example "The same from the command line"
 
     ```bash
-    uv run zephyr run mouse-breathing/experiments/first-network.toml --evaluate-only
-    uv run zephyr evaluate --checkpoint mouse-breathing/runs/first-network/first-network/seed-1/best.pt \
+    zephyr run mouse-breathing/experiments/first-network.toml --evaluate-only
+    zephyr evaluate --checkpoint mouse-breathing/runs/first-network/first-network/seed-1/best.pt \
         --clips other-animals.toml --cache mouse-breathing/cache --out other-animals.json
     ```
 

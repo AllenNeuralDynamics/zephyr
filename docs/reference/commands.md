@@ -1,9 +1,10 @@
 # Commands
 
-Every step is a subcommand of `zephyr`. Run them with `uv run zephyr <subcommand>` from
-a clone. `zephyr <subcommand> --help` prints only a one-line summary; this page lists
-every flag, and each command's module docstring (e.g. `src/zephyr/run.py`) describes
-it in full.
+Every step is a subcommand of `zephyr` ([Installation](../installation.md)); in a
+clone, run them with `uv run zephyr <subcommand>`. `zephyr --version` prints the
+version installed. `zephyr <subcommand> --help` prints only a one-line summary; this
+page lists every flag, and each command's module docstring (e.g. `src/zephyr/run.py`)
+describes it in full.
 
 | Command | Does |
 | --- | --- |

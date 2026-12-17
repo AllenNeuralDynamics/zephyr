@@ -49,7 +49,7 @@ sensor.
 
     ---
 
-    Python 3.11+, `uv` and `ffmpeg`. CPU or CUDA.
+    `uv` (it fetches Python) and `ffmpeg`, then one `uv tool install`. CPU or CUDA.
 
     [:octicons-arrow-right-24: Installation](installation.md)
 

@@ -54,7 +54,7 @@ excluded = [[112.4, 118.0]]     # seconds on the sensor's clock
 ??? example "The same from the command line"
 
     ```bash
-    uv run zephyr annotate events mouse-breathing/clips.toml --auto   # the default detector
+    zephyr annotate events mouse-breathing/clips.toml --auto   # the default detector
     ```
 
     Reviewing the labels by hand happens in the app.

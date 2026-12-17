@@ -33,7 +33,7 @@ folder, here `mouse-breathing`; the app asks before it makes the folder a projec
 ??? example "The same from the command line"
 
     ```bash
-    uv run zephyr app mouse-breathing/   # a folder that is not a project yet becomes one
+    zephyr app mouse-breathing/   # a folder that is not a project yet becomes one
     ```
 
 [Next: list the videos :octicons-arrow-right-24:](clips.md){ .md-button .md-button--primary }

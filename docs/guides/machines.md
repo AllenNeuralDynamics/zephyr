@@ -25,17 +25,17 @@ So you can:
 ## Headless machines
 
 Training, prediction and scoring run without a display, and need no app. Install
-without the `app` extra:
+without the `app` extra (see [Installation](../installation.md#headless-machines-and-clusters)):
 
 ```bash
-uv sync --locked --extra gpu
+uv tool install --python 3.12 "zephyr-breathing[gpu]" --torch-backend auto
 ```
 
 The app's **Copy command** gives you the exact command line of any step, to paste into a
 job script.
 
 To measure breathing in videos that live on a GPU machine, run the app there
-(`--extra app`, no display needed) and open it from your desktop through an SSH tunnel:
+(installed with the `app` extra, no display needed) and open it from your desktop through an SSH tunnel:
 `zephyr app --no-browser` on the machine, `ssh -L 8000:localhost:8000 <host>` on your
 desktop. The videos never leave the machine. See
 [The served app](../reference/web-app.md#on-another-machine).
@@ -54,14 +54,14 @@ copy:
 === "Linux / macOS"
 
     ```bash
-    ZEPHYR_PATH_MAP="/mnt/copy/zephyr-dataset=/data/zephyr-dataset" uv run zephyr evaluate ...
+    ZEPHYR_PATH_MAP="/mnt/copy/zephyr-dataset=/data/zephyr-dataset" zephyr evaluate ...
     ```
 
 === "Windows (PowerShell)"
 
     ```powershell
     $env:ZEPHYR_PATH_MAP = "C:/Data/zephyr-dataset=/data/zephyr-dataset"
-    uv run zephyr evaluate ...
+    zephyr evaluate ...
     ```
 
 Separate several pairs with `;`. With it set, a cache made on a cluster and copied to

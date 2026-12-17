@@ -21,7 +21,7 @@ breathing** on the Snout step runs it. From the command line, add
 `--quality-control` to `zephyr predict`:
 
 ```bash
-uv run zephyr predict --checkpoint best.pt --clips new.toml --out predictions/ \
+zephyr predict --checkpoint best.pt --clips new.toml --out predictions/ \
     --quality-control [--qc-reference qc-reference.json]
 ```
 
@@ -97,7 +97,7 @@ Split with validation sessions always does. For a checkpoint without one, make i
 yourself:
 
 ```bash
-uv run zephyr quality-control reference --checkpoint best.pt --clips clips.toml \
+zephyr quality-control reference --checkpoint best.pt --clips clips.toml \
     --groups m4-day1 m6-day1 --cache cache/ --out qc-reference.json
 ```
 

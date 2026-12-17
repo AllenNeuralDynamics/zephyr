@@ -11,7 +11,7 @@
 [![CI](https://github.com/AllenNeuralDynamics/zephyr/actions/workflows/zephyr-cicd.yml/badge.svg?branch=main)](https://github.com/AllenNeuralDynamics/zephyr/actions/workflows/zephyr-cicd.yml)
 [![Documentation](https://github.com/AllenNeuralDynamics/zephyr/actions/workflows/docs.yml/badge.svg)](https://allenneuraldynamics.github.io/zephyr/)
 [![Release](https://img.shields.io/github/v/release/AllenNeuralDynamics/zephyr?style=flat-square&color=4f86e8)](https://github.com/AllenNeuralDynamics/zephyr/releases)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://allenneuraldynamics.github.io/zephyr/installation/)
+[![Python 3.11-3.13](https://img.shields.io/badge/python-3.11--3.13-3776AB?style=flat-square&logo=python&logoColor=white)](https://allenneuraldynamics.github.io/zephyr/installation/)
 [![MIT license](https://img.shields.io/badge/license-MIT-f4c430?style=flat-square)](LICENSE)
 
 **[Documentation](https://allenneuraldynamics.github.io/zephyr/) · [Tutorial](https://allenneuraldynamics.github.io/zephyr/tutorial/) · [Try it online](https://allenneuraldynamics.github.io/zephyr/app/)**
@@ -39,15 +39,21 @@ trained, scored network and its predictions on new animals, and every step is al
 
 ## Quick start
 
-Zephyr needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and `ffmpeg` on your `PATH`.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) (it fetches
+Python) and [`ffmpeg`](https://allenneuraldynamics.github.io/zephyr/installation/#requirements)
+(zephyr decodes video with it), then the latest release and its app:
 
 ```bash
-git clone https://github.com/AllenNeuralDynamics/zephyr
-cd zephyr
-uv sync --locked --extra gpu --extra app    # or --extra cpu
-cd app && npm ci && npm run build && cd ..   # the app's front end, once
-uv run zephyr app
+uv tool install --python 3.12 "zephyr-breathing[app,gpu]" --torch-backend auto
+zephyr app
 ```
+
+zephyr is `zephyr-breathing` on PyPI; the command is `zephyr`. `--torch-backend auto`
+picks the PyTorch build for your machine, CUDA or CPU (`cpu` or `cu126` to choose).
+Update with the same install command and `--upgrade`, remove with
+`uv tool uninstall zephyr-breathing`; leave `app` out on a headless machine.
+[Installation](https://allenneuraldynamics.github.io/zephyr/installation/) has the
+details: a given release, an existing environment, a cluster.
 
 The app opens in your browser on a project folder and guides you through each step. The
 [tutorial](https://allenneuraldynamics.github.io/zephyr/tutorial/) takes a folder of your
@@ -135,7 +141,7 @@ paper's repository,
 
 | | |
 | --- | --- |
-| [Installation](https://allenneuraldynamics.github.io/zephyr/installation/) | Requirements, CPU or GPU, the app's extra |
+| [Installation](https://allenneuraldynamics.github.io/zephyr/installation/) | Requirements, CPU or GPU, updating, an existing environment |
 | [Tutorial](https://allenneuraldynamics.github.io/zephyr/tutorial/) | From videos to predictions, in the app |
 | [Guides](https://allenneuraldynamics.github.io/zephyr/guides/your-data/) | Your data, experiments, the command line, quality control, several machines |
 | [Reference](https://allenneuraldynamics.github.io/zephyr/reference/commands/) | Commands, clip lists, experiments, output files, scoring |
@@ -147,6 +153,25 @@ This repository is the `zephyr` package (`src/zephyr/`, its tests in `tests/`), 
 the served app's front end (`app/`), its documentation (`docs/`) and the browser app
 (`web/`). `data/` (inputs) and `runs/` (outputs) live at its root and are ignored by
 Git.
+
+### Install from a clone
+
+To work on zephyr itself. Besides uv and `ffmpeg`, the app's front end needs
+[Node](https://nodejs.org) 22 or newer (a release already holds it):
+
+```bash
+git clone https://github.com/AllenNeuralDynamics/zephyr
+cd zephyr
+uv sync --locked --extra gpu --extra app    # or --extra cpu; no --extra app headless
+cd app && npm ci && npm run build && cd ..   # the app's front end, once per change
+uv run zephyr app
+```
+
+In a clone, `gpu` installs PyTorch built for CUDA 12.6 and `cpu` the CPU build (they
+exclude each other). `uv run zephyr ...` runs a command in the clone's environment;
+with that environment activated (`.venv\Scripts\activate` on Windows,
+`source .venv/bin/activate` elsewhere), plain `zephyr ...` works too. The checks a
+change runs are in [`AGENTS.md`](AGENTS.md).
 
 ## About
 
