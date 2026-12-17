@@ -1,5 +1,8 @@
 """Signal preparation for model targets, independent of scoring."""
 
+import csv
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from scipy.interpolate import interp1d
@@ -10,6 +13,53 @@ TIME_COLUMN = "Time"
 BREATHING_SIGNAL_COLUMN = "Signal"
 LOWPASS_HZ = 40.0
 """Corner of the low-pass every thermistor trace is filtered with."""
+TABLE_SUFFIXES = (".parquet", ".csv")
+"""The formats a recording's frame timestamps or breathing sensor may be in."""
+
+
+def csv_header(path: Path) -> list[str]:
+    """The column names on the first line of CSV *path*."""
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        return next(csv.reader(handle), [])
+
+
+def _columns(path: Path, suffix: str) -> list[str]:
+    if suffix == ".csv":
+        return csv_header(path)
+    import pyarrow.parquet as pq
+
+    names = pq.read_schema(path).names
+    return [n for n in names if not n.startswith("__index_level_")]
+
+
+def read_table(path: Path, columns: list[str]) -> pd.DataFrame:
+    """The *columns* of a user's table *path* (frame timestamps, breathing sensor),
+    in the format its suffix names: ``.parquet``, or ``.csv`` (a header row naming
+    the columns, comma-separated, UTF-8; other columns are ignored). A missing
+    column, or a CSV cell that is empty or not a number, fails the read."""
+    path = Path(path)
+    suffix = path.suffix.lower()
+    if suffix not in TABLE_SUFFIXES:
+        raise ValueError(
+            f"{path.name}: a table must be .parquet or .csv, not {path.suffix!r}"
+        )
+    names = _columns(path, suffix)
+    absent = [c for c in columns if c not in names]
+    if absent:
+        raise ValueError(f"{path.name} has no column {absent} (it has {names})")
+    if suffix == ".parquet":
+        return pd.read_parquet(path, columns=columns)
+    # pyarrow: ~10x faster than the C engine, and its floats are the parquet ones
+    frame = pd.read_csv(path, usecols=columns, engine="pyarrow")[columns]
+    for column in columns:
+        values = pd.to_numeric(frame[column], errors="coerce").astype(np.float64)
+        bad = np.flatnonzero(np.isnan(values.to_numpy()))
+        if len(bad):  # line 1 is the header
+            raise ValueError(
+                f"{path.name}: {column} on line {bad[0] + 2} is empty or not a number"
+            )
+        frame[column] = values
+    return frame
 
 
 def filter_sniff_signal(
@@ -67,8 +117,8 @@ def resample_uniform(
     Parameters
     ----------
     thermistor:
-        Input dataframe as extracted from a clip parquet.  Must contain the
-        parquet schema columns ``Time`` (seconds, monotonically increasing)
+        Input dataframe as read from a clip's thermistor table.  Must contain
+        the columns ``Time`` (seconds, monotonically increasing)
         and ``Signal``.
     target_fs:
         Target sampling rate in Hz.  Default ``CANONICAL_BREATHING_SAMPLING_RATE``

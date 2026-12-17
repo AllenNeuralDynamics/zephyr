@@ -11,8 +11,22 @@ For each recording, up to three files:
 | File | Format | Notes |
 | --- | --- | --- |
 | **Video** | anything `ffmpeg` decodes (`.mp4`, `.avi`, ...) | A fixed camera that sees the animal's snout. Gray or colour; it is converted to gray. |
-| **Frame timestamps** (optional) | `.parquet`, a float column `Time` in seconds | One row per frame, in decode order, increasing. Without it, give the video's frame rate ([below](#timestamps-from-the-video)). |
-| **Breathing reference** | `.parquet`, float columns `Time` (seconds) and `Signal` | A thermistor or any other breathing sensor. Leave it out for videos you only want predictions on. |
+| **Frame timestamps** (optional) | `.parquet` or `.csv`, a float column `Time` in seconds | One row per frame, in decode order, increasing. Without it, give the video's frame rate ([below](#timestamps-from-the-video)). |
+| **Breathing reference** | `.parquet` or `.csv`, float columns `Time` (seconds) and `Signal` | A thermistor or any other breathing sensor. Leave it out for videos you only want predictions on. |
+
+The file's suffix alone says which format it is: `.parquet` or `.csv` (in any case),
+nothing else. A CSV is read as written, with no guessing:
+
+- its first line is a header naming the columns, `Time` (and `Signal`);
+- values are separated by commas, and the file is UTF-8;
+- other columns are ignored, and their order does not matter;
+- every cell of `Time` and `Signal` holds a number: an empty cell, a word or `NaN`
+  fails the read and names its line, as does a missing column. No comment lines.
+
+The default names are parquet; name CSV files in the list's `[derive]`
+([below](#other-names)), for example `timestamps = "{stem}_timestamps.csv"`.
+A template names exactly one file: zephyr never looks for a `.csv` when the `.parquet`
+is missing.
 
 ## Rules the files must follow
 
@@ -77,6 +91,14 @@ Train Videos step, or `--pattern`, `--timestamps` and `--thermistor` for `clips 
 pattern = '(?P<group>.+)'
 timestamps = "{stem}_times.parquet"
 thermistor = "{stem}_breath.parquet"
+```
+
+```toml
+# The same recordings with CSV tables: mouse3_day2_times.csv, mouse3_day2_breath.csv
+[derive]
+pattern = '(?P<group>.+)'
+timestamps = "{stem}_times.csv"
+thermistor = "{stem}_breath.csv"
 ```
 
 ### Files in session folders

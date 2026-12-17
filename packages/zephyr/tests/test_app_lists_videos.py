@@ -10,7 +10,7 @@ pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
 
 from _app import make_client
-from _synthetic import HAS_FFMPEG, make_clip
+from _synthetic import CSV_DERIVE, HAS_FFMPEG, make_clip
 
 from zephyr.app.project import Project
 
@@ -130,3 +130,14 @@ def test_videos_with_and_without_a_sensor_go_in_together_or_not_at_all(
     )
     doc = tomllib.loads(path.read_text())
     assert [c.get("thermistor", True) for c in doc["clip"]] == [True, True, False]
+
+
+def test_a_list_of_csv_clips_shows_each_ones_duration(client, tmp_path):
+    for group in (1, 2):
+        make_clip(tmp_path / "csv", group, 1, table="csv", seconds=6.0)
+    naming = tomllib.loads(CSV_DERIVE)["derive"]
+    body = {"name": "csv", "folder": (tmp_path / "csv").as_posix()} | naming
+    finished(client, client.post("/api/train/lists", json=body))
+    rows = ok(client.get("/api/train/lists/csv/boxes"))["videos"]
+    assert [(v["sensor"], v["timestamps"]) for v in rows] == [(True, True)] * 2
+    assert [v["duration"] for v in rows] == [pytest.approx(359 / 60)] * 2

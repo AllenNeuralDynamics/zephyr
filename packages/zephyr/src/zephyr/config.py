@@ -178,7 +178,8 @@ class Derive(_Model):
     timestamps: str = "{stem}.parquet"
     thermistor: str = "thermistor_{group}_part_{part}.parquet"
     """Templates over ``{stem}`` and the pattern's named groups, relative to
-    the video's folder."""
+    the video's folder. Each names one file, parquet or CSV by its suffix
+    (``"{stem}_timestamps.csv"``; :func:`zephyr.signal.read_table`)."""
 
     @field_validator("pattern")
     @classmethod
@@ -260,13 +261,14 @@ class Clip(_Model):
     video: RelPath | None = None
     """The clip's video; omitted for a thermistor-only entry."""
     timestamps: RelPath | None = None
-    """Frame timestamp parquet; derived when omitted."""
+    """Frame timestamps (``Time``), parquet or CSV; derived when omitted."""
     frame_rate: PositiveFloat | None = None
     """Frames per second of a video with no timestamps: frame ``i`` is taken to be at
     ``i / frame_rate`` s, which assumes the camera dropped no frames. Instead of
     ``timestamps``, never with it."""
     thermistor: RelPath | Literal[False] | None = None
-    """Ground-truth trace; derived when omitted, ``false`` for an unlabelled
+    """Ground-truth trace (``Time``, ``Signal``), parquet or CSV; derived when
+    omitted, ``false`` for an unlabelled
     clip (inference only)."""
     group: str | None = None
     """Recording label within the video's folder; derived when omitted."""

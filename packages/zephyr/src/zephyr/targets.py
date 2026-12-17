@@ -11,13 +11,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 from .signal import (
     BREATHING_SIGNAL_COLUMN,
     TIME_COLUMN,
     detect_inhalation_events,
     filter_sniff_signal,
+    read_table,
 )
 
 
@@ -56,13 +56,13 @@ class Target:
 
 
 def load_target(thermistor: Path, times: np.ndarray) -> Target:
-    """Build the training target from a thermistor parquet, sampled at *times*.
+    """Build the training target from a thermistor table, sampled at *times*.
 
     Its ``onset_times``/``offset_times`` are detected on *times*, for
     diagnostics; the events training and scoring use come from
     :mod:`zephyr.events`, at the thermistor's own resolution.
     """
-    frame = pd.read_parquet(thermistor)
+    frame = read_table(thermistor, [TIME_COLUMN, BREATHING_SIGNAL_COLUMN])
     t = frame[TIME_COLUMN].to_numpy(dtype=float)
     v = frame[BREATHING_SIGNAL_COLUMN].to_numpy(dtype=float)
     try:

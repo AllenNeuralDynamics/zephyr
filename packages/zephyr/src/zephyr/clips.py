@@ -10,7 +10,7 @@ CLI
 ---
     zephyr clips scan data/my-rig --glob 'video_face_*.mp4' -o list.toml   # default names
     zephyr clips scan data --glob '*.mp4' -o list.toml --pattern '(?P<group>.+)'
-        --timestamps '{stem}_times.parquet' --thermistor '{stem}_breath.parquet'
+        --timestamps '{stem}_times.csv' --thermistor '{stem}_breath.parquet'
     zephyr clips scan other/videos --glob '*.mp4' -o predict.toml --checkpoint best.pt
         [--frame-rate 240]   # no timestamps: frame i at i / 240 s
     zephyr clips check examples/clips.toml [--json report.json]
@@ -26,11 +26,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import tomlkit
 
 from .config import ClipList, Derive, EventsSource, ResolvedClip, load
-from .signal import BREATHING_SIGNAL_COLUMN, TIME_COLUMN
+from .signal import BREATHING_SIGNAL_COLUMN, TIME_COLUMN, read_table
 from .video import Box, count_frames, probe_size
 
 SENSOR_MIN_HZ = 80.0
@@ -398,17 +397,12 @@ def _rate(times: np.ndarray) -> float:
 
 
 def _read_times(path: Path, columns: tuple[str, ...], found: "ClipCheck", what: str):
-    """The ``Time`` column of parquet *path*, or ``None`` after noting why not."""
+    """The ``Time`` column of parquet or CSV *path*, or ``None`` after noting why
+    not (a missing column, a bad cell, a suffix that is neither)."""
     try:
-        table = pd.read_parquet(path)
+        table = read_table(path, list(columns))
     except Exception as exc:  # noqa: BLE001 - reported per clip
         found.problems.append(f"{what} {path.name} cannot be read: {exc}")
-        return None
-    absent = [c for c in columns if c not in table.columns]
-    if absent:
-        found.problems.append(
-            f"{what} {path.name} has no column {absent} (it has {list(table.columns)})"
-        )
         return None
     times = table[TIME_COLUMN].to_numpy(np.float64)
     if len(times) < 2 or np.any(np.diff(times) <= 0):
@@ -545,7 +539,9 @@ def main(argv: list[str] | None = None) -> None:
     scan_parser.add_argument(
         "--pattern", help="[derive] pattern: a regex over the video stem with a group."
     )
-    scan_parser.add_argument("--timestamps", help="[derive] timestamps template.")
+    scan_parser.add_argument(
+        "--timestamps", help="[derive] timestamps template (.parquet or .csv)."
+    )
     scan_parser.add_argument(
         "--frame-rate",
         type=float,
@@ -553,7 +549,9 @@ def main(argv: list[str] | None = None) -> None:
         help="The videos have no timestamps: frame i is at i / HZ s (each clip's "
         "frame_rate; assumes no dropped frames).",
     )
-    scan_parser.add_argument("--thermistor", help="[derive] thermistor template.")
+    scan_parser.add_argument(
+        "--thermistor", help="[derive] thermistor template (.parquet or .csv)."
+    )
     scan_parser.add_argument(
         "--checkpoint",
         type=Path,

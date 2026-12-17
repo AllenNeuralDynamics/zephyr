@@ -494,7 +494,8 @@ def main(argv: list[str] | None = None) -> None:
         type=float,
         metavar="HZ",
         help="With --video: it has no timestamps, frame i is at i / HZ s (assumes "
-        "no dropped frames); default: its {stem}.parquet timestamps.",
+        "no dropped frames); default: its {stem}.parquet timestamps (CSV ones: "
+        "predict a list, clips scan --timestamps '{stem}.csv').",
     )
     crop = parser.add_mutually_exclusive_group()
     crop.add_argument(

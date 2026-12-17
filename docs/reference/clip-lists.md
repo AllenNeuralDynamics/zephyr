@@ -47,8 +47,8 @@ name.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `pattern` | `video_.+_(?P<group>\d+)_part_(?P<part>\d+)$` | regex searched in the video's file stem; must capture `group` |
-| `timestamps` | `{stem}.parquet` | template, relative to the video's folder |
-| `thermistor` | `thermistor_{group}_part_{part}.parquet` | template, relative to the video's folder |
+| `timestamps` | `{stem}.parquet` | template, relative to the video's folder; `.parquet` or `.csv` |
+| `thermistor` | `thermistor_{group}_part_{part}.parquet` | template, relative to the video's folder; `.parquet` or `.csv` |
 
 ## `[events]`
 
@@ -74,9 +74,9 @@ decoding video.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `video` | | the clip's video. Omit it for a sensor-only entry (a whole session), which only the app's Labels step reads |
-| `timestamps` | derived | frame-timestamp parquet, column `Time` |
+| `timestamps` | derived | frame timestamps, parquet or CSV (by suffix), column `Time` |
 | `frame_rate` | none | frames per second of a video with no timestamps, instead of `timestamps`: frame *i* is at *i* / `frame_rate` s, which assumes the camera dropped no frames (`clips scan --frame-rate`, `predict --frame-rate`) |
-| `thermistor` | derived | breathing-sensor parquet, columns `Time` and `Signal`; `false` for an unlabelled clip |
+| `thermistor` | derived | breathing sensor, parquet or CSV (by suffix), columns `Time` and `Signal`; `false` for an unlabelled clip |
 | `group` | derived | the recording (session). A recording is the pair (video folder, group) |
 | `frame` | the list's `target_size` | `[width, height]` this video is shrunk to instead, e.g. another camera's (`clips frame --input-scale`, or **Input scale** in the app's video settings) |
 | `box` | none | `[x, y, w, h]` in the clip's frame pixels (its `frame`, else `target_size`). Every clip needs one before preprocessing, and all must share one size |

@@ -2,7 +2,7 @@
 
 Each clip is a 64x48 gray video at 60 Hz whose centre brightens with a breathing sine,
 its frame timestamps, and a 500 Hz thermistor of the same sine (inhale up), named as
-the default ``[derive]`` expects.
+the default ``[derive]`` expects (or, as CSV, as :data:`CSV_DERIVE` says).
 """
 
 import shutil
@@ -16,6 +16,19 @@ HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 SIZE = (64, 48)
 FPS = 60
 BOX = (16, 8, 32, 32)
+CSV_DERIVE = """[derive]
+timestamps = "{stem}.csv"
+thermistor = "thermistor_{group}_part_{part}.csv"
+"""
+"""The ``[derive]`` of a dataset written with ``table="csv"``."""
+
+
+def write_table(frame: pd.DataFrame, path: Path) -> None:
+    """*frame* as parquet or CSV, by *path*'s suffix."""
+    if path.suffix == ".csv":
+        frame.to_csv(path, index=False)
+    else:
+        frame.to_parquet(path)
 
 
 def write_video(
@@ -65,8 +78,10 @@ def make_clip(
     sensor_hz: float = 500.0,
     thermistor: bool = True,
     t0: float = 100.0,
+    table: str = "parquet",
 ) -> Path:
-    """Write one clip's video, timestamps and (optionally) thermistor; the video."""
+    """Write one clip's video, timestamps and (optionally) thermistor, the tables
+    as *table* (``"parquet"`` or ``"csv"``); the video."""
     folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(group * 10 + part)
     n = int(seconds * FPS)
@@ -81,21 +96,24 @@ def make_clip(
     stem = f"video_face_{group}_part_{part}"
     video = folder / f"{stem}.mp4"
     write_video(video, frames)
-    pd.DataFrame({"Time": times}).to_parquet(folder / f"{stem}.parquet")
+    write_table(pd.DataFrame({"Time": times}), folder / f"{stem}.{table}")
     if thermistor:
         sensor_t = np.arange(times[0] - 1, times[-1] + 1, 1 / sensor_hz)
         signal = 500 + 100 * np.sin(2 * np.pi * rate_hz * (sensor_t - t0) + phase)
-        pd.DataFrame({"Time": sensor_t, "Signal": signal}).to_parquet(
-            folder / f"thermistor_{group}_part_{part}.parquet"
+        write_table(
+            pd.DataFrame({"Time": sensor_t, "Signal": signal}),
+            folder / f"thermistor_{group}_part_{part}.{table}",
         )
     return video
 
 
 def make_dataset(root: Path, groups=(1, 2, 3), parts=(1,), **kwargs) -> Path:
     """Clips of *groups* x *parts* under ``root/data`` and ``root/clips.toml`` listing
-    them, each boxed; returns the list."""
+    them, each boxed (with :data:`CSV_DERIVE` for ``table="csv"``); returns the list."""
     videos = [make_clip(root / "data", g, p, **kwargs) for g in groups for p in parts]
     lines = [f"[preprocess]\ntarget_size = {list(SIZE)}\n"]
+    if kwargs.get("table") == "csv":
+        lines.append(CSV_DERIVE)
     for video in videos:
         rel = video.relative_to(root).as_posix()
         lines.append(f'[[clip]]\nvideo = "{rel}"\nbox = {list(BOX)}\n')
