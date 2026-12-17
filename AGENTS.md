@@ -48,7 +48,7 @@ models; this file only says what must not be done.
   at a `data-tour` anchor that exists (`tours/anchors.test.ts`). What the user has seen
   is kept by the server (`/api/settings/tours`), never in the browser's storage.
 - `app/src/lib/types.ts` is the API contract: it changes with the server's routes, never
-  one without the other. Plans (`PLAN.md` or any other) are never committed.
+  one without the other.
 - Never commit the build output (`packages/zephyr/src/zephyr/app/static/`).
 - Every `/api` route needs the token; never add one that skips it. Paths from the client
   go through `files.checked_path`, never straight to `Path`. A file sent to the browser
