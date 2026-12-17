@@ -64,7 +64,7 @@ describe("the top bar", () => {
 describe("Change network", () => {
   it("states the new set first, keeps the crops for the same sizes, and lands on Snout without predicting", async () => {
     await openProject();
-    const before = structuredClone(mockState.sets.get("2024-06"));
+    const before = structuredClone(mockState.set("2024-06")); // made on first use, as the server would
     const predicts: string[] = [];
     const { server } = await import("@/test/setup");
     server.events.on("request:start", ({ request }) => {
@@ -104,7 +104,7 @@ describe("Change network", () => {
     expect(within(dialog).getByText("A set of this name exists")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Make the set" })).toHaveProperty("disabled", true);
     // Taken on the server only (made elsewhere since the page loaded): the 409 asks again.
-    mockState.sets.set("taken-elsewhere", structuredClone(mockState.sets.get("2024-06")!));
+    mockState.sets.set("taken-elsewhere", structuredClone(mockState.set("2024-06")!));
     fireEvent.change(name, { target: { value: "taken-elsewhere" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Make the set" }));
     expect(await within(dialog).findByText("A set of this name exists")).toBeTruthy();
