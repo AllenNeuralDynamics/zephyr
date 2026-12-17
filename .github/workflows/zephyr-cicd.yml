@@ -193,12 +193,14 @@ jobs:
           done
           test -f "$wheel" || { echo "::error::no $wheel"; exit 1; }
           test -f "$sdist" || { echo "::error::no $sdist"; exit 1; }
-          unzip -l "$wheel" | grep -q " zephyr/app/static/index.html$" \
+          # grep reads its whole input (no -q): under pipefail, -q quits at the first match
+          # and the listing command fails writing to the closed pipe.
+          unzip -l "$wheel" | grep " zephyr/app/static/index.html$" >/dev/null \
             || { echo "::error::the wheel has no zephyr/app/static/index.html"; exit 1; }
           unzip -p "$wheel" "zephyr_breathing-${VERSION}.dist-info/entry_points.txt" \
-            | grep -q "^zephyr = zephyr.cli:run$" \
+            | grep "^zephyr = zephyr.cli:run$" >/dev/null \
             || { echo "::error::the wheel has no zephyr command"; exit 1; }
-          tar -tzf "$sdist" | grep -q "/src/zephyr/app/static/index.html$" \
+          tar -tzf "$sdist" | grep "/src/zephyr/app/static/index.html$" >/dev/null \
             || { echo "::error::the sdist has no src/zephyr/app/static/index.html"; exit 1; }
 
       - name: Upload distributions as artifact
