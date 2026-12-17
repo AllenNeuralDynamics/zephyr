@@ -279,7 +279,7 @@ def preprocess_clip(
         # The timestamps (or the stream's own count, on a frame_rate) is the
         # authoritative frame record, so a mismatch means the stored array and the
         # time base have diverged.
-        record = "frame count" if clip.frame_rate else "timestamps"
+        record = "frame count" if clip.frame_rate else "timestamps file"
         raise ValueError(
             f"{clip.name}: decoded {n_decoded} frames but its {record} has {n_expected}"
         )
