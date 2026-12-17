@@ -6,9 +6,8 @@ within it); ``o`` or a frame of its own gives a single clip its own. Boxes are w
 leaving the rest of the file untouched; an unplaced recording gets no box and
 preprocessing refuses it.
 
-Boxes are placed by hand in the app (``zephyr app``, its Snout step, through
-:mod:`zephyr.app.lists` and :mod:`zephyr.app.measure`); :class:`BoxState` is that step's
-logic.
+Boxes are placed by hand on the app's Snout step (``zephyr app``); :class:`BoxState` is
+that step's logic.
 
 CLI
 ---
