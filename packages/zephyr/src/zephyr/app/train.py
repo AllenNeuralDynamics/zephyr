@@ -390,10 +390,6 @@ def train_router(state: AppState, lists: Lists) -> APIRouter:
     def experiments() -> list[dict]:
         return [experiment_summary(training, p) for p in training.project.experiments()]
 
-    @router.get("/experiments/{name}")
-    def experiment(name: str) -> dict:
-        return experiment_summary(training, training.experiment_path(name))
-
     @router.post("/experiments")
     def new_experiment(body: NewExperiment) -> dict:
         """Write ``experiments/<name>.toml`` from the form: validated first, never over an existing one."""

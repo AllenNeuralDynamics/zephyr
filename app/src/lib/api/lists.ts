@@ -3,7 +3,7 @@
 // Asks are `409`s with a `reason` (an `ApiError`); the caller asks the user, then calls
 // again with the confirming field (`overwrite` here; `list_exists` asks for a new name).
 import { apiUrl, enc, request } from "../api";
-import type { BoxSet, GroupsInfo, JobStarted, ListSaved, ListSummary, ListText, TrainPreview } from "../types";
+import type { BoxSet, GroupsInfo, JobStarted, ListSaved, ListText, TrainPreview } from "../types";
 
 /** How a folder's files are named: `clips scan`'s `[derive]` (the server's defaults when absent). */
 export type Naming = { pattern?: string; timestamps?: string; thermistor?: string };
@@ -22,8 +22,6 @@ export type NewList = Naming & {
 };
 
 const listPath = (name: string) => `/train/lists/${enc(name)}`;
-
-export const getLists = () => request<ListSummary[]>("GET", "/train/lists");
 
 /** What a folder would give: `400 bad_naming` for a pattern that does not compile. */
 export const previewList = (body: TrainPreviewBody) => request<TrainPreview>("POST", "/train/preview", { body });

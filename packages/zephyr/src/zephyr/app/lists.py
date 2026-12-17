@@ -399,11 +399,6 @@ def lists_router(state: AppState, lists: Lists) -> APIRouter:
     """The ``/train`` routes of clip lists and their crops."""
     router = APIRouter(prefix="/train")
 
-    @router.get("/lists")
-    def get_lists() -> list[dict]:
-        project = lists.project
-        return [summary(project, path) for path in project.clip_lists()]
-
     @router.post("/preview")
     def preview(body: TrainPreviewBody) -> dict:
         folder = checked_path(body.folder, "folder")

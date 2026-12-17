@@ -671,7 +671,6 @@ Measure details:
 
 | Route | Does |
 | --- | --- |
-| `GET /train/lists` | `ListSummary[]` |
 | `POST /train/preview {folder, glob?, pattern?, timestamps?, thermistor?}` | `TrainPreview`; a pattern that does not compile: `400 bad_naming` |
 | `POST /train/lists {name, folder, glob?, pattern?, timestamps?, thermistor?, divisor? \| target_size?, frame_rate?}` | `{job}`: `clips scan` (no `--checkpoint`) then `annotate --prepare`, label `Reading the videos of <name>`. A name that is not 1-64 of `[A-Za-z0-9._-]`: `400`; names not matching the pattern: `400 bad_naming` with `videos`; a video without its breathing file (`clips scan` refuses it: make the list without it, then add it): `400 no_sensor` with `videos`; no timestamps and no `frame_rate`: `400 no_timestamps` with `videos`; `<name>.toml` exists: `409 list_exists` |
 | `GET /train/lists/{name}/list`, `PUT … {text, version, overwrite?}` | `ListText` / `ListSaved`, as a set's list: `400 invalid_list`, `409 list_changed` with `version`; `outdated` is always `[]` (nothing is predicted) |
@@ -734,7 +733,7 @@ Keys with no route are the client's: wheel / Shift+wheel / drag (zoom, pan), arr
 | Route | Does |
 | --- | --- |
 | `POST /train/split {list, shares?, draw?}` | `Split` (Auto split, `app.project.split_groups`): nothing written; too few sessions: `400` |
-| `GET /train/experiments`, `GET /train/experiments/{name}` | `ExperimentSummary[]` / `ExperimentSummary` |
+| `GET /train/experiments` | `ExperimentSummary[]` |
 | `POST /train/experiments {name, list, train, val?, test, seeds?, epochs?, steps_per_epoch?, device?, amp?, num_workers?}` | Write experiment (`Project.new_experiment`, validated first); `test` is a list (one group "test") or `{name: groups}`; epochs and steps only when not `TrainParams`' defaults. Exists: `409 experiment_exists`; does not validate (a clip without a crop, an unknown group…): `400 invalid_experiment`, nothing written |
 | `GET /train/experiments/{name}/cache` | `CacheNeed` (what `409 cache_space` carries): what preprocessing its lists would add, shown before anything is asked; nothing written |
 | `GET /train/experiments/{name}/text` | `ExperimentText` |

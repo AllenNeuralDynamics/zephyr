@@ -87,11 +87,10 @@ def test_preview_and_a_new_list(client, data):
     record = make_list(client, data, divisor=1)
     assert record.label == "Reading the videos of clips"
     assert [j.command for j in record.jobs] == ["clips", "annotate"]
-    summaries = ok(client.get("/api/train/lists"))
+    summaries = ok(client.get("/api/session"))["project"]["lists"]
     assert [(s["name"], s["clips"], s["sensed"], s["groups"]) for s in summaries] == [
         ("clips", 3, 3, 3)
     ]
-    assert ok(client.get("/api/session"))["project"]["lists"][0]["name"] == "clips"
 
     again = client.post(
         "/api/train/lists", json={"name": "clips", "folder": data.as_posix()}
@@ -455,7 +454,7 @@ def test_an_open_run_stream_does_not_hold_the_shutdown(tmp_path):
 
 def test_train_routes_need_a_project(tmp_path):
     with make_client(tmp_path, None) as client:
-        for url in ("/api/train/lists", "/api/train/experiments", "/api/train/runs"):
+        for url in ("/api/train/experiments", "/api/train/runs"):
             response = client.get(url)
             assert (response.status_code, response.json()["reason"]) == (
                 400,

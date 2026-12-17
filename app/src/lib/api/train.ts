@@ -27,8 +27,6 @@ export const getExperiments = () => request<ExperimentSummary[]>("GET", "/train/
 
 const experimentPath = (name: string) => `/train/experiments/${enc(name)}`;
 
-export const getExperiment = (name: string) => request<ExperimentSummary>("GET", experimentPath(name));
-
 export type NewExperiment = {
   name: string;
   list: string;

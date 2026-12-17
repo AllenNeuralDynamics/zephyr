@@ -20,7 +20,7 @@ const L = `/train/lists/${TRAIN_LIST}`;
 
 describe("Train mocks", () => {
   it("need a project, then show its list, experiment and runs", async () => {
-    expect((await call<{ reason: string }>("GET", "/train/lists")).data.reason).toBe("no_project");
+    expect((await call<{ reason: string }>("GET", "/train/experiments")).data.reason).toBe("no_project");
     const project = (await open()).data as { lists: { name: string }[]; experiments: string[] };
     expect(project.lists.map((l) => l.name)).toEqual([TRAIN_LIST]);
     expect(project.experiments).toEqual([TRAIN_EXPERIMENT]);

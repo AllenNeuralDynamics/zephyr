@@ -973,8 +973,6 @@ export function trainHandlers(state: MockState) {
     }),
 
     // ---- lists and crops ----
-    http.get(`${API}/train/lists`, guarded(() => ok([...lists.values()].map((l) => l.summary)))),
-
     http.post(
       `${API}/train/preview`,
       guarded(async ({ request }) => {
@@ -1502,13 +1500,6 @@ export function trainHandlers(state: MockState) {
       }),
     ),
     http.get(`${API}/train/experiments`, guarded(() => ok([...experiments.values()].map(experimentSummary)))),
-    http.get(
-      `${API}/train/experiments/:name`,
-      guarded(({ params }) => {
-        const e = experiments.get(String(params.name));
-        return e ? ok(experimentSummary(e)) : err(404, `no experiment experiments/${params.name}.toml`);
-      }),
-    ),
     http.post(
       `${API}/train/experiments`,
       guarded(async ({ request }) => {
