@@ -47,7 +47,7 @@ function CountLine({
 }
 
 const SHOWN = 3;
-/** The split field's step for the arrow keys, as the Qt app's spin box. */
+/** The split field's step for the arrow keys. */
 const SPLIT_STEP = 0.05;
 
 /** *v* moved *steps* of `SPLIT_STEP`, kept in 0..1, without float dust. */

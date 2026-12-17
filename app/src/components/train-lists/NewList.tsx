@@ -32,7 +32,7 @@ function stored(key: string): string | undefined {
 }
 
 /**
- * A new clip list from a folder of videos (the desktop Clips page's form): the folder,
+ * A new clip list from a folder of videos (`clips scan` without a network): the folder,
  * its Files pattern, the frame, a name, and (on demand) how the files are named. Each
  * video's session and breathing file are shown before the list is made.
  */

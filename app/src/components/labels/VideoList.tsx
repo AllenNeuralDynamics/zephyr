@@ -1,6 +1,6 @@
 // The Editor's video list: each video's mark (unset / include / exclude), whether a person
 // reviewed it, unsaved changes (●), its detector when it has its own; in the order N / P
-// walk (the table last sorted). An excluded video is struck through, as in the Qt page.
+// walk (the table last sorted). An excluded video is struck through.
 import { useEffect, useMemo, useRef } from "react";
 import { Name } from "@/components/Name";
 import { distinctKeep } from "@/lib/format";

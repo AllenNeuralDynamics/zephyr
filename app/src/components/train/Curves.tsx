@@ -1,5 +1,5 @@
 // A run's training curves from its history: the losses, and the validation scores on
-// whole clips with the epoch best.pt came from (the Qt HistoryPlot's two panels).
+// whole clips with the epoch best.pt came from, in two panels.
 import type { HistoryRow } from "@/lib/types";
 import { LineChart } from "./LineChart";
 

@@ -1,4 +1,4 @@
-// The Selection tab: the quick path through a whole list (the Qt page's Selection tab).
+// The Selection tab: the quick path through a whole list.
 // Auto gives every video the default detector; the suggestions score every video in
 // rolling windows and suggest a mark and spans, shown with their scores beside the
 // video's own mark; they change nothing until applied, and never a reviewed video.

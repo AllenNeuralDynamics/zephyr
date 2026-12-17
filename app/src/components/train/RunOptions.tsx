@@ -1,4 +1,4 @@
-// Train's "Advanced": the validation snippets (as the Qt checkbox, clips × seconds) and
+// Train's "Advanced": the validation snippets (on or off, clips × seconds) and
 // the device and precision for this run only (the experiment's own otherwise).
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";

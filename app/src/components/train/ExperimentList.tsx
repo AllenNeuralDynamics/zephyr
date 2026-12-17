@@ -1,5 +1,5 @@
-// The project's experiments with what each has run, and one experiment described as the
-// Qt Train page's table does (sides, epochs, seeds, the machine).
+// The project's experiments with what each has run, and one experiment described
+// (sides, epochs, seeds, the machine).
 import { FileCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPercent } from "@/lib/format";

@@ -5,7 +5,7 @@ import type { Bin } from "@/lib/bins";
 import { bucketCount, type Fetched, type View } from "@/lib/trace";
 import type { DetectorSchema, LabelTrace, LabelVideo, Selection } from "@/lib/types";
 
-/** The marks in the order Ctrl+E cycles them (the Qt page's `TuneState.SELECTIONS`). */
+/** The marks in the order Ctrl+E cycles them (`TuneState.SELECTIONS`). */
 export const SELECTIONS: Selection[] = [null, "include", "exclude"];
 const SELECTION_LABEL = { null: "unset", include: "include", exclude: "exclude" } as const;
 export const selectionLabel = (s: Selection) => SELECTION_LABEL[s ?? "null"];
@@ -17,7 +17,7 @@ export function nextSelection(s: Selection): Selection {
 
 /** The rate band "Reset band" goes back to (Hz). */
 export const RATE_BAND: [number, number] = [2, 15];
-/** The rate histogram's (and the band's) range (Hz), as the Qt page's `HIST_MAX_HZ`. */
+/** The rate histogram's (and the band's) range (Hz), as the server's `label_view.HIST_MAX_HZ`. */
 export const HIST_MAX_HZ = 20;
 /** Markers are drawn (and sent) only for windows up to this long (s). */
 export const MARKER_MAX_WINDOW_S = 60;
@@ -75,8 +75,8 @@ export function labelCovers(fetched: Fetched | null, view: View, widthPx: number
 
 /**
  * A track's y range from the limits typed: both given, those (when max is above min);
- * one given, that end with the other following the data in view (`seen`, padded 12%,
- * as the Qt page); none, null (the track fits the data itself).
+ * one given, that end with the other following the data in view (`seen`, padded 12%);
+ * none, null (the track fits the data itself).
  */
 export function typedRange(texts: readonly [string, string], seen: [number, number] | null): [number, number] | null {
   const parse = (s: string) => (s.trim() === "" ? null : Number(s));
@@ -156,8 +156,8 @@ export function parseParams(schema: DetectorSchema | undefined, texts: Record<st
 }
 
 /**
- * The parameters that differ from the detector's defaults, as the Qt page's
- * `describe` words them ("prominence_frac=0.3"): what the server sends as `changed`
+ * The parameters that differ from the detector's defaults, as
+ * `TuneState.describe` words them ("prominence_frac=0.3"): what the server sends as `changed`
  * (the mock server words its own with this).
  */
 export function changedText(schema: DetectorSchema | undefined, params: Record<string, number>): string {
@@ -173,7 +173,7 @@ export function changedText(schema: DetectorSchema | undefined, params: Record<s
 /** A sort: a column and its direction; null: the list's order. */
 export type Sort = { column: string; desc: boolean } | null;
 
-/** A header click: descending, then ascending, then off (the Qt Methods table's cycle). */
+/** A header click: descending, then ascending, then off. */
 export function nextSort(sort: Sort, column: string): Sort {
   if (!sort || sort.column !== column) return { column, desc: true };
   if (sort.desc) return { column, desc: false };
@@ -240,7 +240,7 @@ export function cell(v: number | null | undefined, digits: number): string {
   return v === null || v === undefined || !Number.isFinite(v) ? "-" : v.toFixed(digits);
 }
 
-/** The Methods table's metric columns: the server's METRICS names, the Qt headers, the digits of a video's row. */
+/** The Methods table's metric columns: the server's METRICS names, their headers, the digits of a video's row. */
 export const METRIC_COLUMNS: { name: string; label: string; digits: number }[] = [
   { name: "inhales", label: "inhales", digits: 0 },
   { name: "exhales", label: "exhales", digits: 0 },

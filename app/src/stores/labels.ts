@@ -86,7 +86,7 @@ type LabelsState = {
   rev: number;
   /** A span started with X or I, waiting for its end. */
   pending: { t: number; kind: SpanKind } | null;
-  /** The last thing done, as the Qt page's status line says it. */
+  /** The last thing done, as the status line says it. */
   message: string | null;
   /** The editor's detector card as typed. */
   card: { method: string; params: Record<string, string> } | null;
@@ -592,7 +592,7 @@ function thresholdValues(s: LabelsState = get()): Record<string, number> | null 
   return out;
 }
 
-/** The last suggestions; with `run`, run them when there are none (as the Qt page does on opening). */
+/** The last suggestions; with `run`, run them when there are none (as on opening the Selection tab). */
 async function loadSuggestions({ run = true } = {}): Promise<void> {
   const name = get().name;
   if (!name) return;
@@ -747,7 +747,7 @@ export function setTab(tab: LabelsTab) {
   } else if (tab === "selection") void loadSuggestions();
 }
 
-/** The status-bar words for the shown video, as the Qt page's status line. */
+/** The status-bar words for the shown video. */
 export function statusText(s: LabelsState = get()): string {
   const v = currentVideo(s);
   const a = s.analysis;

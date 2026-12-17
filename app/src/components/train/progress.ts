@@ -1,5 +1,5 @@
 // A run's progress from its history: how long it has trained, and a rough time left
-// (at most: early stopping may end it sooner), as the Qt Train page says it.
+// (at most: early stopping may end it sooner).
 import type { HistoryRow, RunSummary } from "@/lib/types";
 
 /** "45 s", "12 min", "2 h 05 min". */

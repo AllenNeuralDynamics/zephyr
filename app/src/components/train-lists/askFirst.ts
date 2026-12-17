@@ -1,6 +1,6 @@
 // Changing a list's crop size or frame moves every crop placed: say what that undoes and
-// ask once a visit to Snout. The server takes the change at once (as the Qt Boxes window),
-// so the asking is the client's.
+// ask once a visit to Snout. The server takes the change at once (every crop change is
+// saved at once), so the asking is the client's.
 import { confirm } from "@/components/ConfirmDialog";
 import type { BoxSet } from "@/lib/types";
 import { useTrain } from "@/stores/train";

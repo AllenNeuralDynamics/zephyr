@@ -1,6 +1,6 @@
 // The Methods tab: a detector for the picked videos or for all, and one row per video
 // with its mark, detector, parameters and numbers, their mean over the videos in use on
-// top (the Qt page's Methods tab).
+// top.
 import { useState } from "react";
 import { Name } from "@/components/Name";
 import { distinctKeep } from "@/lib/format";

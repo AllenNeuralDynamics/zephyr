@@ -1,4 +1,4 @@
-"""The Predict page's quality control, headless: a predictions folder's reports set
+"""The Breathing step's quality control, headless: a predictions folder's reports set
 beside the checkpoint's reference, split at a true F1 the user sets."""
 
 import json

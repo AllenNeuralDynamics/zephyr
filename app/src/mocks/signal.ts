@@ -253,7 +253,7 @@ export function qualityOf(stems: string[], goodF1: number, reference: boolean): 
     if (reference) {
       // A higher split moves windows from "good" to "poor": the good spread tightens.
       const tighten = (goodF1 - 0.8) * 0.5;
-      // Labelled as the server labels them (gui.quality.QualityState.rows).
+      // Labelled as the server labels them (app.quality.QualityState.rows).
       const nGood = Math.round(900 - goodF1 * 200);
       const nPoor = Math.round(40 + goodF1 * 120);
       list.push({ label: `Validation, F1 ≥ ${goodF1} (n=${nGood})`, kind: "good", stem: null, spread: spread(m.good[0], m.good[1], tighten), n: nGood });

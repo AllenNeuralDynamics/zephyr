@@ -1,4 +1,4 @@
-// The Labels screen's keys: every key and menu shortcut of the Qt Breathing page.
+// The Labels screen's keys and menu shortcuts.
 //
 //   Ctrl+S save · Ctrl+1/2/3 (or Alt+1/2/3: the browser keeps Ctrl+digits) the tabs ·
 //   Ctrl+E cycle the mark · Ctrl+R toggle reviewed · Ctrl+Return apply to this clip ·

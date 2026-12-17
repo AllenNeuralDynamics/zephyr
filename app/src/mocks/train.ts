@@ -1731,7 +1731,7 @@ export function trainHandlers(state: MockState) {
     ),
   ];
 
-  /** The crop routes of a Train list: as the Qt Boxes window, every change saved at once. */
+  /** The crop routes of a Train list: every change saved at once. */
   function boxRoutes() {
     const B = `${API}/train/lists/:name/boxes`;
     const recount = (l: TrainList) => {

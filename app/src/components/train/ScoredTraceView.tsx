@@ -1,5 +1,5 @@
 // A test clip's saved trace against its sensor (the run's `traces/`), with the inhales
-// the network found and the sensor's, as the Qt Results page draws it: a window of it
+// the network found and the sensor's: a window of it
 // (20 s at first), paged and widened from the bar.
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

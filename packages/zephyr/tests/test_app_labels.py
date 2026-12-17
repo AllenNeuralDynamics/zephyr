@@ -1,6 +1,6 @@
 """The browser app's label editor on the server: a list's sensor traces, events and
 distributions, the detector per video and for all, marks, spans, suggestions, and Save
-into the list exactly as the Qt Breathing page's (with its ``409 list_changed``)."""
+into the list exactly as ``TuneState.save`` writes it (with its ``409 list_changed``)."""
 
 import os
 import tomllib
@@ -189,7 +189,7 @@ def test_save_never_writes_over_a_change_on_disk_without_asking(client):
     assert "reviewed" not in saved(client)["clip"][0]
     ok(client.post(f"{BASE}/save", json={"overwrite": True}))
     assert saved(client)["clip"][0]["reviewed"] is True
-    assert "# edited elsewhere" in path.read_text()  # Save edits in place, as in Qt
+    assert "# edited elsewhere" in path.read_text()  # Save edits the list in place
 
 
 def test_bulk_tools_metrics_and_suggestions(client):
@@ -220,7 +220,7 @@ def test_bulk_tools_metrics_and_suggestions(client):
     applied = client.post(f"{BASE}/suggestions/apply")
     if found["include"]:
         assert ok(applied)["changed"] >= 0
-    else:  # never every clip out: the Qt page's refusal, with its message
+    else:  # never every clip out: refused, with its message
         assert applied.status_code == 400 and "every clip" in applied.json()["detail"]
 
     ok(client.post(f"{BASE}/videos/{keys[0]}/spans", json={"start": 1, "end": 2}))

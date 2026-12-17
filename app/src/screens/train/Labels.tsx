@@ -1,5 +1,5 @@
 // The Train path's Labels step (app/PLAN.md, "The screens"): option B of
-// design/labels-options.html, the Qt Breathing page with everything visible. Its parts are
+// design/labels-options.html, the label editor with everything visible. Its parts are
 // in components/labels/, its state and requests in stores/labels.ts. One fixed window:
 // only the lists and tables scroll.
 import { useEffect, useRef, useState } from "react";

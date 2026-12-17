@@ -1,4 +1,4 @@
-// A detector and its parameters, each with its bounds (the Qt page's DetectorCard): in
+// A detector and its parameters, each with its bounds: in
 // the Editor's right column (a parameter changed runs it on the video at once), and
 // across the Methods tab (Apply to selected / Apply to all).
 import type { ReactNode } from "react";

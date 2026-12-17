@@ -1,5 +1,5 @@
-// The Split form's rules: zephyr's own bounds (`app/train.py`'s NewExperiment, the Qt
-// form's spin boxes) and the body `POST /train/experiments` takes.
+// The Split form's rules: zephyr's own bounds (`app/train.py`'s NewExperiment) and the
+// body `POST /train/experiments` takes.
 import type { NewExperiment } from "@/lib/api/train";
 import type { Side, SplitForm } from "@/stores/train";
 

@@ -1,7 +1,6 @@
 // The Train path's Snout step (app/PLAN.md, "The screens"): the Measure Snout screen on
-// a list made without a network, so its crop size and frame are free, with the desktop
-// Boxes window's per-recording tools (exclude, copy previous, parts and their own crop,
-// input scale). Every change is saved to the list at once.
+// a list made without a network, so its crop size and frame are free, with per-recording
+// tools (exclude, copy previous, parts and their own crop, input scale). Every change is saved to the list at once.
 import { Copy, Crosshair, Ban } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { agreeToChange, type Change } from "@/components/train-lists/askFirst";
@@ -236,7 +235,7 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
 
   const go = (i: number) => setIndex(Math.max(0, Math.min(total - 1, i)));
 
-  // Keys, as the desktop Boxes window: arrows nudge (Shift: 10), [ ] size, N/P, 1-3 part,
+  // Keys: arrows nudge (Shift: 10), [ ] size, N/P, 1-3 part,
   // O own crop, C copy previous, R remove (re-centre), X exclude, A auto.
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keys.current = (e: KeyboardEvent) => {

@@ -134,7 +134,7 @@ export type ListSummary = {
   name: string; path: string;            // <project>/<name>.toml
   clips: number; sensed: number; boxed: number; groups: number;   // clips in use; with a sensor; with a crop; sessions
   error: string | null;                  // it does not load (or its name is not one the app uses)
-  steps: { clips: StepState; boxes: StepState; labels: StepState };   // the Qt project panel's
+  steps: { clips: StepState; boxes: StepState; labels: StepState };   // Project.list_steps
 };
 export type FrameChoice = { label: string; divisor: number; size: [number, number] | null };
 export type TrainPreview = {
@@ -147,7 +147,7 @@ export type TrainVideoRow = {                   // one recording (its clips are 
   sensor: boolean;                       // it has a sensor file
   placed: boolean; by: "user" | "auto" | null; score: number | null;
   box: [number, number, number, number] | null;
-  excluded: boolean;                     // marked exclude (Boxes' x): not in use
+  excluded: boolean;                     // marked exclude (Snout's X): not in use
   timestamps: boolean | null; frame_rate: number | null; duration: number | null;
   frame: [number, number] | null; input_scale: number;   // as VideoRow
   parts: { stem: string; video: string; own: boolean;    // own: a crop of its own
@@ -243,7 +243,7 @@ export type RunSummary = {
   id: string; label: string; path: string;
   experiment: string | null; fold: string | null; seed: number | null;   // null: no experiment of the project names it
   smoke: boolean; inside: boolean;
-  status: string;                        // gui.project.run_status: "12 of 40 epochs, best.pt from epoch 9, not scored" ("" before its first epoch)
+  status: string;                        // app.project.run_status: "12 of 40 epochs, best.pt from epoch 9, not scored" ("" before its first epoch)
   epochs: number; planned: number | null; best_epoch: number | null; seconds_per_epoch: number | null;
   trained: boolean; finished: boolean; stopped: boolean; queued: boolean; running: boolean;
   checkpoint: string | null;             // best.pt: what "Use this network" hands to Measure
