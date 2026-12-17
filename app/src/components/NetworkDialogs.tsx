@@ -11,7 +11,7 @@ import { closeNetworkDialog, copyName, setNameProblem, useNetworkDialog } from "
 import { checkpointLabel } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
 import type { CopyPlan } from "@/lib/types";
-import { CHECKPOINT_KEY, store } from "@/screens/Videos";
+import { CHECKPOINT_KEY, store } from "@/lib/stored";
 import { currentSet, useApp } from "@/store";
 
 /** The shell's network dialogs: Change network…, and a new project's network. */

@@ -15,6 +15,8 @@ const ICONS = { dir: Folder, video: FileVideo, checkpoint: Box, file: File } as 
 
 /** The most entries drawn at once; the rest are counted on one line. */
 export const MAX_ROWS = 300;
+/** What a "choose a folder of videos" view lists: folders and videos. */
+export const VIDEO_FOLDERS = ["dir", "video"] as const;
 
 /** Entries that can be highlighted: folders, and checkpoints in checkpoint mode. */
 function pickable(entry: FileEntry, mode: BrowseMode) {

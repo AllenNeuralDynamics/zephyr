@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FolderView, MAX_ROWS } from "@/components/FileBrowser";
+import { FolderView, MAX_ROWS, VIDEO_FOLDERS } from "@/components/FileBrowser";
 import { FilesField, FoundState, FpsField, MissingTimestamps, MoreRows } from "@/components/FolderFields";
 import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
@@ -13,6 +13,7 @@ import { distinctKeep, formatCount, sizeText } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { baseName } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
+import { FOLDER_KEY, store, stored } from "@/lib/stored";
 import { DEFAULT_GLOB, rateOk } from "@/lib/usePreview";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/store";
@@ -20,17 +21,6 @@ import { endNewList, setListName } from "@/stores/lists";
 import { DERIVE_DEFAULTS, isListName, listNameFor } from "./naming";
 import { SensorMark } from "./SensorMark";
 import { namingBody, useTrainPreview } from "./useTrainPreview";
-
-const FOLDER_KEY = "zephyr.train-videos:";
-const LISTED = ["dir", "video"] as const;
-
-function stored(key: string): string | undefined {
-  try {
-    return localStorage.getItem(key) ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * A new clip list from a folder of videos (`clips scan` without a network): the folder,
@@ -41,7 +31,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
   const project = useApp((s) => s.project);
   const root = project?.root ?? "";
   const taken = project?.lists.map((l) => l.name) ?? [];
-  const [start] = useState(() => stored(FOLDER_KEY + root));
+  const [start] = useState(() => stored(FOLDER_KEY.train + root) ?? undefined);
   const p = useTrainPreview();
   const [name, setName] = useState("");
   const [named, setNamed] = useState(false);
@@ -107,11 +97,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
       ...(divisor !== 1 ? { divisor } : {}),
       ...(lacking ? { frame_rate: Number(fps) } : {}),
     };
-    try {
-      localStorage.setItem(FOLDER_KEY + root, p.folder);
-    } catch {
-      // The folder view then starts at home next time.
-    }
+    store(FOLDER_KEY.train + root, p.folder);
     setBusy(true);
     setProblem(null);
     useApp.getState().setNotice(null);
@@ -153,7 +139,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
         </WhyDisabled>
       </Bar>
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_300px] gap-3 p-3">
-        <FolderView mode="folder" kinds={LISTED} start={start} onFolder={p.showFolder} autoFocus tour="train-new-folder" />
+        <FolderView mode="folder" kinds={VIDEO_FOLDERS} start={start} onFolder={p.showFolder} autoFocus tour="train-new-folder" />
         <aside aria-label="Found" data-tour="train-new-found" className="chrome flex min-h-0 flex-col gap-2.5 overflow-hidden rounded-md border border-line bg-panel p-3">
           <div className="grid gap-0.5">
             <FoundState error={p.error} count={videos?.length ?? null} pattern={p.pattern}>

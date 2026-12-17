@@ -16,12 +16,12 @@ import { runJob } from "@/lib/jobs";
 import { openListEditor, useListEditor } from "@/lib/listDraft";
 import { openVideo } from "@/lib/measureNav";
 import { refreshProject, summarise } from "@/lib/project";
+import { FOLDER_KEY, store, stored } from "@/lib/stored";
 import { clearSelection, type Mods, select, selectAll, selectedIn, setView, useSelection } from "@/lib/selection";
 import type { Job, MeasureSet, VideoRow } from "@/lib/types";
 import { cn, isTyping } from "@/lib/utils";
 import { type Step, useApp } from "@/store";
 
-const FOLDER_KEY = "zephyr.videos:";
 /** The grid's cards: at least this wide (CSS px), this far apart, this much text under the frame. */
 const CARD_MIN = 170;
 const GAP = 12;
@@ -120,11 +120,7 @@ export function SetVideos({ setName }: { setName: string }) {
   const onStarted = async (job: Job, folder: string) => {
     setAdding(false);
     setBusy(true);
-    try {
-      localStorage.setItem(FOLDER_KEY + root, folder);
-    } catch {
-      // The dialog then starts at the home folder next time.
-    }
+    store(FOLDER_KEY.measure + root, folder);
     try {
       const done = await runJob(job);
       if (done.state === "done") {
@@ -180,12 +176,7 @@ export function SetVideos({ setName }: { setName: string }) {
   const missing = set?.videos.some((v) => !v.placed) ?? false;
   const predicted = set?.videos.some((v) => v.predicted) ?? false;
   const next: Step = missing || !predicted ? "snout" : "review";
-  let start: string | undefined;
-  try {
-    start = localStorage.getItem(FOLDER_KEY + root) ?? undefined;
-  } catch {
-    start = undefined;
-  }
+  const start = stored(FOLDER_KEY.measure + root) ?? undefined;
 
   if (editing)
     return (

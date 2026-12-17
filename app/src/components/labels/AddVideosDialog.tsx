@@ -4,11 +4,9 @@ import { useEffect, useState } from "react";
 import { listFiles } from "@/lib/api";
 import type { FileEntry } from "@/lib/types";
 import { addVideos } from "@/stores/labels";
-import { FolderView } from "../FileBrowser";
+import { FolderView, VIDEO_FOLDERS } from "../FileBrowser";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../ui/dialog";
-
-const LISTED = ["dir", "video"] as const;
 
 export function AddVideosDialog({ open, onOpenChange, start, known }: { open: boolean; onOpenChange: (o: boolean) => void; start?: string; known: string[] }) {
   const [folder, setFolder] = useState<string | null>(null);
@@ -40,7 +38,7 @@ export function AddVideosDialog({ open, onOpenChange, start, known }: { open: bo
         </div>
         {open && (
           <div className="grid min-h-0 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3">
-            <FolderView mode="folder" kinds={LISTED} start={start} onFolder={setFolder} autoFocus className="min-h-0" />
+            <FolderView mode="folder" kinds={VIDEO_FOLDERS} start={start} onFolder={setFolder} autoFocus className="min-h-0" />
             <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] rounded-[4px] border border-line">
               <span className="border-b border-line px-2 py-1 text-[11px] text-faint">{found.length ? `${found.length} new video(s) here` : "No new videos in this folder"}</span>
               <div className="min-h-0 overflow-y-auto py-1">

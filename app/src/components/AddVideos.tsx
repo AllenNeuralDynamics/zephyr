@@ -5,14 +5,12 @@ import { formatCount } from "@/lib/format";
 import { ASK_ABOVE, DEFAULT_GLOB, rateOk, usePreview } from "@/lib/usePreview";
 import type { MeasureSet } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { FolderView, MAX_ROWS } from "./FileBrowser";
+import { FolderView, MAX_ROWS, VIDEO_FOLDERS } from "./FileBrowser";
 import { FilesField, FoundState, FpsField, MissingTimestamps, MoreRows } from "./FolderFields";
 import { Name } from "./Name";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "./ui/dialog";
 import { WhyDisabled } from "./ui/tooltip";
-
-const LISTED = ["dir", "video"] as const;
 
 type AddVideosDialogProps = {
   open: boolean;
@@ -92,7 +90,7 @@ function AddVideosBody({
       <DialogTitle>Add videos to {set.name}</DialogTitle>
       <DialogDescription className="sr-only">Choose a folder of videos on the server</DialogDescription>
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_240px] gap-3">
-        <FolderView mode="folder" kinds={LISTED} start={start} onFolder={preview.showFolder} autoFocus />
+        <FolderView mode="folder" kinds={VIDEO_FOLDERS} start={start} onFolder={preview.showFolder} autoFocus />
         <aside aria-label="Found" className="chrome flex min-h-0 flex-col gap-3">
           <div className="grid gap-0.5">
             <FoundState error={preview.error} count={preview.videos?.length ?? null} pattern={preview.pattern}>

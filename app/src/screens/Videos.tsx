@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckpointPicker } from "@/components/CheckpointPicker";
 import { confirm } from "@/components/ConfirmDialog";
-import { FolderView, MAX_ROWS } from "@/components/FileBrowser";
+import { FolderView, MAX_ROWS, VIDEO_FOLDERS } from "@/components/FileBrowser";
 import { FilesField, FoundState, FpsField, MissingTimestamps, MoreRows } from "@/components/FolderFields";
 import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
@@ -14,34 +14,14 @@ import { runJob } from "@/lib/jobs";
 import { endNewSet, useMeasureNav } from "@/lib/measureNav";
 import { baseName } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
+import { CHECKPOINT_KEY, FOLDER_KEY, store, stored } from "@/lib/stored";
 import { ASK_ABOVE, DEFAULT_GLOB, DEFAULT_TIMESTAMPS, rateOk as fpsOk, usePreview } from "@/lib/usePreview";
 import { cn } from "@/lib/utils";
 import { currentSet, useApp } from "@/store";
 import { SetVideos } from "./SetVideos";
 
-const FOLDER_KEY = "zephyr.videos:";
-export const CHECKPOINT_KEY = "zephyr.checkpoint:";
 const GLOB_KEY = "zephyr.glob:";
 const TIMES_KEY = "zephyr.timestamps:";
-/** The inline folder view lists folders and videos only; the panel sums up the rest. */
-export const LISTED = ["dir", "video"] as const;
-/** Above this many videos, making the set is asked first. */
-
-export function stored(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-export function store(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Without storage the screen just starts from the defaults next time.
-  }
-}
 
 /**
  * The Videos step: the current set's videos, or (for a project without a set, or after
@@ -58,7 +38,7 @@ export function Videos() {
 function ChooseVideos({ canCancel }: { canCancel: boolean }) {
   const project = useApp((s) => s.project);
   const root = project?.root ?? "";
-  const [start] = useState(() => stored(FOLDER_KEY + root) ?? undefined);
+  const [start] = useState(() => stored(FOLDER_KEY.measure + root) ?? undefined);
   const preview = usePreview(stored(GLOB_KEY + root) ?? DEFAULT_GLOB, stored(TIMES_KEY + root) ?? DEFAULT_TIMESTAMPS);
   const { folder, showFolder, glob, setGlob, pattern, times, setTimes, timesPattern, pending, videos } = preview;
   const [fps, setFps] = useState("");
@@ -108,7 +88,7 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
       const answer = await confirm({ title: `Use all ${formatCount(videos.length)} videos?`, confirmLabel: "Use all" });
       if (answer !== "confirm") return;
     }
-    store(FOLDER_KEY + root, folder);
+    store(FOLDER_KEY.measure + root, folder);
     store(GLOB_KEY + root, pattern);
     store(TIMES_KEY + root, timesPattern);
     setBusy(true);
@@ -163,7 +143,7 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
         </WhyDisabled>
       </Bar>
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_272px] gap-3 p-3">
-        <FolderView mode="folder" kinds={LISTED} start={start} onFolder={showFolder} autoFocus tour="videos-folder" />
+        <FolderView mode="folder" kinds={VIDEO_FOLDERS} start={start} onFolder={showFolder} autoFocus tour="videos-folder" />
         <aside aria-label="Found" data-tour="videos-found" className="chrome flex min-h-0 flex-col gap-3 rounded-md border border-line bg-panel p-3">
           <div className="grid gap-0.5">
             <FoundState error={preview.error} count={videos?.length ?? null} pattern={pattern}>

@@ -12,6 +12,7 @@ import { checkList, prepareFrames, removeListVideos } from "@/lib/api/lists";
 import { formatCount } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { refreshProject } from "@/lib/project";
+import { FOLDER_KEY, store, stored } from "@/lib/stored";
 import { clearSelection, type Mods, select, selectAll, selectedIn, setView, useSelection } from "@/lib/selection";
 import type { BoxSet, Job, TrainVideoRow } from "@/lib/types";
 import { cn, isTyping } from "@/lib/utils";
@@ -23,7 +24,6 @@ import { TrainVideoGrid, TrainVideoTable } from "./ListViews";
 import { SensorMark } from "./SensorMark";
 import { refreshSoon, useBoxSet } from "./useBoxSet";
 
-const FOLDER_KEY = "zephyr.train-videos:";
 
 /** "12 videos, 10 with a sensor, 4 sessions" (recordings in use; excluded ones said apart). */
 function listLine(set: BoxSet): string {
@@ -114,11 +114,7 @@ export function ListVideos({ name }: { name: string }) {
   const onAdded = async (job: Job, folder: string) => {
     setAdding(false);
     setBusy("add");
-    try {
-      localStorage.setItem(FOLDER_KEY + root, folder);
-    } catch {
-      // The dialog then starts at home next time.
-    }
+    store(FOLDER_KEY.train + root, folder);
     try {
       await runJob(job);
       await reload();
@@ -192,12 +188,7 @@ export function ListVideos({ name }: { name: string }) {
     return <ListEditor source={source} />;
   }
 
-  let start: string | undefined;
-  try {
-    start = localStorage.getItem(FOLDER_KEY + root) ?? undefined;
-  } catch {
-    start = undefined;
-  }
+  const start = stored(FOLDER_KEY.train + root) ?? undefined;
   const toEdit = () => useLists.setState({ editing: true });
 
   return (

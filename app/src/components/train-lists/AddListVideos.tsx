@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { confirm } from "@/components/ConfirmDialog";
-import { FolderView, MAX_ROWS } from "@/components/FileBrowser";
+import { FolderView, MAX_ROWS, VIDEO_FOLDERS } from "@/components/FileBrowser";
 import { FilesField, FoundState, FpsField, MissingTimestamps, MoreRows } from "@/components/FolderFields";
 import { Name } from "@/components/Name";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,6 @@ import { ASK_ABOVE, rateOk } from "@/lib/usePreview";
 import { deriveOf } from "./naming";
 import { SensorMark } from "./SensorMark";
 import { type NamingText, useTrainPreview } from "./useTrainPreview";
-
-const LISTED = ["dir", "video"] as const;
 
 type AddListVideosProps = {
   open: boolean;
@@ -113,7 +111,7 @@ function Body({
       <DialogTitle>Add videos to {set.name}</DialogTitle>
       <DialogDescription className="sr-only">Choose a folder of videos on the server</DialogDescription>
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_260px] gap-3">
-        <FolderView mode="folder" kinds={LISTED} start={start} onFolder={p.showFolder} autoFocus />
+        <FolderView mode="folder" kinds={VIDEO_FOLDERS} start={start} onFolder={p.showFolder} autoFocus />
         <aside aria-label="Found" className="chrome flex min-h-0 flex-col gap-3">
           <div className="grid gap-0.5">
             <FoundState error={p.error} count={p.preview?.videos.length ?? null} pattern={p.pattern}>
