@@ -251,7 +251,7 @@ describe("Advanced prediction settings", () => {
     useApp.getState().go("snout");
     const predict = (await screen.findByRole("button", { name: "Predict breathing" })) as HTMLButtonElement;
     expect(screen.queryByLabelText("Onset threshold")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Advanced/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Advanced/ }));
     const threshold = await screen.findByLabelText("Onset threshold");
     fireEvent.change(threshold, { target: { value: "1.5" } });
     expect(predict.disabled).toBe(true);
