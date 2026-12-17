@@ -116,17 +116,21 @@ def fragments(path: Path) -> dict | None:
             if len(head) < 8:
                 break
             size, kind = struct.unpack_from(">I4s", head)
-            if size == 1 and len(head) == 16:
+            header = 8
+            if size == 1:  # a 64-bit size after the type: a 16-byte header
+                if len(head) < 16:
+                    return None
                 size = struct.unpack_from(">Q", head, 8)[0]
+                header = 16
             elif size == 0:
                 size = size_of_file - at
-            if size < 8 or at + size > size_of_file:
+            if size < header or at + size > size_of_file:
                 return None
             if kind == b"moov":
                 if moov is not None or size > MAX_MOOF:
                     return None
-                f.seek(at + 8)
-                moov = f.read(size - 8)
+                f.seek(at + header)
+                moov = f.read(size - header)
                 if _child(moov, 0, len(moov), b"mvex") is None:
                     return None  # not fragmented: the moov indexes every sample
                 track = _video_track(moov)
@@ -138,8 +142,8 @@ def fragments(path: Path) -> dict | None:
                     return None
                 if init_end is None:
                     init_end = at
-                f.seek(at + 8)
-                decode = _decode_time(f.read(size - 8))
+                f.seek(at + header)
+                decode = _decode_time(f.read(size - header))
                 if decode is None:
                     return None
                 pending = (at, decode / timescale)

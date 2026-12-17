@@ -757,11 +757,11 @@ def train_router(state: AppState, lists: Lists) -> APIRouter:
         id: str,
         clip: str,
         px: int = Query(1200, ge=1, le=20000),
-        t0: float | None = None,
-        t1: float | None = None,
+        t0: float | None = Query(None, allow_inf_nan=False),
+        t1: float | None = Query(None, allow_inf_nan=False),
     ) -> dict:
         """A test clip's saved trace against its sensor (``traces/``), with both
-        inhales; ``404`` without a saved trace."""
+        inhales; ``404`` without a saved trace (or one of no samples)."""
         run = training.run_path(id)
         try:
             found = training.project.scored_trace(run, clip)
@@ -772,6 +772,8 @@ def train_router(state: AppState, lists: Lists) -> APIRouter:
                 404, f"no trace saved for {clip}: score the run's test groups again"
             )
         time_ = np.asarray(found["time"], float)
+        if not len(time_):
+            raise ApiError(404, f"the trace saved for {clip} has no samples")
         origin = float(time_[0])
         t = time_ - origin
         a = 0.0 if t0 is None else t0

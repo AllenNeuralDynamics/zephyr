@@ -137,16 +137,22 @@ def recording_of(key: str) -> str:
         raise ApiError(404, f"no video {key!r}") from None
 
 
-def set_name(name: str) -> str:
+def plain_name(name: str, what: str) -> str:
+    """*name* as a file or folder's (:data:`NAME`, no :data:`DEVICES`), else a 400
+    about the *what* (``"set name"``, ``"list name"``)."""
     if not NAME.match(name):
         raise ApiError(
             400,
-            f"set name {name!r}: 1 to 64 letters, digits, '.', '_' or '-', "
+            f"{what} {name!r}: 1 to 64 letters, digits, '.', '_' or '-', "
             "starting and ending with a letter or digit",
         )
     if name.split(".", 1)[0].upper() in DEVICES:
-        raise ApiError(400, f"set name {name!r} is a name Windows keeps for a device")
+        raise ApiError(400, f"{what} {name!r} is a name Windows keeps for a device")
     return name
+
+
+def set_name(name: str) -> str:
+    return plain_name(name, "set name")
 
 
 def checked_glob(glob: str) -> str:
@@ -900,6 +906,36 @@ def _outdated(files: SetFiles, before, after, clips) -> list[str]:
     )
 
 
+def _sha256(path: Path) -> str:
+    """A checkpoint's SHA-256 as ``predict`` records it (``checkpoint_hash``, whose
+    module imports torch)."""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _refuse_other_predictions(files: SetFiles, checkpoint: Path) -> None:
+    """A ``409 other_checkpoint`` when the set's folder holds predictions of another
+    network than *checkpoint* (by its bytes, as ``predict`` refuses them): a set made
+    there would count them as its own and could never be predicted. They are never
+    deleted; the set is made under a new name."""
+    try:
+        record = json.loads((files.folder / SETTINGS).read_text())
+        sha, recorded = record["checkpoint_sha256"], record.get("checkpoint")
+    except (OSError, ValueError, KeyError, TypeError):
+        return  # no predictions yet
+    if sha != _sha256(checkpoint):
+        raise ApiError(
+            409,
+            f"predictions/{files.name} holds predictions of another checkpoint "
+            f"({recorded}); give the set a new name (they are kept)",
+            "other_checkpoint",
+            checkpoint=recorded,
+        )
+
+
 def _free_bytes(folder: Path) -> int:
     """Free space on the drive that holds *folder* (or would)."""
     drive = folder
@@ -953,6 +989,7 @@ def measure_router(state: AppState) -> APIRouter:
             raise _no_timestamps(lacking, rule.timestamps)
         files = SetFiles(name, project.predictions_dir / name)
         with sets.lock(files):
+            _refuse_other_predictions(files, checkpoint)  # before asking to replace
             replaced = files.list.exists()
             if replaced and not body.replace:
                 raise ApiError(
@@ -1008,9 +1045,15 @@ def measure_router(state: AppState) -> APIRouter:
             raise ApiError(404, f"no video file {', '.join(missing)}")
         with sets.lock(files):
             clip_list = project.load_list(files.list)
-            listed = {c.video.resolve() for c in clip_list.resolve() if c.video}
+            listed = {
+                canonical(c.video.resolve())
+                for c in clip_list.resolve(include_excluded=True)
+                if c.video is not None
+            }
             new = list(
-                dict.fromkeys(p.resolve() for p in paths if p.resolve() not in listed)
+                dict.fromkeys(
+                    p.resolve() for p in paths if canonical(p.resolve()) not in listed
+                )
             )
             if not new:
                 raise ApiError(
@@ -1022,11 +1065,16 @@ def measure_router(state: AppState) -> APIRouter:
                 fields = derive.fields(video)
                 stamps = fields and video.parent / derive.timestamps.format(**fields)
                 if not (stamps and stamps.is_file()):
-                    lacking.append(video.name)
+                    lacking.append(video)
             if lacking and rate is None:
-                raise _no_timestamps(lacking)
-            try:
-                update_clip_list(files.list, add=new, unlabelled=True, frame_rate=rate)
+                raise _no_timestamps([v.name for v in lacking])
+            try:  # the rate is only for the videos without timestamps
+                update_clip_list(
+                    files.list,
+                    add=new,
+                    unlabelled=True,
+                    rates={v: rate for v in lacking},
+                )
             except ValueError as exc:
                 raise ApiError(400, f"the list is unchanged: {exc}") from None
             sets.forget(files)
@@ -1050,7 +1098,7 @@ def measure_router(state: AppState) -> APIRouter:
         files = sets.files(name)
         wanted = {recording_of(k): k for k in keys}
         with sets.lock(files):
-            clips = sets.project.load_list(files.list).resolve()
+            clips = sets.project.load_list(files.list).resolve(include_excluded=True)
             found = [
                 r
                 for r in recordings_of([c for c in clips if c.video])
