@@ -22,6 +22,7 @@ from .signal import (
     TIME_COLUMN,
     detect_inhalation_events,
     filter_sniff_signal,
+    read_table,
 )
 
 DEFAULT_METHOD = "peak_detection"
@@ -209,7 +210,8 @@ def for_clip(
     span: tuple[float, float] | None = None,
 ) -> Events:
     """A clip's event set: detector *method* run with *params* on its thermistor."""
-    return detect(method, pd.read_parquet(thermistor), span, params)
+    frame = read_table(thermistor, [TIME_COLUMN, BREATHING_SIGNAL_COLUMN])
+    return detect(method, frame, span, params)
 
 
 def identity(method: str, params: dict | None) -> dict:

@@ -36,8 +36,8 @@ files:
 | File | What it holds | Needed |
 | --- | --- | --- |
 | a **video** | anything `ffmpeg` decodes (`.mp4`, `.avi`, ...), from a fixed camera that sees the snout | always |
-| its **frame timestamps** | a parquet file with a column `Time`: seconds, one row per frame, in decode order | optional: give the video's frame rate instead |
-| a **breathing sensor** | a parquet file with columns `Time` (seconds) and `Signal`, inhale up, for example a nasal thermistor | to train and to score; not to measure |
+| its **frame timestamps** | a parquet or CSV file with a column `Time`: seconds, one row per frame, in decode order | optional: give the video's frame rate instead |
+| a **breathing sensor** | a parquet or CSV file with columns `Time` (seconds) and `Signal`, inhale up, for example a nasal thermistor | to train and to score; not to measure |
 
 Both `Time` columns must be on the same clock. The names are yours. This tutorial uses
 a folder like this one, one session from each of six mice, with hardware timestamps:
@@ -70,17 +70,14 @@ Two cases are common and both are fine:
   measured: put it on the Measure path ([step 7](predict.md)).
 
 !!! tip "Files in CSV"
-    Zephyr reads only parquet. A CSV with the same columns converts in one line:
+    CSV works directly: zephyr reads a `.csv` as it reads a `.parquet`, by its suffix.
+    Its first line names the columns (`Time`, `Signal`); other columns are ignored.
+    Name the files in the list's templates, for example
+    `timestamps = "{stem}_timestamps.csv"` and `thermistor = "{stem}_thermistor.csv"`
+    (**Other file names** in the app, `--timestamps` and `--thermistor` for
+    `clips scan`). The rules are in [Preparing your own data](../guides/your-data.md).
 
-    ```python
-    import pandas as pd
-
-    pd.read_csv("mouse01_session1_thermistor.csv").to_parquet(
-        "mouse01_session1_thermistor.parquet", index=False
-    )
-    ```
-
-    Rename the columns to `Time` and `Signal` first if yours are called otherwise, and
+    Rename the columns to `Time` and `Signal` if yours are called otherwise, and
     negate `Signal` if an inhale is a trough on your sensor.
 
 [Preparing your own data](../guides/your-data.md) lists every rule the files must

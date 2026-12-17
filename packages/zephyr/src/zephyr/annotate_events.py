@@ -28,6 +28,7 @@ from . import events
 from .clips import SCAN_EVENTS, update_clip_list
 from .config import Clip, ClipList, EventsSource, ResolvedClip, load, resolve_clip
 from .rates import breath_rates
+from .signal import BREATHING_SIGNAL_COLUMN, TIME_COLUMN, read_table
 
 POINT_KINDS = ("inhale", "exhale")
 RATE_BAND_HZ = (2.0, 15.0)
@@ -79,8 +80,9 @@ class Trace:
 
 
 def load_trace(clip: ResolvedClip, highpass_hz: float = 0.2) -> Trace:
-    frame = pd.read_parquet(clip.thermistor)
-    t_raw, v_raw = frame["Time"].to_numpy(float), frame["Signal"].to_numpy(float)
+    frame = read_table(clip.thermistor, [TIME_COLUMN, BREATHING_SIGNAL_COLUMN])
+    t_raw = frame[TIME_COLUMN].to_numpy(float)
+    v_raw = frame[BREATHING_SIGNAL_COLUMN].to_numpy(float)
     t, x, fs = events.native_trace(t_raw, v_raw, highpass_hz)
     return Trace(t, x, fs, np.interp(t, t_raw, v_raw))
 
@@ -195,9 +197,10 @@ class TuneState:
         """The clip's events (``kind``, ``time``, ``end``, ``source`` columns)."""
         entry = self.entries[self.index if i is None else i]
         if entry.rows is None:
-            found = events.detect(
-                entry.method, pd.read_parquet(entry.clip.thermistor), None, entry.params
+            frame = read_table(
+                entry.clip.thermistor, [TIME_COLUMN, BREATHING_SIGNAL_COLUMN]
             )
+            found = events.detect(entry.method, frame, None, entry.params)
             parts = [
                 pd.DataFrame({"kind": kind, "time": times})
                 for kind, times in (("inhale", found.inhale), ("exhale", found.exhale))

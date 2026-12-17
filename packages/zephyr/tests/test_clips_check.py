@@ -122,5 +122,51 @@ class ScanDeriveTests(unittest.TestCase):
             self.assertEqual(events.method, "adaptive_prominence")
 
 
+@unittest.skipUnless(HAS_FFMPEG, "needs ffmpeg")
+class CsvCheckTests(unittest.TestCase):
+    """The same checks on timestamps and a sensor written as CSV."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.list = make_dataset(self.root, groups=(1, 2), table="csv")
+        self.stamps = self.root / "data" / "video_face_1_part_1.csv"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _problems(self) -> str:
+        found = {c.group: c.problems for c in check(self.list)}
+        self.assertEqual(found["2"], [])
+        return " ".join(found["1"])
+
+    def test_a_good_csv_list_passes(self):
+        checks = check(self.list)
+        self.assertTrue(all(c.ok for c in checks), [c.problems for c in checks])
+        self.assertEqual(checks[0].facts["timestamps"], 1200)
+        self.assertAlmostEqual(checks[0].facts["sensor_hz"], 500.0, places=0)
+
+    def test_a_timestamp_row_short_of_the_frames(self):
+        lines = self.stamps.read_text().splitlines()
+        self.stamps.write_text("\n".join(lines[:-1]) + "\n")
+        self.assertRegex(self._problems(), "1200 frames .* 1199 rows")
+
+    def test_time_that_does_not_increase(self):
+        lines = self.stamps.read_text().splitlines()
+        lines[3], lines[4] = lines[4], lines[3]
+        self.stamps.write_text("\n".join(lines) + "\n")
+        self.assertRegex(self._problems(), "Time must increase")
+
+    def test_a_bad_cell_cannot_be_read(self):
+        thermistor = self.root / "data" / "thermistor_1_part_1.csv"
+        lines = thermistor.read_text().splitlines()
+        lines[5] = lines[5].split(",")[0] + ","
+        thermistor.write_text("\n".join(lines) + "\n")
+        self.assertRegex(
+            self._problems(),
+            "thermistor thermistor_1_part_1.csv cannot be read: .*Signal on line 6",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

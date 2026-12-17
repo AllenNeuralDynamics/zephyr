@@ -41,6 +41,7 @@ from .measure import (
     list_version,
     plain_name,
     recording_of,
+    table_span,
 )
 from .project import Project, preview_scan
 from .state import ApiError, AppState, posix
@@ -79,27 +80,6 @@ def add_in_one_write(
         os.replace(draft, path)
     finally:
         draft.unlink(missing_ok=True)
-
-
-def footer_span(path: Path | None, column: str) -> float | None:
-    """Seconds from the first to the last value of *column* in the parquet file
-    *path*, from its footer's statistics alone; None without them."""
-    if path is None or not path.is_file():
-        return None
-    import pyarrow.parquet as pq
-
-    try:
-        meta = pq.ParquetFile(path).metadata
-        index = meta.schema.names.index(column)
-        stats = [
-            meta.row_group(g).column(index).statistics
-            for g in range(meta.num_row_groups)
-        ]
-    except (OSError, ValueError, TypeError):
-        return None
-    if not stats or not all(s is not None and s.has_min_max for s in stats):
-        return None
-    return float(max(s.max for s in stats) - min(s.min for s in stats))
 
 
 def frame_choices(native: tuple[int, int] | None) -> list[dict]:
@@ -365,9 +345,7 @@ class Lists:
             "excluded": key in state.excluded,
             "timestamps": has_times,
             "frame_rate": clip.frame_rate,
-            "duration": footer_span(clip.timestamps, TIME_COLUMN)
-            if has_times
-            else None,
+            "duration": table_span(clip.timestamps, TIME_COLUMN) if has_times else None,
             "frame": None if own is None else [int(v) for v in own],
             "input_scale": round(
                 state.frame_of(clip.video)[0] / state.target_size[0], 3

@@ -9,11 +9,13 @@ which crops Auto placed. Torch only once a route needs it.
 
 import base64
 import binascii
+import csv
 import hashlib
 import io
 import json
 import math
 import mimetypes
+import os
 import re
 import shutil
 import subprocess
@@ -262,6 +264,53 @@ def _stamp(path: Path) -> tuple[int, int] | None:
     except OSError:
         return None
     return info.st_mtime_ns, info.st_size
+
+
+TAIL = 4096
+"""Bytes read from the end of a CSV for its last row (:func:`table_span`)."""
+
+
+def _parquet_span(path: Path, column: str) -> float | None:
+    import pyarrow.parquet as pq
+
+    meta = pq.ParquetFile(path).metadata
+    index = meta.schema.names.index(column)
+    stats = [
+        meta.row_group(g).column(index).statistics for g in range(meta.num_row_groups)
+    ]
+    if not stats or not all(s is not None and s.has_min_max for s in stats):
+        return None
+    return float(max(s.max for s in stats) - min(s.min for s in stats))
+
+
+def _csv_span(path: Path, column: str) -> float | None:
+    with open(path, "rb") as handle:
+        header, first = handle.readline(), handle.readline()
+        end = handle.seek(0, os.SEEK_END)
+        handle.seek(max(0, end - TAIL))
+        tail = [line for line in handle.read().splitlines() if line.strip()]
+    if end > TAIL and len(tail) < 2:  # the last row may be cut: not cheap here
+        return None
+    index = next(csv.reader([header.decode("utf-8-sig")])).index(column)
+
+    def value(line: bytes) -> float:
+        return float(next(csv.reader([line.decode("utf-8")]))[index])
+
+    return value(tail[-1]) - value(first)
+
+
+def table_span(path: Path | None, column: str) -> float | None:
+    """Seconds from the first to the last value of *column* in the table *path*: a
+    parquet file's footer statistics alone, or a CSV's first and last rows (no
+    column is read whole); None without the file or those values."""
+    if path is None or not path.is_file():
+        return None
+    try:
+        if path.suffix.lower() == ".csv":
+            return _csv_span(path, column)
+        return _parquet_span(path, column)
+    except (OSError, ValueError, TypeError, IndexError, StopIteration):
+        return None
 
 
 def _threshold(folder: Path) -> float | None:
@@ -534,30 +583,14 @@ class Sets:
         return opened.frames[recording.key]
 
     def span(self, path: Path | None, column: str) -> float | None:
-        """Seconds from the first to the last value of *column* in the parquet file
-        *path*, from its footer's statistics alone (no column is read; cached while
-        the file is unchanged); None without the file or the statistics."""
+        """:func:`table_span`, cached while the file is unchanged."""
         stamp = None if path is None else _stamp(path)
         if stamp is None:
             return None
         key = (path, column, stamp)
         if key in self._spans:
             return self._spans[key]
-        import pyarrow.parquet as pq
-
-        found = None
-        try:
-            meta = pq.ParquetFile(path).metadata
-            index = meta.schema.names.index(column)
-            stats = [
-                meta.row_group(g).column(index).statistics
-                for g in range(meta.num_row_groups)
-            ]
-            if stats and all(s is not None and s.has_min_max for s in stats):
-                found = float(max(s.max for s in stats) - min(s.min for s in stats))
-        except (OSError, ValueError, TypeError):
-            found = None
-        return self._remember(self._spans, key, found)
+        return self._remember(self._spans, key, table_span(path, column))
 
     def row(self, files: SetFiles, opened: Opened, recording: Recording) -> dict:
         """The contract's ``VideoRow``."""

@@ -34,7 +34,7 @@ from .events import Events, in_spans
 from .features import ClipEntry
 from .infer import predict_clip
 from .plot_diagnosis import ClipPrediction, rate_breakdown, reserved_grid
-from .signal import BREATHING_SIGNAL_COLUMN, TIME_COLUMN
+from .signal import BREATHING_SIGNAL_COLUMN, TIME_COLUMN, read_table
 
 NAN = float("nan")
 TRACES = "traces"
@@ -158,7 +158,7 @@ def predict_entry(
 
 def truth_frame(entry: ClipEntry) -> pd.DataFrame:
     """Raw thermistor trace -- already the columns ``score_clip`` expects."""
-    return pd.read_parquet(entry.thermistor)
+    return read_table(entry.thermistor, [TIME_COLUMN, BREATHING_SIGNAL_COLUMN])
 
 
 def truth_events(entry: ClipEntry) -> Events:

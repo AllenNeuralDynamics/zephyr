@@ -36,6 +36,7 @@ from .config import (
     require_videos,
 )
 from .progress import PartsProgress, Progress
+from .signal import TIME_COLUMN, read_table
 from .targets import load_target
 from .video import count_frames, iter_frames, keyframes, probe_size
 
@@ -56,7 +57,7 @@ def frame_times(clip: ResolvedClip) -> np.ndarray:
     ``frame_rate``, ``i / frame_rate`` over the frames its stream holds."""
     if clip.frame_rate is not None:
         return np.arange(count_frames(clip.video)) / clip.frame_rate
-    return pd.read_parquet(clip.timestamps, columns=["Time"])["Time"].to_numpy()
+    return read_table(clip.timestamps, [TIME_COLUMN])[TIME_COLUMN].to_numpy()
 
 
 def frame_at(clip: ResolvedClip, times: np.ndarray) -> np.ndarray:
@@ -275,10 +276,10 @@ def preprocess_clip(
     n_written = sum(w for _, w in done)
 
     if n_decoded != n_expected:
-        # The timestamp parquet (or the stream's own count, on a frame_rate) is the
+        # The timestamps (or the stream's own count, on a frame_rate) is the
         # authoritative frame record, so a mismatch means the stored array and the
         # time base have diverged.
-        record = "frame count" if clip.frame_rate else "timestamp parquet"
+        record = "frame count" if clip.frame_rate else "timestamps file"
         raise ValueError(
             f"{clip.name}: decoded {n_decoded} frames but its {record} has {n_expected}"
         )

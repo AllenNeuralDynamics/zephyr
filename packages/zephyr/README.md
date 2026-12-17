@@ -94,7 +94,8 @@ app](https://allenneuraldynamics.github.io/zephyr/reference/web-app/).
    ```
 
    Files named other than the default (`video_<camera>_<session>_part_<n>.mp4`, its
-   `<stem>.parquet` and `thermistor_<session>_part_<n>.parquet`), such as
+   `<stem>.parquet` and `thermistor_<session>_part_<n>.parquet`; either table may be
+   `.csv` instead, named so in the templates), such as
    `mouse01_session1.mp4` beside `mouse01_session1_timestamps.parquet` and
    `mouse01_session1_thermistor.parquet` here, are scanned with `--pattern`, `--timestamps` and `--thermistor`, written as the list's
    `[derive]` (see "Clip lists" below). The
@@ -297,7 +298,10 @@ section explains the ones whose behaviour is not obvious.
   everything that needs frames refuses it (`require_videos`).
 - `timestamps`, `thermistor` and `group` are derived from the video name by `[derive]`;
   `thermistor = false` marks an unlabelled clip. `group` is the recording (session); a
-  *recording* is (video folder, group).
+  *recording* is (video folder, group). Timestamps (`Time`) and thermistor (`Time`,
+  `Signal`) are parquet or CSV, chosen by the file's suffix alone
+  (`zephyr.signal.read_table`): a CSV has a header row, commas, UTF-8, and no empty or
+  non-numeric cell.
 - `[preprocess]` sets `select_fs` (rate of the frames the CNN sees) and `output_fs` (rate
   of the predicted grid; both default 60 Hz). The TCN's dilations count output samples,
   so its context in seconds scales with `1 / output_fs`. Scoring always resamples to 60 Hz.

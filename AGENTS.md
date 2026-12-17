@@ -11,6 +11,8 @@ models; this file only says what must not be done.
   comparison.
 - Never guess a frame rate from a video stream; a video with no timestamps is given one.
 - Feature caches are read only through `features.reader`.
+- A recording's timestamps and breathing sensor are read only through
+  `signal.read_table`, parquet or CSV by suffix only (no sniffing, no fallback name).
 - Code never rewrites existing checkpoints, `config.json` / `args.json`, histories or
   traces. `data/` is read-only.
 - Keep the `__path__` extension in `zephyr/__init__.py`; never add an `__init__.py` at

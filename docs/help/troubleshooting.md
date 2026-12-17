@@ -20,7 +20,7 @@ files** in the app) to see every problem of a list at once.
 
 | Message | Cause and fix |
 | --- | --- |
-| `decoded N frames but the timestamp parquet has M rows` | The timestamps are not one row per frame: dropped frames, or timestamps from another file. |
+| `decoded N frames but its timestamps file has M` | The timestamps are not one row per frame: dropped frames, or timestamps from another file. |
 | `select_fs 60.0 Hz exceeds the clip's native rate` | The camera is slower than `select_fs`. Lower `select_fs` in `[preprocess]`. |
 | `Digital filter critical frequencies must be 0 < Wn < fs/2` | The breathing sensor is sampled at 80 Hz or less. |
 | `boxes of mixed sizes` | Every clip must crop to one box size. Re-place them at one size. |

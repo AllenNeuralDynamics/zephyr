@@ -24,10 +24,10 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import pandas as pd
 
 from .clips import scale_box, scaled_frame, write_boxes
 from .config import ClipList, ResolvedClip, load, require_videos
+from .signal import TIME_COLUMN, read_table
 from .video import Box, clamp_box, decode_window, probe_duration, probe_size
 
 DEFAULT_BOX_SIZE = 128
@@ -469,7 +469,7 @@ def frame_time(clip: ResolvedClip) -> float:
     """Seconds into *clip* of its cached frame."""
     if clip.frame_rate is not None:  # no frame count needed: the container's length
         return min(PREPARE_START_S, probe_duration(clip.video) / 2)
-    times = pd.read_parquet(clip.timestamps, columns=["Time"])["Time"].to_numpy()
+    times = read_table(clip.timestamps, [TIME_COLUMN])[TIME_COLUMN].to_numpy()
     return min(PREPARE_START_S, float(times[-1] - times[0]) / 2)
 
 
