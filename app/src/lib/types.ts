@@ -38,7 +38,8 @@ export type CopyPlan = {                             // what a copy of a set for
 };
 export type CopyMade = CopyPlan & { name: string; carried: boolean; job: Job | null };
 export type FileEntry = { name: string; path: string; kind: "dir" | "video" | "checkpoint" | "file"; size: number | null };
-export type Listing = { path: string; parent: string | null; entries: FileEntry[];
+export type StatedRate = { frame_rate: number | null };   // GET /files/frame-rate: what the video's metadata states, for the user to check
+export type Listing ={ path: string; parent: string | null; entries: FileEntry[];
                         roots: string[] };          // each drive on Windows ("C:/", "D:/"), else ["/"]
 export type Job = {                               // a chain of commands run in order; one chain runs at a time
   id: string; command: string; command_line: string; label: string;  // command: the running (or stopping) step; command_line: every step, joined with " && "

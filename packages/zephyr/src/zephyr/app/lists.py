@@ -29,14 +29,17 @@ from ..annotate import (
     recordings_of,
 )
 from ..config import ClipList, Derive, canonical
-from ..signal import TIME_COLUMN
+from ..signal import BREATHING_SIGNAL_COLUMN, TIME_COLUMN
 from .command import Job
 from .files import checked_path
 from .measure import (
     NAME,
+    OneClip,
     _png,
     _stamp,
     checked_glob,
+    checked_one_clip,
+    checked_table,
     key_of,
     list_version,
     plain_name,
@@ -203,6 +206,15 @@ class NewVideos(BaseModel):
 
 class Keys(BaseModel):
     keys: list[str] = Field(min_length=1, max_length=100_000)
+
+
+class ListClip(OneClip):
+    """Add data on a Train list: the recording's session and sensor file too."""
+
+    group: str | None = Field(default=None, max_length=200)
+    """Its session (``group``); omitted or blank: the video's stem."""
+    thermistor: str | None = None
+    """Its breathing sensor (``Time``, ``Signal``), parquet or CSV; none: unlabelled."""
 
 
 # ---- the lists ------------------------------------------------------------------------
@@ -660,6 +672,47 @@ def lists_router(state: AppState, lists: Lists) -> APIRouter:
                 f"Added {len(new)} video(s) to {path.name}: "
                 + ", ".join(v.name for v in new[:10])
                 + (f" and {len(new) - 10} more" if len(new) > 10 else ""),
+            )
+            record = state.jobs.submit(
+                [prepare_job(project, path)], f"Reading the videos added to {path.stem}"
+            )
+        return {"job": record.to_json()}
+
+    @router.post("/lists/{name}/clip")
+    def add_clip(name: str, body: ListClip) -> dict:
+        """Add data: one recording by its files, whatever its name: its session,
+        sensor (or none: ``thermistor = false``, as Add videos writes one without),
+        timestamps or frame rate, all written explicitly; then cache a frame of it."""
+        from ..clips import add_clip as write_clip
+
+        project = lists.project
+        path = lists.path(name)
+        with lists.lock(path):
+            clip_list = lists.load(path)
+            video, stamps, rate = checked_one_clip(body, clip_list, path.name)
+            sensor = None
+            if body.thermistor is not None:
+                sensor = checked_table(
+                    body.thermistor, "sensor", [TIME_COLUMN, BREATHING_SIGNAL_COLUMN]
+                ).resolve()
+            group = (body.group or "").strip() or video.stem
+            try:
+                write_clip(
+                    path,
+                    video,
+                    group=group,
+                    thermistor=sensor,
+                    timestamps=stamps,
+                    frame_rate=rate,
+                )
+            except ValueError as exc:
+                raise ApiError(400, f"the list is unchanged: {exc}") from None
+            lists.forget(path)
+            state.log.add(
+                "app",
+                f"Added {video.name} to {path.name} by its files: session {group}, "
+                + (f"sensor {sensor.name}" if sensor else "no sensor")
+                + (f", {rate:g} frames per second" if rate is not None else ""),
             )
             record = state.jobs.submit(
                 [prepare_job(project, path)], f"Reading the videos added to {path.stem}"

@@ -371,6 +371,50 @@ def update_clip_list(
     path.write_text(tomlkit.dumps(doc))
 
 
+def add_clip(
+    path: Path,
+    video: Path,
+    *,
+    group: str,
+    thermistor: Path | None,
+    timestamps: Path | None = None,
+    frame_rate: float | None = None,
+) -> None:
+    """Append one ``[[clip]]`` to the list *path* with every field explicit (nothing
+    derived from its name): its *video*, *group*, *thermistor* (``false`` when
+    ``None``) and *timestamps* or *frame_rate* (one of them). The entry goes into a
+    copy beside the list, which is loaded as any list is (files not checked) and
+    replaces the list only then, so a refused one leaves it as it was. Comments and
+    every other entry are kept."""
+    if (timestamps is None) == (frame_rate is None):
+        raise ValueError(f"{video.name}: give timestamps or a frame rate, one of them")
+    path = path.resolve()
+    base = path.parent
+    doc = tomlkit.parse(path.read_text())
+    entry = tomlkit.table()
+    entry.add("video", _relative(Path(video).resolve(), base))
+    entry.add("group", group)
+    if timestamps is not None:
+        entry.add("timestamps", _relative(Path(timestamps).resolve(), base))
+    else:
+        entry.add("frame_rate", float(frame_rate))
+    if thermistor is None:
+        entry.add("thermistor", False)
+    else:
+        entry.add("thermistor", _relative(Path(thermistor).resolve(), base))
+    doc["clip"].append(entry)
+    draft = path.with_name(f".{path.name}.adding.tmp")  # beside it: same relative paths
+    try:
+        draft.write_text(tomlkit.dumps(doc))
+        try:
+            load(ClipList, draft, check_files=False).resolve()
+        except ValueError as exc:
+            raise ValueError(str(exc).replace(str(draft), path.name)) from None
+        os.replace(draft, path)
+    finally:
+        draft.unlink(missing_ok=True)
+
+
 # ---------------------------------------------------------------------------
 # Checking a list's files
 # ---------------------------------------------------------------------------

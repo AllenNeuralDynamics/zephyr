@@ -9,7 +9,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Input } from "./ui/input";
 
-type BrowseMode = "folder" | "checkpoint";
+type BrowseMode = "folder" | "checkpoint" | "file";
+/** Which files a "file" mode browser can choose. */
+export type Accept = (entry: FileEntry) => boolean;
 
 const ICONS = { dir: Folder, video: FileVideo, checkpoint: Box, file: File } as const;
 
@@ -18,9 +20,18 @@ export const MAX_ROWS = 300;
 /** What a "choose a folder of videos" view lists: folders and videos. */
 export const VIDEO_FOLDERS = ["dir", "video"] as const;
 
-/** Entries that can be highlighted: folders, and checkpoints in checkpoint mode. */
-function pickable(entry: FileEntry, mode: BrowseMode) {
-  return entry.kind === "dir" || (mode === "checkpoint" && entry.kind === "checkpoint");
+/** A video file. */
+export const ACCEPT_VIDEO: Accept = (e) => e.kind === "video";
+/** A table a recording's timestamps or sensor may be in: parquet or CSV. */
+export const ACCEPT_TABLE: Accept = (e) => e.kind === "file" && /\.(parquet|csv)$/i.test(e.name);
+
+/** Entries that can be highlighted: folders, checkpoints in checkpoint mode, accepted files in file mode. */
+function pickable(entry: FileEntry, mode: BrowseMode, accept?: Accept) {
+  return (
+    entry.kind === "dir" ||
+    (mode === "checkpoint" && entry.kind === "checkpoint") ||
+    (mode === "file" && !!accept?.(entry))
+  );
 }
 
 type FolderViewProps = {
@@ -29,8 +40,10 @@ type FolderViewProps = {
   start?: string;
   /** Called with the folder shown, after each successful listing. */
   onFolder?: (path: string) => void;
-  /** Called with a checkpoint chosen (Enter or double-click) in checkpoint mode. */
+  /** Called with a checkpoint (checkpoint mode) or accepted file (file mode) chosen: Enter or double-click. */
   onChoose?: (path: string) => void;
+  /** The files file mode can choose. */
+  accept?: Accept;
   /** Called with the highlighted entry (or null). */
   onSelect?: (entry: FileEntry | null) => void;
   /** The path field's text when it names a folder that cannot be listed (folder mode). */
@@ -52,6 +65,7 @@ export function FolderView({
   onSelect,
   onTyped,
   kinds,
+  accept,
   autoFocus,
   className,
   tour,
@@ -129,6 +143,7 @@ export function FolderView({
     if (!entry) return;
     if (entry.kind === "dir") void go(entry.path);
     else if (mode === "checkpoint" && entry.kind === "checkpoint") onChoose?.(entry.path);
+    else if (mode === "file" && accept?.(entry)) onChoose?.(entry.path);
   };
 
   const step = (from: number, by: number) => {
@@ -136,7 +151,7 @@ export function FolderView({
     for (let k = 0; k < entries.length; k++) {
       i += by;
       if (i < 0 || i >= entries.length) return from;
-      if (pickable(entries[i]!, mode)) return i;
+      if (pickable(entries[i]!, mode, accept)) return i;
     }
     return from;
   };
@@ -246,7 +261,7 @@ export function FolderView({
         )}
         {entries.map((entry, i) => {
           const Icon = ICONS[entry.kind];
-          const can = pickable(entry, mode);
+          const can = pickable(entry, mode, accept);
           return (
             <div
               key={entry.path}
@@ -266,7 +281,7 @@ export function FolderView({
                 size={14}
                 className={cn(
                   "flex-none",
-                  entry.kind === "dir" ? "text-dim" : entry.kind === "checkpoint" && can ? "text-accent" : "",
+                  entry.kind === "dir" ? "text-dim" : can ? "text-accent" : "",
                 )}
               />
               <span className="min-w-0 flex-1 truncate">{entry.name}</span>
@@ -292,8 +307,12 @@ type FileBrowserProps = {
   /** The primary button: "Open", "Use"… */
   actionLabel?: string;
   start?: string;
-  /** The folder (folder mode) or checkpoint file (checkpoint mode) chosen. */
+  /** The folder (folder mode), checkpoint file (checkpoint mode) or accepted file (file mode) chosen. */
   onChoose: (path: string) => void;
+  /** The files file mode can choose. */
+  accept?: Accept;
+  /** What file mode chooses, for screen readers ("a video file"). */
+  what?: string;
 };
 
 /** A dialog to choose a folder or a checkpoint on the server. */
@@ -305,13 +324,23 @@ export function FileBrowser({
   actionLabel = mode === "folder" ? "Open" : "Use",
   start,
   onChoose,
+  accept,
+  what = "a file",
 }: FileBrowserProps) {
   const [folder, setFolder] = useState<string | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [entry, setEntry] = useState<FileEntry | null>(null);
 
   const target =
-    mode === "folder" ? (typed ?? folder) : entry?.kind === "checkpoint" ? entry.path : null;
+    mode === "folder"
+      ? (typed ?? folder)
+      : mode === "checkpoint"
+        ? entry?.kind === "checkpoint"
+          ? entry.path
+          : null
+        : entry && entry.kind !== "dir" && accept?.(entry)
+          ? entry.path
+          : null;
 
   const choose = (path: string | null) => {
     if (!path) return;
@@ -324,7 +353,7 @@ export function FileBrowser({
       <DialogContent className="h-[min(460px,calc(100%-48px))] w-[min(560px,calc(100%-32px))] grid-rows-[auto_minmax(0,1fr)_auto]">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription className="sr-only">
-          {mode === "folder" ? "Choose a folder on the server" : "Choose a checkpoint file on the server"}
+          {mode === "folder" ? "Choose a folder on the server" : mode === "checkpoint" ? "Choose a checkpoint file on the server" : `Choose ${what} on the server`}
         </DialogDescription>
         {open && (
           <FolderView
@@ -335,6 +364,7 @@ export function FileBrowser({
             onTyped={setTyped}
             onSelect={setEntry}
             onChoose={choose}
+            accept={accept}
           />
         )}
         <DialogFooter>
