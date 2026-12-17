@@ -6,7 +6,7 @@ import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { SidePanel } from "@/components/shell/SidePanel";
 import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/tooltip";
+import { WhyDisabled } from "@/components/ui/tooltip";
 import { errorText } from "@/lib/api";
 import { checkList, prepareFrames, removeListVideos } from "@/lib/api/lists";
 import { formatCount } from "@/lib/format";
@@ -232,13 +232,11 @@ export function ListVideos({ name }: { name: string }) {
         )}
         <span className="flex-1" />
         {chosen.length > 0 && (
-          <Tooltip content={all ? "A list keeps one video at least" : null} side="bottom">
-            <span tabIndex={all ? 0 : undefined}>
-              <Button variant="danger" disabled={all} onClick={removeChosen} title="Take them out of the list (Delete)">
-                {chosen.length === 1 ? "Remove 1 video" : `Remove ${formatCount(chosen.length)} videos`}
-              </Button>
-            </span>
-          </Tooltip>
+          <WhyDisabled why={all ? "A list keeps one video at least" : null}>
+            <Button variant="danger" disabled={all} onClick={removeChosen} title="Take them out of the list (Delete)">
+              {chosen.length === 1 ? "Remove 1 video" : `Remove ${formatCount(chosen.length)} videos`}
+            </Button>
+          </WhyDisabled>
         )}
         <div role="radiogroup" aria-label="Show videos as" className="flex">
           {(

@@ -40,3 +40,28 @@ export function Tooltip({
     </TooltipPrimitive.Root>
   );
 }
+
+/**
+ * Why a control is disabled, as its tooltip: the control sits in a span that takes the
+ * focus while there is a reason (a disabled button gets no pointer or focus events).
+ */
+export function WhyDisabled({
+  why,
+  side = "bottom",
+  tour,
+  children,
+}: {
+  why: React.ReactNode;
+  side?: "top" | "right" | "bottom" | "left";
+  /** The span's `data-tour` anchor. */
+  tour?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Tooltip content={why} side={side}>
+      <span tabIndex={why ? 0 : undefined} data-tour={tour}>
+        {children}
+      </span>
+    </Tooltip>
+  );
+}

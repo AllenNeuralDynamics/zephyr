@@ -6,7 +6,7 @@ import { ListEditor } from "@/components/ListEditor";
 import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/tooltip";
+import { WhyDisabled } from "@/components/ui/tooltip";
 import { VideoTable } from "@/components/VideoTable";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { errorText, frameUrl, getSet, removeVideo, removeVideos } from "@/lib/api";
@@ -210,13 +210,11 @@ export function SetVideos({ setName }: { setName: string }) {
         ))}
         <span className="flex-1" />
         {chosen.length > 0 && (
-          <Tooltip content={all ? "A set keeps one video at least" : null} side="bottom">
-            <span tabIndex={all ? 0 : undefined}>
-              <Button variant="danger" disabled={all} onClick={() => void removeChosen()} title="Take them out of the set (Delete)">
-                {chosen.length === 1 ? "Remove 1 video" : `Remove ${formatCount(chosen.length)} videos`}
-              </Button>
-            </span>
-          </Tooltip>
+          <WhyDisabled why={all ? "A set keeps one video at least" : null}>
+            <Button variant="danger" disabled={all} onClick={() => void removeChosen()} title="Take them out of the set (Delete)">
+              {chosen.length === 1 ? "Remove 1 video" : `Remove ${formatCount(chosen.length)} videos`}
+            </Button>
+          </WhyDisabled>
         )}
         <div role="radiogroup" aria-label="Show videos as" data-tour="videos-view" className="flex">
           {(

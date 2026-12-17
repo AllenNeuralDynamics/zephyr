@@ -1,11 +1,12 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FolderView, MAX_ROWS } from "@/components/FileBrowser";
+import { FilesField, FoundState, FpsField, MissingTimestamps, MoreRows } from "@/components/FolderFields";
 import { Name } from "@/components/Name";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tooltip } from "@/components/ui/tooltip";
+import { Tooltip, WhyDisabled } from "@/components/ui/tooltip";
 import { ApiError, errorText } from "@/lib/api";
 import { createList, type NewList as NewListBody } from "@/lib/api/lists";
 import { distinctKeep, formatCount, sizeText } from "@/lib/format";
@@ -64,6 +65,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
   }, [p.folder, named]);
   useEffect(() => setProblem(null), [p.folder, p.pattern, p.naming]);
   const videos = p.preview?.videos ?? null;
+  const sessions = p.preview?.groups ?? 0;
   const n = videos?.length ?? 0;
   const unmatched = videos?.filter((v) => v.group === null).length ?? 0;
   // A name the pattern misses has no timestamps or sensor file to look for: it is
@@ -144,32 +146,24 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
             Cancel
           </Button>
         )}
-        <Tooltip content={busy ? null : why} side="bottom">
-          <span tabIndex={why && !busy ? 0 : undefined} data-tour="train-new-make">
-            <Button variant="primary" disabled={!!why || busy} onClick={() => void make()}>
-              {busy ? "Reading videos…" : "Make the list"}
-            </Button>
-          </span>
-        </Tooltip>
+        <WhyDisabled why={busy ? null : why} tour="train-new-make">
+          <Button variant="primary" disabled={!!why || busy} onClick={() => void make()}>
+            {busy ? "Reading videos…" : "Make the list"}
+          </Button>
+        </WhyDisabled>
       </Bar>
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_300px] gap-3 p-3">
         <FolderView mode="folder" kinds={LISTED} start={start} onFolder={p.showFolder} autoFocus tour="train-new-folder" />
         <aside aria-label="Found" data-tour="train-new-found" className="chrome flex min-h-0 flex-col gap-2.5 overflow-hidden rounded-md border border-line bg-panel p-3">
           <div className="grid gap-0.5">
-            {p.error ? (
-              <span className="text-poor">{p.error}</span>
-            ) : videos === null ? (
-              <span className="text-faint">…</span>
-            ) : n === 0 ? (
-              <span className="text-[15px] text-dim">{p.pattern === DEFAULT_GLOB ? "No videos here" : "No videos match"}</span>
-            ) : (
+            <FoundState error={p.error} count={videos?.length ?? null} pattern={p.pattern}>
               <span className="text-[20px] leading-tight font-semibold">
                 <span className="mono">{formatCount(n)}</span> {n === 1 ? "video" : "videos"}
                 <span className="ml-1.5 text-[12.5px] font-normal text-dim">
-                  in <span className="mono">{formatCount(p.preview!.groups)}</span> {p.preview!.groups === 1 ? "session" : "sessions"}
+                  in <span className="mono">{formatCount(sessions)}</span> {sessions === 1 ? "session" : "sessions"}
                 </span>
               </span>
-            )}
+            </FoundState>
             {unmatched > 0 && (
               <span className="text-poor">
                 <span className="mono">{unmatched}</span> {unmatched === 1 ? "name does" : "names do"} not match the pattern
@@ -187,13 +181,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
                 )}
               </span>
             )}
-            {lacking > 0 && (
-              <Tooltip content="Their frame times are unknown: give the rate they were recorded at" side="left">
-                <span className="w-fit text-warn">
-                  <span className="mono">{lacking}</span> without a timestamps file
-                </span>
-              </Tooltip>
-            )}
+            {lacking > 0 && <MissingTimestamps n={lacking} />}
           </div>
 
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-2">
@@ -211,19 +199,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
                 }}
               />
             </label>
-            <label className="grid gap-1">
-              <Tooltip content="Which files of the folder are videos: * matches anything" side="left">
-                <span className={label}>Files</span>
-              </Tooltip>
-              <Input
-                className="mono"
-                aria-label="Files"
-                spellCheck={false}
-                value={p.glob}
-                placeholder={DEFAULT_GLOB}
-                onChange={(e) => p.setGlob(e.target.value)}
-              />
-            </label>
+            <FilesField value={p.glob} onChange={p.setGlob} />
           </div>
 
           <div className="grid gap-1" data-tour="train-new-frame">
@@ -253,21 +229,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
             </div>
           </div>
 
-          {lacking > 0 && (
-            <label className="grid gap-1">
-              <span className={label}>Frames per second</span>
-              <Input
-                className="mono w-[110px]"
-                inputMode="decimal"
-                required
-                aria-required
-                aria-invalid={fps.trim() !== "" && !rateOk(fps)}
-                value={fps}
-                placeholder="e.g. 60"
-                onChange={(e) => setFps(e.target.value)}
-              />
-            </label>
-          )}
+          {lacking > 0 && <FpsField value={fps} onChange={setFps} ok={rateOk(fps)} />}
 
           <div className="grid gap-1.5">
             <button
@@ -326,11 +288,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
                   )}
                 </li>
               ))}
-              {n > MAX_ROWS && (
-                <li className="flex h-[22px] items-center text-faint">
-                  and <span className="mono mx-1">{formatCount(n - MAX_ROWS)}</span> more
-                </li>
-              )}
+              <MoreRows total={n} />
             </ul>
           )}
         </aside>

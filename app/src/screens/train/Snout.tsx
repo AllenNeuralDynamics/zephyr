@@ -13,7 +13,7 @@ import { clipName } from "@/components/train-lists/checks";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { SidePanel } from "@/components/shell/SidePanel";
 import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/tooltip";
+import { WhyDisabled } from "@/components/ui/tooltip";
 import { errorText } from "@/lib/api";
 import {
   autoTrainBoxes,
@@ -340,11 +340,9 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
         <Button variant="ghost" aria-pressed={panel} disabled={!row} title="The video's input scale and frame rate" onClick={() => setPanel((o) => !o)}>
           Settings
         </Button>
-        <Tooltip content={!done && shown && !byHand ? "Place one by hand first" : null} side="bottom">
-          <span tabIndex={!done && shown && !byHand ? 0 : undefined} data-tour="train-snout-primary">
-            {primary}
-          </span>
-        </Tooltip>
+        <WhyDisabled why={!done && shown && !byHand ? "Place one by hand first" : null} tour="train-snout-primary">
+          {primary}
+        </WhyDisabled>
       </Bar>
 
       <div className="chrome flex min-w-0 items-center gap-2 border-b border-line px-3 text-[11.5px]" data-tour="train-snout-tools">

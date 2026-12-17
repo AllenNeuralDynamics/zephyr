@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { confirm } from "@/components/ConfirmDialog";
 import { FolderView, MAX_ROWS } from "@/components/FileBrowser";
+import { FilesField, FoundState, FpsField, MissingTimestamps, MoreRows } from "@/components/FolderFields";
 import { Name } from "@/components/Name";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Tooltip } from "@/components/ui/tooltip";
+import { WhyDisabled } from "@/components/ui/tooltip";
 import { errorText } from "@/lib/api";
 import { addListVideos, readTrainList } from "@/lib/api/lists";
 import { distinctKeep, formatCount } from "@/lib/format";
 import type { BoxSet, Job } from "@/lib/types";
-import { ASK_ABOVE, DEFAULT_GLOB, rateOk } from "@/lib/usePreview";
+import { ASK_ABOVE, rateOk } from "@/lib/usePreview";
 import { deriveOf } from "./naming";
 import { SensorMark } from "./SensorMark";
 import { type NamingText, useTrainPreview } from "./useTrainPreview";
@@ -116,17 +116,11 @@ function Body({
         <FolderView mode="folder" kinds={LISTED} start={start} onFolder={p.showFolder} autoFocus />
         <aside aria-label="Found" className="chrome flex min-h-0 flex-col gap-3">
           <div className="grid gap-0.5">
-            {p.error ? (
-              <span className="text-poor">{p.error}</span>
-            ) : p.preview === null ? (
-              <span className="text-faint">…</span>
-            ) : p.preview.videos.length === 0 ? (
-              <span className="text-[15px] text-dim">{p.pattern === DEFAULT_GLOB ? "No videos here" : "No videos match"}</span>
-            ) : (
+            <FoundState error={p.error} count={p.preview?.videos.length ?? null} pattern={p.pattern}>
               <span className="text-[18px] leading-tight font-semibold">
                 <span className="mono">{formatCount(n)}</span> new {n === 1 ? "video" : "videos"}
               </span>
-            )}
+            </FoundState>
             {already > 0 && (
               <span className="text-dim">
                 <span className="mono">{formatCount(already)}</span> already in the list
@@ -145,32 +139,10 @@ function Body({
                 </span>
               </span>
             )}
-            {lacking > 0 && (
-              <span className="text-warn">
-                <span className="mono">{lacking}</span> without a timestamps file
-              </span>
-            )}
+            {lacking > 0 && <MissingTimestamps n={lacking} />}
           </div>
-          <label className="grid gap-1">
-            <Tooltip content="Which files of the folder are videos: * matches anything" side="left">
-              <span className="w-fit text-dim">Files</span>
-            </Tooltip>
-            <Input className="mono" aria-label="Files" spellCheck={false} value={p.glob} placeholder={DEFAULT_GLOB} onChange={(e) => p.setGlob(e.target.value)} />
-          </label>
-          {lacking > 0 && (
-            <label className="grid gap-1">
-              <span className="text-dim">Frames per second</span>
-              <Input
-                className="mono w-[110px]"
-                inputMode="decimal"
-                required
-                aria-invalid={fps.trim() !== "" && !rateOk(fps)}
-                value={fps}
-                placeholder="e.g. 60"
-                onChange={(e) => setFps(e.target.value)}
-              />
-            </label>
-          )}
+          <FilesField value={p.glob} onChange={p.setGlob} />
+          {lacking > 0 && <FpsField value={fps} onChange={setFps} ok={rateOk(fps)} />}
           {n > 0 && (
             <ul aria-label="New videos" className="m-0 min-h-0 flex-1 list-none overflow-y-auto border-t border-line p-0 pt-2">
               {fresh!.slice(0, MAX_ROWS).map((v) => (
@@ -182,11 +154,7 @@ function Body({
                   </span>
                 </li>
               ))}
-              {n > MAX_ROWS && (
-                <li className="flex h-[22px] items-center text-faint">
-                  and <span className="mono mx-1">{formatCount(n - MAX_ROWS)}</span> more
-                </li>
-              )}
+              <MoreRows total={n} />
             </ul>
           )}
         </aside>
@@ -196,13 +164,11 @@ function Body({
         <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Tooltip content={busy ? null : why} side="top">
-          <span tabIndex={why && !busy ? 0 : undefined}>
-            <Button variant="primary" disabled={!!why || busy} onClick={() => void add()}>
-              {n === 1 ? "Add this video" : n > 0 ? `Add ${formatCount(n)} videos` : "Add videos"}
-            </Button>
-          </span>
-        </Tooltip>
+        <WhyDisabled why={busy ? null : why} side="top">
+          <Button variant="primary" disabled={!!why || busy} onClick={() => void add()}>
+            {n === 1 ? "Add this video" : n > 0 ? `Add ${formatCount(n)} videos` : "Add videos"}
+          </Button>
+        </WhyDisabled>
       </DialogFooter>
     </>
   );

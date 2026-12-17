@@ -6,11 +6,11 @@ import { ASK_ABOVE, DEFAULT_GLOB, rateOk, usePreview } from "@/lib/usePreview";
 import type { MeasureSet } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FolderView, MAX_ROWS } from "./FileBrowser";
+import { FilesField, FoundState, FpsField, MissingTimestamps, MoreRows } from "./FolderFields";
 import { Name } from "./Name";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "./ui/dialog";
-import { Input } from "./ui/input";
-import { Tooltip } from "./ui/tooltip";
+import { WhyDisabled } from "./ui/tooltip";
 
 const LISTED = ["dir", "video"] as const;
 
@@ -95,60 +95,20 @@ function AddVideosBody({
         <FolderView mode="folder" kinds={LISTED} start={start} onFolder={preview.showFolder} autoFocus />
         <aside aria-label="Found" className="chrome flex min-h-0 flex-col gap-3">
           <div className="grid gap-0.5">
-            {preview.error ? (
-              <span className="text-poor">{preview.error}</span>
-            ) : preview.videos === null ? (
-              <span className="text-faint">…</span>
-            ) : preview.videos.length === 0 ? (
-              <span className="text-[15px] text-dim">
-                {preview.pattern === DEFAULT_GLOB ? "No videos here" : "No videos match"}
-              </span>
-            ) : (
+            <FoundState error={preview.error} count={preview.videos?.length ?? null} pattern={preview.pattern}>
               <span className="text-[18px] leading-tight font-semibold">
                 <span className="mono">{formatCount(n)}</span> new {n === 1 ? "video" : "videos"}
               </span>
-            )}
+            </FoundState>
             {already > 0 && (
               <span className="text-dim">
                 <span className="mono">{formatCount(already)}</span> already in the set
               </span>
             )}
-            {missing > 0 && (
-              <Tooltip content="Their frame times are unknown: give the rate they were recorded at" side="left">
-                <span className="w-fit text-warn">
-                  <span className="mono">{missing}</span> without a timestamps file
-                </span>
-              </Tooltip>
-            )}
+            {missing > 0 && <MissingTimestamps n={missing} />}
           </div>
-          <label className="grid gap-1">
-            <Tooltip content="Which files of the folder are videos: * matches anything" side="left">
-              <span className="w-fit text-dim">Files</span>
-            </Tooltip>
-            <Input
-              className="mono"
-              aria-label="Files"
-              spellCheck={false}
-              value={preview.glob}
-              placeholder={DEFAULT_GLOB}
-              onChange={(e) => preview.setGlob(e.target.value)}
-            />
-          </label>
-          {missing > 0 && (
-            <label className="grid gap-1">
-              <span className="text-dim">Frames per second</span>
-              <Input
-                className="mono w-[110px]"
-                inputMode="decimal"
-                required
-                aria-required
-                aria-invalid={fps.trim() !== "" && !fpsGood}
-                value={fps}
-                placeholder="e.g. 60"
-                onChange={(e) => setFps(e.target.value)}
-              />
-            </label>
-          )}
+          <FilesField value={preview.glob} onChange={preview.setGlob} />
+          {missing > 0 && <FpsField value={fps} onChange={setFps} ok={fpsGood} />}
           {n > 0 && (
             <ul aria-label="New videos" className="m-0 min-h-0 flex-1 list-none overflow-y-auto border-t border-line p-0 pt-2">
               {fresh!.slice(0, MAX_ROWS).map((v) => (
@@ -162,11 +122,7 @@ function AddVideosBody({
                   <Name text={v.name} />
                 </li>
               ))}
-              {n > MAX_ROWS && (
-                <li className="flex h-[22px] items-center text-faint">
-                  and <span className="mono mx-1">{formatCount(n - MAX_ROWS)}</span> more
-                </li>
-              )}
+              <MoreRows total={n} />
             </ul>
           )}
         </aside>
@@ -176,13 +132,11 @@ function AddVideosBody({
         <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Tooltip content={busy ? null : why} side="top">
-          <span tabIndex={why && !busy ? 0 : undefined}>
-            <Button variant="primary" disabled={!!why || busy} onClick={() => void add()}>
-              {n === 1 ? "Add this video" : n > 0 ? `Add ${formatCount(n)} videos` : "Add videos"}
-            </Button>
-          </span>
-        </Tooltip>
+        <WhyDisabled why={busy ? null : why} side="top">
+          <Button variant="primary" disabled={!!why || busy} onClick={() => void add()}>
+            {n === 1 ? "Add this video" : n > 0 ? `Add ${formatCount(n)} videos` : "Add videos"}
+          </Button>
+        </WhyDisabled>
       </DialogFooter>
     </>
   );

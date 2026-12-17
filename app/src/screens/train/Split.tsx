@@ -21,7 +21,7 @@ import { ListEditor } from "@/components/ListEditor";
 import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tooltip } from "@/components/ui/tooltip";
+import { Tooltip, WhyDisabled } from "@/components/ui/tooltip";
 import { ApiError, errorText } from "@/lib/api";
 import { getGroups } from "@/lib/api/lists";
 import { autoSplit, createExperiment } from "@/lib/api/train";
@@ -241,13 +241,11 @@ export function Split() {
                     onChange={(v) => setForm({ draw: v ?? 0 })}
                   />
                 </Field>
-                <Tooltip content={splitProblem(form)} side="bottom">
-                  <span tabIndex={splitProblem(form) ? 0 : undefined}>
-                    <Button disabled={!!splitProblem(form) || !!busy} onClick={() => void draw()} title="Draw the sessions into these shares">
-                      <Shuffle size={13} /> Draw
-                    </Button>
-                  </span>
-                </Tooltip>
+                <WhyDisabled why={splitProblem(form)}>
+                  <Button disabled={!!splitProblem(form) || !!busy} onClick={() => void draw()} title="Draw the sessions into these shares">
+                    <Shuffle size={13} /> Draw
+                  </Button>
+                </WhyDisabled>
                 <span className="pb-1.5 text-[11.5px] text-faint">or click the sides</span>
                 {drawFailed && (
                   <span role="alert" className="pb-1.5 text-[11.5px] text-poor">
