@@ -131,6 +131,7 @@ export type CacheNeed = CacheSpaceAsk;                         // GET /train/exp
 export type RunsExistAsk = { smoke: boolean; runs: { label: string; status: string }[] };   // 409 runs_exist
 export type RescoreAsk = { runs?: string[]; file?: string };   // 409 rescore: resume (run labels) / evaluate (the scores file)
 export type ExperimentExistsAsk = { runs?: number };           // 409 experiment_exists: from the text editor, runs trained from it
+export type NoValidationAsk = Record<string, never>;         // 409 no_validation: Write experiment with no validation sessions (no calibration) until confirm_no_validation
 
 // The Train path: lists and crops.
 export type StepState = { state: "todo" | "partly" | "done"; detail: string };

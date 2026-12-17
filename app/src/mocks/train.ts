@@ -340,10 +340,12 @@ function experimentText(e: Experiment): string {
   lines.push("", "[[fold]]", `name = "${e.name}"`, "", "[[fold.train]]", `clips = "../${TRAIN_LIST}.toml"`, `groups = ${quoted(e.train)}`);
   if (e.val.length) lines.push("", "[fold.val]", `clips = "../${TRAIN_LIST}.toml"`, `groups = ${quoted(e.val)}`);
   lines.push("", "[fold.test]", `test = { clips = "../${TRAIN_LIST}.toml", groups = ${quoted(e.test)} }`);
-  if (e.epochs !== 40 || e.steps !== 500) {
+  if (e.epochs !== 40 || e.steps !== 500 || e.val.length) {
     lines.push("", "[fold.train_params]");
     if (e.epochs !== 40) lines.push(`epochs = ${e.epochs}`);
     if (e.steps !== 500) lines.push(`steps_per_epoch = ${e.steps}`);
+    // the server's grid, swept on the validation sessions (calibration)
+    if (e.val.length) lines.push(`head_thresholds = [${Array.from({ length: 14 }, (_, k) => (20 + 5 * k) / 100).join(", ")}]`);
   }
   return lines.join("\n") + "\n";
 }
@@ -1509,11 +1511,13 @@ export function trainHandlers(state: MockState) {
     http.post(
       `${API}/train/experiments`,
       guarded(async ({ request }) => {
-        const b = await body<{ name: string; list: string; train: string[]; val?: string[]; test: string[] | Record<string, string[]>; seeds?: number[]; epochs?: number; steps_per_epoch?: number; device?: string; amp?: string; num_workers?: number }>(request);
+        const b = await body<{ name: string; list: string; train: string[]; val?: string[]; test: string[] | Record<string, string[]>; seeds?: number[]; epochs?: number; steps_per_epoch?: number; device?: string; amp?: string; num_workers?: number; confirm_no_validation?: boolean }>(request);
         if (!/^[A-Za-z0-9._-]+$/.test(b.name ?? "")) return err(400, `experiment name '${b.name}': letters, digits, '.', '_' or '-'`);
         const l = needList(b.list);
         if (!l) return err(404, `no clip list ${b.list}.toml`);
         if (experiments.has(b.name)) return err(409, `experiments/${b.name}.toml exists: give the new one another name (or edit that one as text)`, { reason: "experiment_exists" });
+        if (!b.val?.length && !b.confirm_no_validation)
+          return err(409, "no session is set aside for stopping early: no calibration will be made (no quality-control reference; the onset threshold stays 0.5)", { reason: "no_validation" });
         const unboxed = l.boxes.videos.filter((v) => !v.placed && !v.excluded);
         if (unboxed.length)
           return err(400, `experiments/${b.name}.toml: 1 validation error for Experiment\nfold.0\n  Value error, ${unboxed.length} clip(s) have no box; place them in Snout`, { reason: "invalid_experiment" });

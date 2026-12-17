@@ -18,8 +18,11 @@ and a click moves a session by hand. With six mice:
 
 Leave **Epochs** at 200 for a real network; fewer (say 40, of 200 steps each) give a
 quick first run, at some cost in accuracy. **Write experiment**: the app checks it with
-zephyr's own loader and never overwrites one. The list beside the form shows each
-experiment and what it has run.
+zephyr's own loader and never overwrites one. The validation sessions also calibrate
+the network: Split writes the onset threshold grid (`head_thresholds`), so training
+gives `best.pt` its quality-control reference. Without validation sessions the app asks
+first: no calibration will be made. The list beside the form shows each experiment and
+what it has run.
 
 ![Split: an experiment's sessions on each side](../assets/screens/train-split.webp){ .screen }
 

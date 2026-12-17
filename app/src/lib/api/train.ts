@@ -1,7 +1,8 @@
 // The Train path's Split, Train and Results steps (`/api/train`, server `app/train.py`).
 // Asks are `409`s with a `reason` and the numbers they carry (types.ts' `…Ask`); the
 // caller asks the user, then repeats the call with the confirming field: `replace`
-// (experiment_exists, from the text editor only), `overwrite` (experiment_changed),
+// (experiment_exists, from the text editor only), `confirm_no_validation`
+// (no_validation), `overwrite` (experiment_changed),
 // `restart` (runs_exist), `rescore` (rescore), `confirm_cache` (cache_space).
 import { apiUrl, enc, request } from "../api";
 import type {
@@ -40,8 +41,13 @@ export type NewExperiment = {
   device?: string;
   amp?: string;
   num_workers?: number;
+  /** Write it without validation sessions: no calibration (answers `409 no_validation` until set). */
+  confirm_no_validation?: boolean;
 };
-/** Write experiment: `409 experiment_exists` (choose another name), `400 invalid_experiment`. */
+/**
+ * Write experiment: `409 experiment_exists` (choose another name), `409 no_validation`
+ * (`confirm_no_validation`), `400 invalid_experiment`.
+ */
 export const createExperiment = (body: NewExperiment) =>
   request<ExperimentSummary>("POST", "/train/experiments", { body });
 

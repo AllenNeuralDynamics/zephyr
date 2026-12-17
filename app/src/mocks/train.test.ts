@@ -85,12 +85,17 @@ describe("Train mocks", () => {
     expect(text).toContain("excluded = [[52.5, 62.5], [107.5, 112]]"); // on the clip's clock (origin 12.5 s)
   });
 
-  it("experiments: a form, its 409, and the text editor's asks in the server's order", async () => {
+  it("experiments: a form, its 409s, and the text editor's asks in the server's order", async () => {
     await open();
     const form = { name: TRAIN_EXPERIMENT, list: TRAIN_LIST, train: ["806527_2024-05-14"], test: ["808728_2024-05-16"] };
     expect(await call("POST", "/train/experiments", form)).toMatchObject({ status: 409, data: { reason: "experiment_exists" } });
-    const made = (await call<ExperimentSummary>("POST", "/train/experiments", { ...form, name: "quick", epochs: 5 })).data;
+    expect(await call("POST", "/train/experiments", { ...form, name: "quick", epochs: 5 })).toMatchObject({ status: 409, data: { reason: "no_validation" } });
+    const made = (await call<ExperimentSummary>("POST", "/train/experiments", { ...form, name: "quick", epochs: 5, confirm_no_validation: true })).data;
     expect(made.folds[0]!.epochs).toBe(5);
+    const calibrated = (await call<ExperimentSummary>("POST", "/train/experiments", { ...form, name: "calibrated", val: ["806527_2024-05-15"] }));
+    expect(calibrated.status).toBe(200);
+    const text = (await call<{ text: string }>("GET", "/train/experiments/calibrated/text")).data.text;
+    expect(text).toContain("head_thresholds = [0.2, 0.25,");
 
     const read = (await call<{ text: string; version: string }>("GET", `/train/experiments/${TRAIN_EXPERIMENT}/text`)).data;
     const broken = await call("PUT", `/train/experiments/${TRAIN_EXPERIMENT}/text`, { text: "seeds = [1]\n", version: read.version, replace: true });

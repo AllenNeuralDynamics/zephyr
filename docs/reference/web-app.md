@@ -79,7 +79,8 @@ against each other only.
 It never deletes a video, never writes a run folder outside the project, and keeps its
 activity log in memory only. It asks before it makes a folder a project, fills the
 feature cache (saying how much space it takes), predicts or trains again over existing
-outputs, scores a run again, replaces an experiment, or saves a list changed on the
+outputs, scores a run again, replaces an experiment, writes an experiment with no
+validation sessions (no calibration will be made), or saves a list changed on the
 server since it was read. A set whose folder holds predictions from another network is
 never replaced: give the new set another name, and the old predictions are kept.
 

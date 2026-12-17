@@ -432,6 +432,7 @@ type CacheNeed = CacheSpaceAsk;                         // GET /train/experiment
 type RunsExistAsk = { smoke: boolean; runs: { label: string; status: string }[] };   // 409 runs_exist
 type RescoreAsk = { runs?: string[]; file?: string };   // 409 rescore: resume (run labels) / evaluate (the scores file)
 type ExperimentExistsAsk = { runs?: number };           // 409 experiment_exists: from the text editor, runs trained from it
+type NoValidationAsk = Record<string, never>;         // 409 no_validation: Write experiment with no validation sessions (no calibration) until confirm_no_validation
 
 // The Train path: lists and crops.
 type StepState = { state: "todo" | "partly" | "done"; detail: string };
@@ -749,7 +750,7 @@ Keys with no route are the client's: wheel / Shift+wheel / drag (zoom, pan), arr
 | --- | --- |
 | `POST /train/split {list, shares?, draw?}` | `Split` (Auto split, `app.project.split_groups`): nothing written; too few sessions: `400` |
 | `GET /train/experiments` | `ExperimentSummary[]` |
-| `POST /train/experiments {name, list, train, val?, test, seeds?, epochs?, steps_per_epoch?, device?, amp?, num_workers?}` | Write experiment (`Project.new_experiment`, validated first); `test` is a list (one group "test") or `{name: groups}`; epochs and steps only when not `TrainParams`' defaults. Exists: `409 experiment_exists`; does not validate (a clip without a crop, an unknown group…): `400 invalid_experiment`, nothing written |
+| `POST /train/experiments {name, list, train, val?, test, seeds?, epochs?, steps_per_epoch?, device?, amp?, num_workers?, confirm_no_validation?}` | Write experiment (`Project.new_experiment`, validated first); `test` is a list (one group "test") or `{name: groups}`; epochs and steps only when not `TrainParams`' defaults. With `val` sessions it also writes `head_thresholds` 0.20 to 0.85 (step 0.05): training settles `best.pt`'s onset threshold on them and writes its quality-control reference. Exists: `409 experiment_exists`; no `val`: `409 no_validation` (no calibration) until `confirm_no_validation`; does not validate (a clip without a crop, an unknown group…): `400 invalid_experiment`, nothing written |
 | `GET /train/experiments/{name}/cache` | `CacheNeed` (what `409 cache_space` carries): what preprocessing its lists would add, shown before anything is asked; nothing written |
 | `GET /train/experiments/{name}/text` | `ExperimentText` |
 | `PUT /train/experiments/{name}/text {text, version, overwrite?, replace?}` | `ExperimentSaved`. Checked in this order: does not load: `400 invalid_experiment`; changed on disk since read (`version`): `409 experiment_changed` with `version`; exists and no `replace`: `409 experiment_exists` with `runs` (how many were trained from it: they keep their `config.json`). `version: null` makes a new one |
@@ -772,7 +773,8 @@ carries and repeats the call with the confirming field: `not_a_project` (`create
 `set_exists` (`replace`; for a copy: another name), `other_checkpoint` (another name only:
 the other network's predictions are never deleted), `predictions_exist` (`restart`),
 `cache_space` (`confirm_cache`), `list_exists` (rename), `list_changed` (`overwrite`),
-`experiment_exists` (rename, or `replace` from the text editor), `experiment_changed`
+`experiment_exists` (rename, or `replace` from the text editor), `no_validation`
+(`confirm_no_validation`), `experiment_changed`
 (`overwrite`), `runs_exist` (`restart`), `rescore` (`rescore`).
 
 ---
