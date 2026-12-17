@@ -13,9 +13,9 @@ the app itself: every screen has a guided tour (below), and the
 ## Launching
 
 ```bash
-uv run zephyr app                          # choose or create a project in the browser
-uv run zephyr app my-project/              # a project folder; a new one becomes a project
-uv run zephyr app --no-browser --port 8123 # print the link only
+zephyr app                          # choose or create a project in the browser
+zephyr app my-project/              # a project folder; a new one becomes a project
+zephyr app --no-browser --port 8123 # print the link only
 ```
 
 | Flag | Meaning |
@@ -37,7 +37,7 @@ machine's, anyone who can reach that address and has the link can use it; prefer
 Run the app where the videos are, and open it from your desktop through an SSH tunnel:
 
 ```bash
-uv run zephyr app my-project/ --no-browser   # on the machine with the videos
+zephyr app my-project/ --no-browser   # on the machine with the videos
 ssh -L 8000:localhost:8000 <host>            # on your desktop
 ```
 

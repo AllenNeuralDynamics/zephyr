@@ -137,8 +137,8 @@ The ones you are most likely to change:
 ## Running
 
 ```bash
-uv run zephyr run experiments/mouse-5-held-out.toml --smoke    # always first
-uv run zephyr run experiments/mouse-5-held-out.toml
+zephyr run experiments/mouse-5-held-out.toml --smoke    # always first
+zephyr run experiments/mouse-5-held-out.toml
 ```
 
 - A seed whose `best.pt` exists is not trained again: `zephyr run` only scores it.

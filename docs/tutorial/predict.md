@@ -65,14 +65,14 @@ print(f"{len(inhale_times)} inhales, {1 / inhale_times.diff().median():.1f} Hz")
 ??? example "The same from the command line"
 
     ```bash
-    uv run zephyr clips scan new-videos --glob '*.mp4' \
+    zephyr clips scan new-videos --glob '*.mp4' \
         --timestamps '{stem}_timestamps.parquet' \
         -o mouse-breathing/predictions/new-videos/videos.toml --checkpoint best.pt
-    uv run zephyr annotate mouse-breathing/predictions/new-videos/videos.toml --prepare \
+    zephyr annotate mouse-breathing/predictions/new-videos/videos.toml --prepare \
         --frame-dir mouse-breathing/frames
-    uv run zephyr annotate mouse-breathing/predictions/new-videos/videos.toml --auto \
+    zephyr annotate mouse-breathing/predictions/new-videos/videos.toml --auto \
         --frame-dir mouse-breathing/frames   # once a crop is placed by hand in the app
-    uv run zephyr predict --checkpoint best.pt \
+    zephyr predict --checkpoint best.pt \
         --clips mouse-breathing/predictions/new-videos/videos.toml \
         --out mouse-breathing/predictions/new-videos --cache mouse-breathing/cache \
         --quality-control

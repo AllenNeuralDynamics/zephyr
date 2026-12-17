@@ -52,9 +52,9 @@ last epoch. The run then scores its test sessions with `best.pt` and writes
 ??? example "The same from the command line"
 
     ```bash
-    uv run zephyr preprocess mouse-breathing/clips.toml --cache mouse-breathing/cache
-    uv run zephyr run mouse-breathing/experiments/first-network.toml --smoke
-    uv run zephyr run mouse-breathing/experiments/first-network.toml --save-traces
+    zephyr preprocess mouse-breathing/clips.toml --cache mouse-breathing/cache
+    zephyr run mouse-breathing/experiments/first-network.toml --smoke
+    zephyr run mouse-breathing/experiments/first-network.toml --save-traces
     ```
 
     See [Designing experiments](../guides/experiments.md) for folds, cross-validation

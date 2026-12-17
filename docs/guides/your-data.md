@@ -181,7 +181,7 @@ for video in map(Path, sys.argv[1:]):
 ```
 
 ```bash
-uv run python write_timestamps.py data/my-rig/*.mp4
+uv run --with pandas --with pyarrow python write_timestamps.py data/my-rig/*.mp4
 ```
 
 ## How much data

@@ -93,11 +93,11 @@ follow, and [Clip lists](../reference/clip-lists.md) for every field.
 ??? example "The same from the command line"
 
     ```bash
-    uv run zephyr clips scan recordings --glob '*.mp4' --target-size 360 270 \
+    zephyr clips scan recordings --glob '*.mp4' --target-size 360 270 \
         --pattern '(?P<group>.+)' \
         --timestamps '{stem}_timestamps.parquet' \
         --thermistor '{stem}_thermistor.parquet' -o mouse-breathing/clips.toml
-    uv run zephyr clips check mouse-breathing/clips.toml
+    zephyr clips check mouse-breathing/clips.toml
     ```
 
     A video with no timestamps file is scanned with `--frame-rate`, and a folder of
