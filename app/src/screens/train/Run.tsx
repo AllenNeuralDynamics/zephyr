@@ -165,7 +165,9 @@ export function Run() {
   };
 
   const cancel = async () => {
-    if (!job || busy) return;
+    // Only a cancel already sent holds it: a start still refreshing the runs must
+    // not swallow the click (Cancel shows as soon as the job does).
+    if (!job || busy === "cancel") return;
     setBusy("cancel");
     try {
       useApp.getState().upsertJob(await cancelJob(job.id));

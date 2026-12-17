@@ -207,6 +207,34 @@ describe("Train", () => {
     expect(await screen.findByRole("button", { name: "Smoke test" })).toBeTruthy();
   });
 
+  it("cancels a run started a moment ago, while the runs are still being refreshed", async () => {
+    let release = () => undefined as void;
+    let holding = false;
+    const gate = new Promise<void>((r) => (release = r));
+    // The refresh after the start hangs until released; then the usual mock answers.
+    server.use(
+      http.get("*/api/train/runs", async () => {
+        if (holding) await gate;
+        return undefined;
+      }),
+    );
+    const cancelled: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (/\/api\/jobs\/[^/]+\/cancel$/.test(new URL(request.url).pathname)) cancelled.push(request.url);
+    });
+    await openOn("run");
+    await screen.findByLabelText("What will run");
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    const ask = await screen.findByRole("dialog", { name: "Delete 2 runs and train from scratch?" });
+    holding = true;
+    fireEvent.click(within(ask).getByRole("button", { name: "Delete and train" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(cancelled).toHaveLength(1)); // not swallowed by the start
+    holding = false;
+    release();
+    expect(await screen.findByRole("button", { name: "Smoke test" })).toBeTruthy();
+  });
+
   it("asks before resuming scores finished runs again, and before filling the cache", async () => {
     const sent = bodiesOf("POST", /\/api\/train\/runs$/);
     await openOn("run");
