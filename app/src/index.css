@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
-/* Theme tokens from the approved mock (app/design/shell-v3.html). Dark only. What is drawn
-   in script (uPlot, canvases, CodeMirror) takes them from lib/theme.ts: change both. */
+/* Theme tokens. Dark only. What is drawn in script (uPlot, canvases, CodeMirror) takes them from lib/theme.ts: change both. */
 :root {
   --bg: #0d0e10;
   --panel: #15171a;
