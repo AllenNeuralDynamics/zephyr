@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { BoxSet } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { sizeText } from "./naming";
+import { sizeText } from "@/lib/format";
 
 /** How many native pixels the list's crop covers ("96 px = 192 native px"). */
 export function nativeText(set: BoxSet): string {

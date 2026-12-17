@@ -67,5 +67,3 @@ export function deriveOf(text: string): Naming {
   }
   return out;
 }
-
-export const sizeText = ([w, h]: readonly [number, number]) => `${w} × ${h}`;

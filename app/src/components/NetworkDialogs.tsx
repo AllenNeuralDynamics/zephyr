@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ApiError, errorText, copySet, planCopy } from "@/lib/api";
-import { formatCount } from "@/lib/format";
+import { formatCount, sizeText } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { startNewSet } from "@/lib/measureNav";
 import { closeNetworkDialog, copyName, setNameProblem, useNetworkDialog } from "@/lib/network";
@@ -28,8 +28,6 @@ export function NetworkDialogs() {
     </>
   );
 }
-
-const size = ([w, h]: readonly [number, number]) => `${w}×${h}`;
 
 /** What the copy keeps, in one line. */
 export function carryText(plan: CopyPlan): string {
@@ -141,7 +139,7 @@ function ChangeNetwork() {
           <ul aria-label="What the new set holds" className="m-0 grid list-none gap-1 p-0 text-dim">
             <li>
               <span className="mono text-text">{formatCount(plan.videos)}</span> {plan.videos === 1 ? "video" : "videos"},
-              on {size(plan.frame[1])} frames with a {plan.crop[1]} px crop
+              on {sizeText(plan.frame[1])} frames with a {plan.crop[1]} px crop
             </li>
             <li className={plan.carry ? undefined : "text-warn"}>{carryText(plan)}</li>
             <li>Frame rates and timestamps come along. Nothing is predicted until you ask.</li>

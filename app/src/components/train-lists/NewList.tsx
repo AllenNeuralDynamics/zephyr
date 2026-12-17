@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ApiError, errorText } from "@/lib/api";
 import { createList, type NewList as NewListBody } from "@/lib/api/lists";
-import { distinctKeep, formatCount } from "@/lib/format";
+import { distinctKeep, formatCount, sizeText } from "@/lib/format";
 import { runJob } from "@/lib/jobs";
 import { baseName } from "@/lib/paths";
 import { refreshProject } from "@/lib/project";
@@ -16,7 +16,7 @@ import { DEFAULT_GLOB, rateOk } from "@/lib/usePreview";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/store";
 import { endNewList, setListName } from "@/stores/lists";
-import { DERIVE_DEFAULTS, isListName, listNameFor, sizeText } from "./naming";
+import { DERIVE_DEFAULTS, isListName, listNameFor } from "./naming";
 import { SensorMark } from "./SensorMark";
 import { namingBody, useTrainPreview } from "./useTrainPreview";
 
