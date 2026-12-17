@@ -36,6 +36,10 @@ export function pathOf(screen: Screen): Path | null {
 const FINISHED: Job["state"][] = ["done", "failed", "cancelled"];
 export const isFinished = (job: Job) => FINISHED.includes(job.state);
 
+/** *next* unless it would take a finished job back to an unfinished state: the server
+ * never does that, so it is a snapshot sent earlier that arrived late. */
+const keepFinished = (old: Job | undefined, next: Job): Job => (old && isFinished(old) && !isFinished(next) ? old : next);
+
 const SET_KEY = "zephyr.set:";
 
 /** Log entries the app keeps, as the server: the most recent. */
@@ -185,6 +189,7 @@ export const useApp = create<AppState>()((set) => ({
   upsertJob: (job) =>
     set((s) => {
       const i = s.jobs.findIndex((j) => j.id === job.id);
+      job = keepFinished(s.jobs[i], job);
       const jobs = i < 0 ? [job, ...s.jobs] : s.jobs.map((j) => (j.id === job.id ? job : j));
       const failed = job.state === "failed" && s.jobs[i]?.state !== "failed";
       return {
@@ -195,7 +200,12 @@ export const useApp = create<AppState>()((set) => ({
         logFilter: failed ? "all" : s.logFilter,
       };
     }),
-  setJobs: (jobs) => set((s) => ({ jobs, jobId: s.jobId ?? jobs[0]?.id ?? null })),
+  setJobs: (jobs) =>
+    set((s) => {
+      const before = new Map(s.jobs.map((j) => [j.id, j]));
+      const merged = jobs.map((j) => keepFinished(before.get(j.id), j));
+      return { jobs: merged, jobId: s.jobId ?? merged[0]?.id ?? null };
+    }),
   addLog: (entries) => set((s) => ({ log: mergeLog(s.log, entries) })),
   showJob: (jobId) => set({ jobId }),
   setLogOpen: (logOpen) => set({ logOpen }),

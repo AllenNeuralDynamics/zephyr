@@ -66,6 +66,18 @@ describe("jobs", () => {
     expect(useApp.getState().logJob).toBe("j1");
     expect(useApp.getState().jobId).toBe("j1");
   });
+
+  it("a finished job never goes back to an earlier state from a late update", () => {
+    const app = useApp.getState();
+    app.upsertJob(job("running"));
+    app.upsertJob(job("cancelled")); // the cancel's answer
+    app.upsertJob(job("running")); // a snapshot sent before it, arriving after
+    expect(useApp.getState().jobs.find((j) => j.id === "j1")?.state).toBe("cancelled");
+    app.setJobs([job("running")]); // the same through a list of jobs
+    expect(useApp.getState().jobs.find((j) => j.id === "j1")?.state).toBe("cancelled");
+    app.upsertJob(job("done")); // finished states stand as the server sends them
+    expect(useApp.getState().jobs.find((j) => j.id === "j1")?.state).toBe("done");
+  });
 });
 
 describe("the log", () => {
