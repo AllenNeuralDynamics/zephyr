@@ -4,6 +4,7 @@
 // text (where every other training setting lives). The form never replaces an
 // experiment; the text editor does, after asking.
 import { Shuffle } from "lucide-react";
+import { confirm } from "@/components/ConfirmDialog";
 import { useCallback, useEffect, useState } from "react";
 import { ExperimentDetail, ExperimentList } from "@/components/train/ExperimentList";
 import { experimentSource } from "@/components/train/experimentSource";
@@ -142,7 +143,20 @@ export function Split() {
     setBusy("write");
     setError(null);
     try {
-      const made = await createExperiment(experimentBody(form));
+      let made;
+      try {
+        made = await createExperiment(experimentBody(form));
+      } catch (e) {
+        if (!(e instanceof ApiError && e.reason === "no_validation")) throw e;
+        const answer = await confirm({
+          title: "No calibration will be made",
+          detail:
+            "No session stops training early, so the network gets no quality-control reference: Breathing will compare videos against each other only, and the onset threshold stays 0.5. Are you sure you want to continue?",
+          confirmLabel: "Continue",
+        });
+        if (answer !== "confirm") return;
+        made = await createExperiment({ ...experimentBody(form), confirm_no_validation: true });
+      }
       useTrain.setState((s) => ({
         experiment: made.name,
         experiments: [...(s.experiments ?? []).filter((e) => e.name !== made.name), made],

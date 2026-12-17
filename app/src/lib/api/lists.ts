@@ -1,9 +1,9 @@
 // The Train path's clip lists and their crops (`/api/train`, server `app/lists.py`):
-// the Videos and Snout steps. One function per route of PLAN.md's "Lists and crops".
+// the Videos and Snout steps. One function per route.
 // Asks are `409`s with a `reason` (an `ApiError`); the caller asks the user, then calls
 // again with the confirming field (`overwrite` here; `list_exists` asks for a new name).
-import { apiUrl, enc, request } from "../api";
-import type { BoxSet, GroupsInfo, JobStarted, ListSaved, ListText, TrainPreview } from "../types";
+import { type AddClip, apiUrl, enc, request } from "../api";
+import type { BoxSet, GroupsInfo, JobStarted, ListSaved, ListText, RecordingFiles, TrainPreview } from "../types";
 
 /** How a folder's files are named: `clips scan`'s `[derive]` (the server's defaults when absent). */
 export type Naming = { pattern?: string; timestamps?: string; thermistor?: string };
@@ -50,6 +50,14 @@ export type AddListVideos = { paths: string[]; frame_rate?: number };
  */
 export const addListVideos = (name: string, body: AddListVideos) =>
   request<JobStarted>("POST", `${listPath(name)}/videos`, { body });
+
+/** Add data on a list: also the recording's session (blank: the stem) and sensor file (none: unlabelled). */
+export type AddListClip = AddClip & { group?: string; thermistor?: string };
+/** What Add data prefills on picking a video for the list: its stated rate, timestamps and sensor files found by the naming. */
+export const listRecording = (name: string, path: string) => request<RecordingFiles>("GET", `${listPath(name)}/recording`, { query: { path } });
+/** Add data: one recording by its files, written explicitly; then its frame cached: a job. */
+export const addListClip = (name: string, body: AddListClip) =>
+  request<JobStarted>("POST", `${listPath(name)}/clip`, { body });
 
 /** Take recordings out of the list (their files stay): `400` for every one. */
 export const removeListVideos = (name: string, keys: string[]) =>

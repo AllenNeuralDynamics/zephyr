@@ -112,6 +112,29 @@ function badPath(path: string | null): string | null {
 }
 
 /** The mock's whole state; `createHandlers` closes over one. */
+/**
+ * `GET …/recording?path=` (Add data's probe): what an NTSC camera's stream states
+ * (60000/1001), and the timestamps (`{stem}.parquet`, then `{stem}.csv`) and, with
+ * *sensor*, the sensor file (`thermistor_{group}_part_{part}.parquet` when the name
+ * fits `video_*_{group}_part_{part}`) that are there: the default naming only.
+ */
+export function recordingFiles(state: MockState, request: Request, sensor: boolean): Response {
+  const path = new URL(request.url).searchParams.get("path") ?? "";
+  const bad = badPath(path) ?? (path ? null : "path: give a video");
+  if (bad) return err(400, bad);
+  const node = state.node(path);
+  if (!node || node.kind === "dir") return err(404, `no video file ${path}`);
+  const folder = path.slice(0, path.lastIndexOf("/"));
+  const stem = path.slice(folder.length + 1).replace(/\.[^.]+$/, "");
+  const there = (name: string) => (state.node(`${folder}/${name}`)?.kind === "file" ? `${folder}/${name}` : null);
+  const named = /video_.+_(\d+)_part_(\d+)$/.exec(stem);
+  return HttpResponse.json({
+    frame_rate: node.kind === "video" ? 60000 / 1001 : null,
+    timestamps: there(`${stem}.parquet`) ?? there(`${stem}.csv`),
+    thermistor: sensor && named ? there(`thermistor_${named[1]}_part_${named[2]}.parquet`) : null,
+  });
+}
+
 export class MockState {
   token = "mock";
   tree = makeTree();

@@ -2,8 +2,8 @@
 
 A React single-page app, served by the Python server `zephyr.app`
 (`packages/zephyr/src/zephyr/app/`). The user's guide is
-`docs/reference/web-app.md` and the tours (below); the design and the API contract are
-in [`PLAN.md`](PLAN.md).
+`docs/reference/web-app.md` and the tours (below); the API contract is
+`src/lib/types.ts`.
 
 React 19, TypeScript, Vite, Tailwind v4, shadcn/ui (Radix), Zustand, uPlot, CodeMirror 6,
 vitest.
@@ -50,7 +50,7 @@ store.ts                Zustand: session, project, current set and step (both pa
 stores/                 the Train path's state: lists.ts (open list), labels.ts, train.ts;
                         tour.ts (the guided tours)
 tours/                  the tours' text per screen, the shortcuts sheet's lines
-lib/types.ts            the API contract's types, verbatim from PLAN.md
+lib/types.ts            the API contract's types
 lib/api.ts              one typed function per route; the token; ApiError
 lib/api/                the Train path's routes: lists.ts, labels.ts, train.ts
 lib/trainNav.ts         the Train steps' marks and enabling, path switch, Welcome entry
@@ -73,7 +73,7 @@ test/setup.ts           vitest setup
 
 Tests sit beside what they test (`*.test.ts`, `*.test.tsx`).
 
-`lib/types.ts` and the contract in `PLAN.md` change together, with the server.
+`lib/types.ts` (the contract) changes together with the server's routes.
 
 ## Tours
 

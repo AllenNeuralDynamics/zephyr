@@ -53,9 +53,13 @@ on Windows, in a Remote Desktop session you disconnect from.
 | **Measure** | Videos, Snout, Breathing | measures breathing in your videos with a network you have: choose the videos and the network, place the snout crop, predict, and review each trace with its quality control |
 | **Train** | Videos, Snout, Labels, Split, Train, Results | trains a network on recordings with a breathing sensor: make a clip list, place its crops, check its breathing labels, split its sessions, train, read the scores, and hand the network to Measure |
 
+Both Videos steps also have **Add data**, to add one recording by picking its files
+when no name pattern fits it ([One recording at a
+time](../guides/your-data.md#one-recording-at-a-time)).
+
 A step opens once what it needs exists. The status bar shows the running step and opens
 its log, with **Copy command** (the same command for a terminal) and **Stop**. The API
-the browser uses is listed in `app/PLAN.md` ("The API contract").
+the browser uses is typed in `app/src/lib/types.ts`.
 
 ## Quality control
 
@@ -79,7 +83,8 @@ against each other only.
 It never deletes a video, never writes a run folder outside the project, and keeps its
 activity log in memory only. It asks before it makes a folder a project, fills the
 feature cache (saying how much space it takes), predicts or trains again over existing
-outputs, scores a run again, replaces an experiment, or saves a list changed on the
+outputs, scores a run again, replaces an experiment, writes an experiment with no
+validation sessions (no calibration will be made), or saves a list changed on the
 server since it was read. A set whose folder holds predictions from another network is
 never replaced: give the new set another name, and the old predictions are kept.
 

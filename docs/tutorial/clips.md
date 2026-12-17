@@ -52,7 +52,9 @@ Once every video shows its session and a sensor mark, **Make the list**: the app
     rate is used for every video listed in that step: list the videos that have
     timestamps first, then add the others with **Add videos** (narrow **Files** to
     them). Every video of a new Train list needs its breathing file; videos with none
-    belong on the Measure path.
+    belong on the Measure path. A recording named as no pattern fits goes in on its own
+    with **Add data**, by picking its files
+    ([One recording at a time](../guides/your-data.md#one-recording-at-a-time)).
 
 !!! tip "Choosing the frame"
     Crops are placed on frames shrunk to this size, and every crop is taken from them.

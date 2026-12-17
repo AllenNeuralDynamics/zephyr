@@ -1,9 +1,9 @@
 // A detector and its parameters, each with its bounds: in
 // the Editor's right column (a parameter changed runs it on the video at once), and
 // across the Methods tab (Apply to selected / Apply to all).
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import type { Detector, DetectorSchema } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, leaveField } from "@/lib/utils";
 import { boundText, paramProblem, paramTexts, parseParams } from "./logic";
 
 export type Card = { method: string; params: Record<string, string> };
@@ -41,10 +41,12 @@ export function DetectorCard({
   horizontal?: boolean;
   /** The buttons. */
   children?: ReactNode;
-  /** Enter in a field. */
+  /** Enter in a field (which then leaves it). */
   onEnter?: () => void;
 }) {
   const schema = schemas.find((d) => d.name === card?.method);
+  // Each field's text when it was focused: what Escape puts back.
+  const before = useRef<Record<string, string>>({});
   const picker = (
     <select
       aria-label="Detector"
@@ -53,6 +55,7 @@ export function DetectorCard({
       disabled={!card}
       title={schema?.doc}
       onChange={(e) => onCard(pickMethod(schemas, e.target.value))}
+      onKeyDown={(e) => leaveField(e)}
     >
       {[...schemas]
         .sort((a, b) => a.name.localeCompare(b.name))
@@ -76,13 +79,17 @@ export function DetectorCard({
         spellCheck={false}
         className={cn(field, horizontal ? "w-[64px]" : "w-full")}
         value={text}
+        onFocus={() => (before.current[p.name] = text)}
         onChange={(e) => card && onCard({ ...card, params: { ...card.params, [p.name]: e.target.value } })}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
-            e.preventDefault();
-            onEnter?.();
-          }
-        }}
+        onKeyDown={(e) =>
+          leaveField(e, {
+            commit: onEnter,
+            revert: () => {
+              const was = before.current[p.name];
+              if (card && was !== undefined && was !== text) onCard({ ...card, params: { ...card.params, [p.name]: was } });
+            },
+          })
+        }
       />
     );
     return horizontal ? (

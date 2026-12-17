@@ -117,6 +117,35 @@ describe("Split", () => {
     expect(await screen.findByText("An experiment of this name exists: choose another")).toBeTruthy();
     expect(sent).toHaveLength(2);
   });
+
+  it("asks before writing an experiment without validation sessions (no calibration)", async () => {
+    const sent = bodiesOf("POST", /\/api\/train\/experiments$/);
+    await openOn("split");
+    const write = (await screen.findByRole("button", { name: "Write experiment" })) as HTMLButtonElement;
+    await screen.findByRole("table", { name: "Sessions" });
+    fireEvent.change(screen.getByLabelText("Validation share"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: /Draw/ }));
+    await waitFor(() => expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("split-1"));
+    await waitFor(() => expect(write.disabled).toBe(false));
+
+    fireEvent.click(write);
+    let dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("No calibration will be made")).toBeTruthy();
+    expect(within(dialog).getByText(/Are you sure you want to continue\?/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(useTrain.getState().experiments?.map((e) => e.name)).not.toContain("split-1");
+
+    await waitFor(() => expect(write.disabled).toBe(false));
+    fireEvent.click(write);
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Wrote experiments/split-1.toml")).toBeTruthy();
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent[0]).toMatchObject({ val: [] });
+    expect(sent[0]).not.toHaveProperty("confirm_no_validation");
+    expect(sent[2]).toMatchObject({ name: "split-1", val: [], confirm_no_validation: true });
+  });
 });
 
 describe("The experiment as text", () => {
@@ -257,7 +286,7 @@ describe("Train", () => {
       await fetch("http://localhost/api/train/experiments", {
         method: "POST",
         headers: { Authorization: `Bearer ${mockState.token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "fresh", list: TRAIN_LIST, train: ["806527_2024-05-14"], test: ["808728_2024-05-16"] }),
+        body: JSON.stringify({ name: "fresh", list: TRAIN_LIST, train: ["806527_2024-05-14"], test: ["808728_2024-05-16"], confirm_no_validation: true }),
       });
     });
     act(() => useTrain.setState({ experiments: null, experiment: "fresh" }));

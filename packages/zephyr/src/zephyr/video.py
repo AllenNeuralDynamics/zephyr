@@ -62,6 +62,47 @@ def probe_duration(video: Path) -> float:
     return float(out.strip())
 
 
+def _rate(text: str) -> float | None:
+    """``"60000/1001"`` (or ``"30"``) as frames per second; ``None`` for ``0/0``, a
+    missing value or anything not a positive finite number."""
+    try:
+        num, _, den = text.strip().partition("/")
+        value = float(num) / float(den or 1)
+    except (ValueError, ZeroDivisionError):
+        return None
+    return value if 0 < value < float("inf") else None
+
+
+def probe_frame_rate(video: Path) -> float | None:
+    """The frame rate *video*'s first stream says it has (``avg_frame_rate``, else
+    ``r_frame_rate``), or ``None`` when it says none. Metadata only: what the app
+    offers the user to check, never a rate any command uses unconfirmed."""
+    out = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=avg_frame_rate,r_frame_rate",
+            "-of",
+            "json",
+            str(video),
+        ],
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout
+    streams = json.loads(out).get("streams") or [{}]
+    stream = streams[0]
+    for key in ("avg_frame_rate", "r_frame_rate"):
+        rate = _rate(str(stream.get(key, "")))
+        if rate is not None:
+            return rate
+    return None
+
+
 def count_frames(video: Path) -> int:
     """Frames in *video*'s first stream, counted by demuxing (no decode)."""
     out = subprocess.run(

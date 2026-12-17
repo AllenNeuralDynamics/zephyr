@@ -9,7 +9,8 @@ models; this file only says what must not be done.
 - Never weaken a loading or `evaluate` check to make a config pass; fix the config.
 - Paths that identify a clip go through `config.canonical`, never `str()` or a raw
   comparison.
-- Never guess a frame rate from a video stream; a video with no timestamps is given one.
+- Never use a frame rate the user has not confirmed; the app may prefill one read from
+  the file's metadata, marked as such. A video with no timestamps is given one.
 - Feature caches are read only through `features.reader`.
 - A recording's timestamps and breathing sensor are read only through
   `signal.read_table`, parquet or CSV by suffix only (no sniffing, no fallback name).
@@ -46,8 +47,8 @@ models; this file only says what must not be done.
 - A key added to a screen goes into `app/src/tours/shortcuts.ts`; a tour stop points
   at a `data-tour` anchor that exists (`tours/anchors.test.ts`). What the user has seen
   is kept by the server (`/api/settings/tours`), never in the browser's storage.
-- `app/PLAN.md`'s API contract and `app/src/lib/types.ts` never change one without the
-  other.
+- `app/src/lib/types.ts` is the API contract: it changes with the server's routes, never
+  one without the other.
 - Never commit the build output (`packages/zephyr/src/zephyr/app/static/`).
 - Every `/api` route needs the token; never add one that skips it. Paths from the client
   go through `files.checked_path`, never straight to `Path`. A file sent to the browser

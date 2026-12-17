@@ -58,6 +58,10 @@ HISTORY_POLL = 1.0
 """Seconds between looks at a watched run's ``history.json``."""
 KEEPALIVE = 15.0
 MAX_TEXT = 1024 * 1024
+HEAD_THRESHOLDS = tuple(round(0.2 + 0.05 * k, 2) for k in range(14))
+"""The onset thresholds a form's experiment sweeps on its validation sessions (0.20 to
+0.85, the grid ``docs/reference/experiments.md`` gives): training then settles
+``best.pt``'s threshold and writes its quality-control reference."""
 
 
 def _num(value) -> float | None:
@@ -105,6 +109,9 @@ class NewExperiment(BaseModel):
     device: str | None = Field(default=None, pattern=r"^(cpu|mps|cuda(:\d{1,2})?)$")
     amp: str | None = Field(default=None, pattern=AMP)
     num_workers: int | None = Field(default=None, ge=0, le=64)
+    confirm_no_validation: bool = False
+    """Write it without validation sessions: no calibration, no quality-control
+    reference."""
 
 
 class ExperimentText(BaseModel):
@@ -403,6 +410,13 @@ def train_router(state: AppState, lists: Lists) -> APIRouter:
                 "edit that one as text)",
                 "experiment_exists",
             )
+        if not body.val and not body.confirm_no_validation:
+            raise ApiError(
+                409,
+                "no session is set aside for stopping early: no calibration will be "
+                "made (no quality-control reference; the onset threshold stays 0.5)",
+                "no_validation",
+            )
         test = body.test if isinstance(body.test, dict) else {"test": body.test}
         params = {}
         defaults = TrainParams()
@@ -413,6 +427,10 @@ def train_router(state: AppState, lists: Lists) -> APIRouter:
             and body.steps_per_epoch != defaults.steps_per_epoch
         ):
             params["steps_per_epoch"] = body.steps_per_epoch
+        if body.val and TrainParams(**params).w_onset > 0:
+            # The app's experiments are zephyr networks with an onset head: calibrate
+            # them on the validation sessions (TrainParams' own default stays empty).
+            params["head_thresholds"] = list(HEAD_THRESHOLDS)
         try:
             written = project.new_experiment(
                 body.name,

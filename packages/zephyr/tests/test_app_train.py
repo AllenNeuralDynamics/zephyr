@@ -122,8 +122,7 @@ def test_crops_are_free_on_a_list_without_a_network(client, data):
     boxes = ok(
         client.post("/api/train/lists/clips/boxes/target", json={"size": [64, 48]})
     )
-    assert boxes["frame"] == [64, 48]
-    boxes = ok(client.post("/api/train/lists/clips/boxes/size", json={"box_size": 32}))
+    assert boxes["frame"] == [64, 48] and boxes["box_size"] == 32  # asked for: back
 
     placed = ok(
         client.put(
@@ -220,7 +219,11 @@ def write_experiment(client, **extra) -> dict:
 def tiny(client, name: str = "held-out") -> None:
     """Cut the experiment's training to a few steps on CPU, through the editor."""
     read = ok(client.get(f"/api/train/experiments/{name}/text"))
-    text = read["text"] + TINY_TRAINING
+    text = read["text"]
+    if "[fold.train_params]" in text:  # the form wrote some (the threshold grid)
+        text = text.replace("[fold.train_params]\n", TINY_TRAINING.lstrip())
+    else:
+        text += TINY_TRAINING
     body = {"text": text, "version": read["version"], "replace": True}
     ok(client.put(f"/api/train/experiments/{name}/text", json=body))
 
@@ -278,6 +281,33 @@ def test_split_and_experiments(client, data):
     assert made["experiment"]["name"] == "copy"
 
 
+def test_experiments_calibrate_on_their_validation_sessions(client, data):
+    make_list(client, data, boxed=True)
+    write_experiment(client)
+    text = (client.zephyr.project.experiments_dir / "held-out.toml").read_text()
+    params = tomllib.loads(text)["fold"][0]["train_params"]
+    grid = params["head_thresholds"]  # 0.20 to 0.85 in steps of 0.05
+    assert (len(grid), grid[0], grid[7], grid[-1]) == (14, 0.2, 0.55, 0.85)
+
+    alone = {
+        "name": "no-val",
+        "list": "clips",
+        "train": ["1", "2"],
+        "test": ["3"],
+    }
+    body = asked(client.post("/api/train/experiments", json=alone), "no_validation")
+    assert "calibration" in body["detail"]
+    assert not (client.zephyr.project.experiments_dir / "no-val.toml").exists()
+    made = ok(
+        client.post(
+            "/api/train/experiments", json=alone | {"confirm_no_validation": True}
+        )
+    )
+    assert made["name"] == "no-val"
+    written = (client.zephyr.project.experiments_dir / "no-val.toml").read_text()
+    assert "head_thresholds" not in written and "[fold.val]" not in written
+
+
 def test_a_smoke_run_through_the_api(client, data):
     make_list(client, data, boxed=True)
     write_experiment(client)
@@ -318,6 +348,8 @@ def test_a_smoke_run_through_the_api(client, data):
         and run["experiment"] == "held-out"
     )
     assert run["checkpoint"].endswith("/best.pt") and run["scores"] == ["test"]
+    # the form's threshold grid calibrated it on the validation session
+    assert (Path(run["checkpoint"]).parent / "qc-reference.json").is_file()
     assert run["label"] == "held-out · seed 1 · smoke"
 
     history = ok(client.get(f"/api/train/runs/{run['id']}/history"))

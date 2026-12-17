@@ -64,8 +64,7 @@ export function WindowSize({ model }: { model: TraceModel }) {
             editing.current = false;
             setBad(false);
             apply(span);
-            e.currentTarget.value = formatSpan(model.view.t1 - model.view.t0); // as clamped
-            e.currentTarget.select();
+            e.currentTarget.blur(); // shows the length as clamped, and hands the keys back
           } else if (e.key === "Escape") {
             revert();
             e.currentTarget.blur();

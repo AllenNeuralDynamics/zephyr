@@ -157,6 +157,13 @@ export const SHORTCUTS: Record<Screen, ShortcutGroup[]> = {
         { does: "Editor / Methods / Selection", keys: ["Alt+1", "Alt+2", "Alt+3"] },
       ],
     },
+    {
+      title: "In a field (keys go to it while typing)",
+      shortcuts: [
+        { does: "Keep the value and leave the field", keys: ["Enter"], mouse: "click the trace" },
+        { does: "Put the value back and leave the field", keys: ["Esc"] },
+      ],
+    },
     { title: "Save", shortcuts: [{ does: "Save the list", keys: ["Ctrl+S"] }] },
   ],
   split: [],

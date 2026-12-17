@@ -3,11 +3,11 @@
 // rolling windows and suggest a mark and spans, shown with their scores beside the
 // video's own mark; they change nothing until applied, and never a reviewed video.
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Name } from "@/components/Name";
 import { distinctKeep } from "@/lib/format";
 import type { Labels, Suggestions } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, leaveField } from "@/lib/utils";
 import {
   applySuggestions,
   auto,
@@ -34,6 +34,8 @@ export function SelectionTab({ labels, suggestions }: { labels: Labels; suggesti
   const thresholds = useLabels((s) => s.thresholds);
   const busy = useLabels((s) => s.busy);
   const [open, setOpen] = useState(false);
+  // Each threshold's text when it was focused: what Escape puts back.
+  const before = useRef<Record<string, string>>({});
   const [sort, setSort] = useState<Sort>(null);
   const byKey = new Map(suggestions?.rows.map((r) => [r.key, r]) ?? []);
   const rows: Row[] = labels.videos.map((v) => ({ key: v.key, name: v.name, selection: v.selection, reviewed: v.reviewed, s: byKey.get(v.key) ?? null }));
@@ -136,9 +138,13 @@ export function SelectionTab({ labels, suggestions }: { labels: Labels; suggesti
                   className={cn(field, "w-[70px] flex-none")}
                   value={text}
                   onChange={(e) => useLabels.setState((s) => ({ thresholds: { ...s.thresholds, [t.name]: e.target.value } }))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void runSuggestions();
-                  }}
+                  onFocus={() => (before.current[t.name] = text)}
+                  onKeyDown={(e) =>
+                    leaveField(e, {
+                      commit: () => void runSuggestions(),
+                      revert: () => useLabels.setState((s) => ({ thresholds: { ...s.thresholds, [t.name]: before.current[t.name] ?? text } })),
+                    })
+                  }
                 />
               </label>
             );

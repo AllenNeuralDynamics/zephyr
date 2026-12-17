@@ -90,8 +90,9 @@ A **reference** holds a calibration of the checkpoint's onset head, for the
 expected-precision measure, and every measure on the windows of labelled clips the
 checkpoint never trained on, its validation animals, beside their true scores. Training
 writes it beside `best.pt` as `qc-reference.json` when the run chooses its onset
-threshold on validation clips (`head_thresholds`). For a checkpoint without one, make
-it yourself:
+threshold on validation clips (`head_thresholds`); an experiment written by the app's
+Split with validation sessions always does. For a checkpoint without one, make it
+yourself:
 
 ```bash
 uv run zephyr quality-control reference --checkpoint best.pt --clips clips.toml \

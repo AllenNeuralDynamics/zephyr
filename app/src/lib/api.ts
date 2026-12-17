@@ -1,6 +1,6 @@
-// One typed function per route of the API contract (app/PLAN.md). The Train path's
+// One typed function per route of the API contract (lib/types.ts). The Train path's
 // routes are in lib/api/lists.ts, labels.ts and train.ts, on this file's `request`.
-import type { Clock, CopyMade, CopyPlan, Fragments, Outputs, Outside, Snippet } from "./types";
+import type { Clock, CopyMade, CopyPlan, Fragments, Outputs, Outside, Snippet, RecordingFiles } from "./types";
 import type {
   ApiErrorBody,
   Job,
@@ -296,6 +296,14 @@ export type AddVideos = { paths: string[]; frame_rate?: number };
 /** Add videos to the set's list, then prepare their frames: a job. */
 export const addVideos = (name: string, body: AddVideos) =>
   request<JobStarted>("POST", `${setPath(name)}/videos`, { body });
+
+/** Add data: one video by its files (timestamps file or frame rate, one of them). */
+export type AddClip = { video: string; timestamps?: string; frame_rate?: number };
+/** What Add data prefills on picking a video for the set: its stated rate and timestamps file found by the naming. */
+export const setRecording = (name: string, path: string) => request<RecordingFiles>("GET", `${setPath(name)}/recording`, { query: { path } });
+/** Add data to the set: one `[[clip]]` written explicitly, then its frame prepared: a job. */
+export const addSetClip = (name: string, body: AddClip) =>
+  request<JobStarted>("POST", `${setPath(name)}/clip`, { body });
 
 /** Take a video out of the set's list (its prediction files are kept). */
 export const removeVideo = (name: string, key: string) =>

@@ -1,4 +1,4 @@
-// The API contract's types, verbatim from app/PLAN.md ("The API contract").
+// The API contract's types: they change with the server's routes, never one without the other.
 // Change them only together with the contract and the server.
 
 export type Session = {
@@ -38,7 +38,8 @@ export type CopyPlan = {                             // what a copy of a set for
 };
 export type CopyMade = CopyPlan & { name: string; carried: boolean; job: Job | null };
 export type FileEntry = { name: string; path: string; kind: "dir" | "video" | "checkpoint" | "file"; size: number | null };
-export type Listing = { path: string; parent: string | null; entries: FileEntry[];
+export type RecordingFiles = { frame_rate: number | null; timestamps: string | null; thermistor: string | null };   // GET …/recording: what Add data prefills on picking a video: the rate its metadata states (for the user to check), the files next to it by the naming (null: none)
+export type Listing ={ path: string; parent: string | null; entries: FileEntry[];
                         roots: string[] };          // each drive on Windows ("C:/", "D:/"), else ["/"]
 export type Job = {                               // a chain of commands run in order; one chain runs at a time
   id: string; command: string; command_line: string; label: string;  // command: the running (or stopping) step; command_line: every step, joined with " && "
@@ -131,6 +132,7 @@ export type CacheNeed = CacheSpaceAsk;                         // GET /train/exp
 export type RunsExistAsk = { smoke: boolean; runs: { label: string; status: string }[] };   // 409 runs_exist
 export type RescoreAsk = { runs?: string[]; file?: string };   // 409 rescore: resume (run labels) / evaluate (the scores file)
 export type ExperimentExistsAsk = { runs?: number };           // 409 experiment_exists: from the text editor, runs trained from it
+export type NoValidationAsk = Record<string, never>;         // 409 no_validation: Write experiment with no validation sessions (no calibration) until confirm_no_validation
 
 // The Train path: lists and crops.
 export type StepState = { state: "todo" | "partly" | "done"; detail: string };

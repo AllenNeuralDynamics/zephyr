@@ -1,4 +1,4 @@
-// Mock routes of the Train path (PLAN.md, "The Train path"): clip lists made without a
+// Mock routes of the Train path: clip lists made without a
 // network and their free crops, the label editor on a breathing-like sensor trace, the
 // split (experiments as a form and as text), runs (one finished with curves and scores,
 // one training now) and their results, with every ask-first 409. Spread into
@@ -28,7 +28,7 @@ import type {
   TrainVideoRow,
 } from "@/lib/types";
 import { changedText } from "../components/labels/logic";
-import { type MockState, png } from "./handlers";
+import { type MockState, png, recordingFiles } from "./handlers";
 import { keyOf, versionOf } from "./measure";
 import { FS, ORIGIN, recording, seedOf } from "./signal";
 
@@ -340,10 +340,12 @@ function experimentText(e: Experiment): string {
   lines.push("", "[[fold]]", `name = "${e.name}"`, "", "[[fold.train]]", `clips = "../${TRAIN_LIST}.toml"`, `groups = ${quoted(e.train)}`);
   if (e.val.length) lines.push("", "[fold.val]", `clips = "../${TRAIN_LIST}.toml"`, `groups = ${quoted(e.val)}`);
   lines.push("", "[fold.test]", `test = { clips = "../${TRAIN_LIST}.toml", groups = ${quoted(e.test)} }`);
-  if (e.epochs !== 40 || e.steps !== 500) {
+  if (e.epochs !== 40 || e.steps !== 500 || e.val.length) {
     lines.push("", "[fold.train_params]");
     if (e.epochs !== 40) lines.push(`epochs = ${e.epochs}`);
     if (e.steps !== 500) lines.push(`steps_per_epoch = ${e.steps}`);
+    // the server's grid, swept on the validation sessions (calibration)
+    if (e.val.length) lines.push(`head_thresholds = [${Array.from({ length: 14 }, (_, k) => (20 + 5 * k) / 100).join(", ")}]`);
   }
   return lines.join("\n") + "\n";
 }
@@ -1133,6 +1135,55 @@ export function trainHandlers(state: MockState) {
         return ok({ job: job.job });
       }),
     ),
+    http.get(
+      `${API}/train/lists/:name/recording`,
+      withList((_l, { request }) => recordingFiles(state, request, true)),
+    ),
+    http.post(
+      `${API}/train/lists/:name/clip`,
+      withList(async (l, { request }) => {
+        const b = await body<{ video?: string; group?: string; thermistor?: string; timestamps?: string; frame_rate?: number }>(request);
+        const video = b.video ?? "";
+        if (!video.startsWith("/") || video.split("/").includes("..")) return err(400, `video ${JSON.stringify(video)} must be an absolute path`);
+        if (!state.node(video)) return err(404, `no video file ${video}`);
+        const name = video.split("/").at(-1)!;
+        if (l.boxes.videos.some((v) => v.parts.some((p) => p.video === video))) return err(400, `${name} is in ${l.name}.toml already`, { reason: "listed" });
+        if (!!b.timestamps === !!b.frame_rate)
+          return err(400, `${name}: give its timestamps file or its frames per second`, b.timestamps ? {} : { reason: "no_timestamps", videos: [name] });
+        for (const [what, path] of [["sensor", b.thermistor], ["timestamps", b.timestamps]] as const)
+          if (path && !state.node(path)) return err(404, `no ${what} file ${path}`);
+        const stem = name.replace(/\.[^.]+$/, "");
+        const group = b.group?.trim() || stem;
+        const job = state.startJob(`Reading the videos added to ${l.name}`, "annotate", `${l.name}.toml --prepare`, {
+          steps: 3,
+          ms: 200,
+          onDone: () => {
+            const row = rowOf(group, l.boxes.videos.length, l.boxes.frame, l.boxes.box_size);
+            l.boxes.videos.push({
+              ...row,
+              key: keyOf(video),
+              stem,
+              group,
+              video,
+              sensor: !!b.thermistor,
+              placed: false,
+              by: null,
+              score: null,
+              box: null,
+              timestamps: b.frame_rate ? null : true,
+              frame_rate: b.frame_rate ?? null,
+              parts: [{ stem, video, own: false, box: null, frame: l.boxes.frame }],
+            });
+            const used = l.boxes.videos.filter((v) => !v.excluded);
+            l.boxes = { ...l.boxes, placed: used.filter((v) => v.placed).length, total: used.length };
+            l.text = listText(l);
+            summarise(l);
+          },
+        });
+        state.addLog("app", "info", `Added ${name} to ${l.name}.toml by its files: session ${group}`);
+        return ok({ job: job.job });
+      }),
+    ),
     http.post(
       `${API}/train/lists/:name/videos/remove`,
       withList(async (l, { request }) => {
@@ -1509,11 +1560,13 @@ export function trainHandlers(state: MockState) {
     http.post(
       `${API}/train/experiments`,
       guarded(async ({ request }) => {
-        const b = await body<{ name: string; list: string; train: string[]; val?: string[]; test: string[] | Record<string, string[]>; seeds?: number[]; epochs?: number; steps_per_epoch?: number; device?: string; amp?: string; num_workers?: number }>(request);
+        const b = await body<{ name: string; list: string; train: string[]; val?: string[]; test: string[] | Record<string, string[]>; seeds?: number[]; epochs?: number; steps_per_epoch?: number; device?: string; amp?: string; num_workers?: number; confirm_no_validation?: boolean }>(request);
         if (!/^[A-Za-z0-9._-]+$/.test(b.name ?? "")) return err(400, `experiment name '${b.name}': letters, digits, '.', '_' or '-'`);
         const l = needList(b.list);
         if (!l) return err(404, `no clip list ${b.list}.toml`);
         if (experiments.has(b.name)) return err(409, `experiments/${b.name}.toml exists: give the new one another name (or edit that one as text)`, { reason: "experiment_exists" });
+        if (!b.val?.length && !b.confirm_no_validation)
+          return err(409, "no session is set aside for stopping early: no calibration will be made (no quality-control reference; the onset threshold stays 0.5)", { reason: "no_validation" });
         const unboxed = l.boxes.videos.filter((v) => !v.placed && !v.excluded);
         if (unboxed.length)
           return err(400, `experiments/${b.name}.toml: 1 validation error for Experiment\nfold.0\n  Value error, ${unboxed.length} clip(s) have no box; place them in Snout`, { reason: "invalid_experiment" });

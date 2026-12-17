@@ -50,7 +50,7 @@ from ..config import ClipList, Derive, canonical
 from ..signal import TIME_COLUMN, trace_events
 from .command import Job
 from .decimate import envelope, rate_bins
-from .files import checked_path
+from .files import checked_path, recording_files
 from .mp4 import fragments
 from .project import Project, cache_need, preview_scan
 from .state import PREDICTION_SUFFIX, VIDEO_LIST, ApiError, AppState, posix
@@ -367,6 +367,62 @@ class ListText(BaseModel):
 class NewVideos(BaseModel):
     paths: list[str]
     frame_rate: float | None = Field(default=None, allow_inf_nan=False)
+
+
+class OneClip(BaseModel):
+    """Add data: one recording by its files, every field written explicitly."""
+
+    video: str
+    timestamps: str | None = None
+    """Its frame timestamps (``Time``), parquet or CSV; or else *frame_rate*."""
+    frame_rate: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    """Frames per second the user confirmed, in place of a timestamps file."""
+
+
+def checked_table(value: str, what: str, columns: list[str]) -> Path:
+    """A client's path to a table (parquet or CSV) holding *columns*, read with
+    :func:`zephyr.signal.read_table`, or the ``4xx`` saying why not."""
+    from ..signal import read_table
+
+    path = checked_path(value, what)
+    if not path.is_file():
+        raise ApiError(404, f"no {what} file {path.as_posix()}")
+    try:
+        read_table(path, columns)
+    except (OSError, ValueError) as exc:
+        raise ApiError(400, f"{what}: {exc}", "bad_table") from None
+    return path
+
+
+def checked_one_clip(
+    body: OneClip, clip_list: ClipList, where: str
+) -> tuple[Path, Path | None, float | None]:
+    """The video, timestamps and frame rate of an Add data request: a video file not
+    in *clip_list* already (by :func:`canonical`), and its timestamps file or a frame
+    rate, exactly one of them (a rate is never guessed)."""
+    video = checked_path(body.video, "video")
+    if not video.is_file():
+        raise ApiError(404, f"no video file {video.as_posix()}")
+    listed = {
+        canonical(c.video.resolve())
+        for c in clip_list.resolve(include_excluded=True)
+        if c.video is not None
+    }
+    if canonical(video.resolve()) in listed:
+        raise ApiError(400, f"{video.name} is in {where} already", "listed")
+    if body.timestamps is not None and body.frame_rate is not None:
+        raise ApiError(400, "give a timestamps file or a frame rate, not both")
+    if body.timestamps is None and body.frame_rate is None:
+        raise ApiError(
+            400,
+            f"{video.name}: give its timestamps file or its frames per second",
+            "no_timestamps",
+            videos=[video.name],
+        )
+    stamps = None
+    if body.timestamps is not None:
+        stamps = checked_table(body.timestamps, "timestamps", [TIME_COLUMN])
+    return video.resolve(), stamps, body.frame_rate
 
 
 class Keys(BaseModel):
@@ -1115,6 +1171,56 @@ def measure_router(state: AppState) -> APIRouter:
                 "app",
                 f"Added {len(new)} video(s) to {name}: "
                 + ", ".join(v.name for v in new),
+            )
+            prepare = [str(files.list), "--prepare"]
+            prepare += ["--frame-dir", str(project.frames_dir)]
+            record = state.jobs.submit(
+                [Job("annotate", prepare, project.root)],
+                f"Reading the videos added to {name}",
+            )
+        return {"job": record.to_json()}
+
+    @router.get("/sets/{name}/recording")
+    def recording_of_video(name: str, path: str) -> dict:
+        """What Add data prefills on picking *path*: its stated frame rate and its
+        timestamps file found by the set's naming or the defaults (no sensor)."""
+        video = checked_path(path, "video")
+        files = sets.files(name)
+        try:
+            derive = sets.project.load_list(files.list).derive
+        except (ValueError, OSError):  # a list that does not load: the defaults
+            derive = Derive()
+        return recording_files(video, derive, sensor=False)
+
+    @router.post("/sets/{name}/clip")
+    def add_clip(name: str, body: OneClip) -> dict:
+        """Add data: one video by its files, whatever its name (its session is its
+        stem, it has no sensor), then cache a frame of it for its crop."""
+        from ..clips import add_clip as write_clip
+
+        files = sets.files(name)
+        project = sets.project
+        with sets.lock(files):
+            clip_list = project.load_list(files.list)
+            video, stamps, rate = checked_one_clip(
+                body, clip_list, f"predictions/{name}"
+            )
+            try:
+                write_clip(
+                    files.list,
+                    video,
+                    group=video.stem,
+                    thermistor=None,
+                    timestamps=stamps,
+                    frame_rate=rate,
+                )
+            except ValueError as exc:
+                raise ApiError(400, f"the list is unchanged: {exc}") from None
+            sets.forget(files)
+            state.log.add(
+                "app",
+                f"Added {video.name} to {name} by its files"
+                + (f" on {rate:g} frames per second" if rate is not None else ""),
             )
             prepare = [str(files.list), "--prepare"]
             prepare += ["--frame-dir", str(project.frames_dir)]

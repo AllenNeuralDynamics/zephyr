@@ -55,6 +55,11 @@ export const measureTours = {
       title: "Change the set",
       body: "Edit the set's list of videos as text, or add videos from another folder. Removing a video from the set never deletes its file.",
     },
+    {
+      anchor: "videos-add-data",
+      title: "Add data",
+      body: "One video by its files, whatever its name: the video, then its timestamps file or its frame rate. A rate read from the file is only a suggestion to check.",
+    },
   ],
   snout: [
     {
