@@ -8,7 +8,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { useListEditor } from "@/lib/listDraft";
 import { useNetworkDialog } from "@/lib/network";
 import type { HistoryRow, RunSummary } from "@/lib/types";
-import { TRAIN_EXPERIMENT, TRAIN_LIST } from "@/mocks/train";
+import { TRAIN_EXPERIMENT, TRAIN_LIST, trainMock } from "@/mocks/train";
 import { CHECKPOINT_KEY } from "@/lib/stored";
 import { mockState, server } from "@/test/setup";
 import { useApp } from "@/store";
@@ -211,9 +211,11 @@ describe("Train", () => {
     const sent = bodiesOf("POST", /\/api\/train\/runs$/);
     await openOn("run");
     await screen.findByLabelText("What will run");
-    // A stopped run makes Resume appear; seed 1 is scored, so resuming asks.
+    // A stopped run makes Resume appear; seed 1 is scored, so resuming asks. It stops
+    // on the mock server, so the screen's own refresh of the runs agrees.
+    trainMock.stopRun(2);
     const runs = await (await fetch(`http://localhost/api/train/runs`, { headers: { Authorization: `Bearer ${mockState.token}` } })).json();
-    act(() => useTrain.setState({ runs: (runs as RunSummary[]).map((r) => (r.seed === 2 && !r.smoke ? { ...r, running: false, stopped: true } : r)) }));
+    act(() => useTrain.setState({ runs: runs as RunSummary[] }));
     fireEvent.click(await screen.findByRole("button", { name: "Resume" }, { timeout: 4000 }));
     const ask = await screen.findByRole("dialog", { name: "Resuming also scores 1 finished run again" });
     fireEvent.click(within(ask).getByRole("button", { name: "Resume and score again" }));
