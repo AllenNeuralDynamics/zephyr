@@ -205,7 +205,7 @@ export function Run() {
     <section className="grid h-full min-h-0 grid-rows-[42px_30px_minmax(0,1fr)]">
       <Bar>
         <BarTitle>Train</BarTitle>
-        <div className="w-[220px] min-w-0">
+        <div className="w-[220px] min-w-0" data-tour="run-experiment">
           <Select
             label="Experiment"
             value={name ?? ""}
@@ -243,7 +243,7 @@ export function Run() {
               </Button>
             )}
             <Tooltip content={why} side="bottom">
-              <span tabIndex={blocked && why ? 0 : undefined} className="flex gap-2.5">
+              <span tabIndex={blocked && why ? 0 : undefined} className="flex gap-2.5" data-tour="run-start">
                 <Button
                   disabled={blocked || !!busy}
                   onClick={() => void start("smoke")}
@@ -261,6 +261,7 @@ export function Run() {
       </Bar>
       <div
         aria-label="What will run"
+        data-tour="run-plan"
         className="chrome flex min-w-0 items-center gap-2 overflow-hidden border-b border-line px-3 text-[11.5px] whitespace-nowrap text-dim"
       >
         {experiment && !experiment.error && fold ? (
@@ -297,7 +298,7 @@ export function Run() {
         ) : null}
       </div>
       <div className="grid min-h-0 grid-cols-[208px_minmax(0,1fr)]">
-        <aside className="chrome grid min-h-0 grid-rows-[28px_minmax(0,1fr)] border-r border-line bg-panel">
+        <aside className="chrome grid min-h-0 grid-rows-[28px_minmax(0,1fr)] border-r border-line bg-panel" data-tour="run-runs">
           <div className="flex items-center px-3 text-[11.5px] font-medium text-dim">Runs</div>
           <div className="min-h-0 overflow-y-auto">
             {runs.length ? (
@@ -314,7 +315,7 @@ export function Run() {
           </div>
         </aside>
         <div className="grid min-h-0 grid-rows-[32px_minmax(0,1fr)_26px]">
-          <div role="tablist" aria-label="Run views" className="chrome flex items-end gap-1 border-b border-line px-3">
+          <div role="tablist" aria-label="Run views" data-tour="run-views" className="chrome flex items-end gap-1 border-b border-line px-3">
             {(["curves", "snippets"] as const).map((t) => (
               <button
                 key={t}

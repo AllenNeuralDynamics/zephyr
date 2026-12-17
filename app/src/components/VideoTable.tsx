@@ -51,7 +51,7 @@ export function VideoTable({
   const b = Math.min(set.videos.length, Math.ceil((top + h) / ROW) + 5);
   const head = "px-2 text-[11.5px] text-faint";
   return (
-    <div className="chrome grid min-h-0 grid-rows-[26px_minmax(0,1fr)]">
+    <div className="chrome grid min-h-0 grid-rows-[26px_minmax(0,1fr)]" data-tour="videos-set">
       <div className={cn("grid items-center border-b border-line", COLUMNS)} aria-hidden>
         <span className={head}>Name</span>
         <span className={head}>Path</span>

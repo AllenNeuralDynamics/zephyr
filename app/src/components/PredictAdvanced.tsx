@@ -22,7 +22,7 @@ export function PredictAdvanced() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" className={cn("gap-1", (changed || bad) && "text-accent")} title="Prediction settings">
+        <Button variant="ghost" className={cn("gap-1", (changed || bad) && "text-accent")} title="Prediction settings" data-tour="snout-advanced">
           Advanced
           {(changed || bad) && <i className={cn("h-[6px] w-[6px] rounded-full", bad ? "bg-poor" : "bg-accent")} />}
           <ChevronDown size={13} />

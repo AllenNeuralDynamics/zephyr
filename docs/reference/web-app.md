@@ -266,8 +266,9 @@ A set is a folder of the project, `predictions/<name>/`:
 - A set's name is its folder's: letters, digits, `.`, `_` and `-`, starting and ending
   with a letter or digit, and not a name Windows keeps for a device (`con`, `nul`,
   `com1`…).
-- Its own settings (the five most recent projects, and when each was opened) live in
-  your user settings, never in a project.
+- Its own settings (the five most recent projects, and when each was opened, and which
+  guided tours you have seen) live in your user settings (`%APPDATA%\zephyr\app.json`
+  on Windows, `~/.config/zephyr/app.json` elsewhere), never in a project.
 
 It asks before it:
 
@@ -392,6 +393,19 @@ It asks before it:
 - fills the feature cache, saying how much space it takes and how much the drive has.
 
 It never trains into a folder outside the project's `runs/`.
+
+## Tours and keys
+
+The first time the app opens, a card offers a quick tour. **Take the tour** shows the
+screen's main controls one at a time; after that each screen's tour starts the first
+time you open it. **Skip** turns that off. In a tour, ++right++ / ++left++ (or **Next** /
+**Back**) move, ++escape++ or **Skip tour** ends it; a control not on screen (an empty
+project) is left out.
+
+Replay them from **Help**: **Tour of this screen**, or **Restart all tours** (every
+screen's tour starts again on its next visit). **Help > Keyboard shortcuts**, or `?` on
+any screen (not while typing in a field), lists that screen's keys. Which tours you
+have seen is kept in your user settings, so it survives a restart on another port.
 
 ## Snout keys
 

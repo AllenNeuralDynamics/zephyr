@@ -145,7 +145,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
           </Button>
         )}
         <Tooltip content={busy ? null : why} side="bottom">
-          <span tabIndex={why && !busy ? 0 : undefined}>
+          <span tabIndex={why && !busy ? 0 : undefined} data-tour="train-new-make">
             <Button variant="primary" disabled={!!why || busy} onClick={() => void make()}>
               {busy ? "Reading videos…" : "Make the list"}
             </Button>
@@ -153,8 +153,8 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
         </Tooltip>
       </Bar>
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_300px] gap-3 p-3">
-        <FolderView mode="folder" kinds={LISTED} start={start} onFolder={p.showFolder} autoFocus />
-        <aside aria-label="Found" className="chrome flex min-h-0 flex-col gap-2.5 overflow-hidden rounded-md border border-line bg-panel p-3">
+        <FolderView mode="folder" kinds={LISTED} start={start} onFolder={p.showFolder} autoFocus tour="train-new-folder" />
+        <aside aria-label="Found" data-tour="train-new-found" className="chrome flex min-h-0 flex-col gap-2.5 overflow-hidden rounded-md border border-line bg-panel p-3">
           <div className="grid gap-0.5">
             {p.error ? (
               <span className="text-poor">{p.error}</span>
@@ -226,7 +226,7 @@ export function NewList({ canCancel }: { canCancel: boolean }) {
             </label>
           </div>
 
-          <div className="grid gap-1">
+          <div className="grid gap-1" data-tour="train-new-frame">
             <Tooltip
               content="The size every frame is shrunk to before the crop; Snout can change it later"
               side="left"

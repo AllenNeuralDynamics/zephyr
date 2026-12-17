@@ -37,6 +37,8 @@ type FolderViewProps = {
   kinds?: readonly FileEntry["kind"][];
   autoFocus?: boolean;
   className?: string;
+  /** Its guided-tour anchor (`data-tour`). */
+  tour?: string;
 };
 
 /** Breadcrumb, path field and the entries of one server folder. Used inline and in `FileBrowser`. */
@@ -50,6 +52,7 @@ export function FolderView({
   kinds,
   autoFocus,
   className,
+  tour,
 }: FolderViewProps) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -149,7 +152,7 @@ export function FolderView({
   };
 
   return (
-    <div className={cn("grid min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-2", className)}>
+    <div data-tour={tour} className={cn("grid min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-2", className)}>
       <div className="flex min-w-0 items-center gap-1">
         <Button
           size="icon"

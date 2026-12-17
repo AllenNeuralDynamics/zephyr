@@ -9,6 +9,11 @@ export type Session = {
   recent: Recent[];                         // at most 5, newest first
 };
 export type Recent = { path: string; name: string; opened: string | null };  // ISO time last opened
+export type TourSettings = {                         // the guided tours, in the user's config file
+  offered: boolean;                              // the first-launch offer was answered
+  auto: boolean;                                 // a screen's tour starts on its first visit
+  seen: string[];                                // tours finished or skipped, by screen
+};
 export type LogEntry = {
   seq: number; time: string;                       // ISO, server clock
   source: "app" | "command" | "output";            // what the app did | a command line it ran | a command's own output

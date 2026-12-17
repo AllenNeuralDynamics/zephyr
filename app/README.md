@@ -46,7 +46,9 @@ builds the mock-served app into `dist-mock/` instead (for screenshots).
 ```text
 main.tsx, index.css     entry point; theme tokens as CSS variables
 store.ts                Zustand: session, project, current set and step (both paths), jobs
-stores/                 the Train path's state: lists.ts (open list), labels.ts, train.ts
+stores/                 the Train path's state: lists.ts (open list), labels.ts, train.ts;
+                        tour.ts (the guided tours)
+tours/                  the tours' text per screen, the shortcuts sheet's lines
 lib/types.ts            the API contract's types, verbatim from PLAN.md
 lib/api.ts              one typed function per route; the token; ApiError
 lib/api/                the Train path's routes: lists.ts, labels.ts, train.ts
@@ -59,6 +61,7 @@ components/train-lists/ the Train Videos and Snout screens' parts
 components/labels/      the Labels screen's parts
 components/train/       the Split, Train and Results screens' parts
 components/shell/       AppShell, MenuBar, StepRail, StatusBar, LogDrawer, Bar, SidePanel
+components/tour/        Tour (spotlight and popover), TourHost, ShortcutsSheet
 components/             the Measure screens' parts and what both paths share:
                         FileBrowser, ConfirmDialog, ListEditor, TomlEditor, Tracks,
                         Player, SeekBar, WindowSize, CropView, QualityPanel, ...
@@ -70,3 +73,18 @@ test/setup.ts           vitest setup
 Tests sit beside what they test (`*.test.ts`, `*.test.tsx`).
 
 `lib/types.ts` and the contract in `PLAN.md` change together, with the server.
+
+## Tours
+
+Each screen has a guided tour: `src/tours/start.ts`, `measure.ts` and `train.ts` hold
+the text, one list of stops per screen, each pointing at a `data-tour="…"` attribute
+(or a component's `tour` prop) on an existing element; a stop not on screen is
+skipped. `components/tour/` draws them (`Tour`, `TourHost`, `ShortcutsSheet`);
+`stores/tour.ts` keeps what the server stores (`GET`/`PUT /api/settings/tours`, in the
+user's `app.json`). `src/tours/anchors.test.ts` fails when a stop names an anchor no
+element carries. The `?` sheet's lines are `src/tours/shortcuts.ts`: a key added to a
+screen goes there too.
+
+To see the tours again: **Help > Restart all tours**, or (mock) reload `npm run
+dev:mock`, which starts at a first launch. Against a real server, delete the `"tours"`
+key of `%APPDATA%\zephyr\app.json` (`~/.config/zephyr/app.json` elsewhere).

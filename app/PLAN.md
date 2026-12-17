@@ -98,7 +98,7 @@ panel 268px.
 packages/zephyr/src/zephyr/app/
   __init__.py     the CLI (`main`), `need_app`
   server.py       `create_app(state) -> FastAPI`: auth, static files, routers
-  state.py        `AppState`: project, token, recent projects, `JobManager`, `ActivityLog`
+  state.py        `AppState`: project, token, recent projects, tours (`TourSettings`), `JobManager`, `ActivityLog`
   command.py      `Job`: a `zephyr` command in a local child process
   worker.py       the child process (`python -m`), `COMMANDS`
   jobs.py         `JobManager`: chains of `Job`, log buffer, progress, events
@@ -157,6 +157,16 @@ path).
 The status bar shows the running job's label, a progress bar when it has one, and a
 button opening the log drawer (the log, "Copy command" and "Stop"); right, a dot and
 `session.host`. A failed job turns the label `poor` and opens the drawer.
+
+**Tours.** Each screen has a guided tour (`src/tours/`: a list of stops, each a
+`data-tour` anchor, a title and one to three sentences; a stop not on screen is
+skipped): a dimmed page with a cut-out round the stop's element and a popover (Next,
+Back, Skip tour; arrows, Escape). The first launch shows an offer card in a corner,
+never a takeover: **Take the tour** starts this screen's and then each screen's on its
+first visit, **Skip** turns that off. Help has **Tour of this screen**, **Restart all
+tours** and **Keyboard shortcuts** (also `?`: the screen's keys, `src/tours/shortcuts.ts`).
+What was seen is `TourSettings`, kept by the server in the user's `app.json` (the
+browser's storage changes with the port).
 
 `src/store.ts` holds the session, project, current set and step, and jobs. The Train
 path has three areas, each in its own files: **lists** (Videos, Snout:
@@ -305,6 +315,11 @@ type Session = {
   recent: Recent[];                         // at most 5, newest first
 };
 type Recent = { path: string; name: string; opened: string | null };  // ISO time last opened
+type TourSettings = {                         // the guided tours, in the user's config file
+  offered: boolean;                              // the first-launch offer was answered
+  auto: boolean;                                 // a screen's tour starts on its first visit
+  seen: string[];                                // tours finished or skipped, by screen
+};
 type LogEntry = {
   seq: number; time: string;                       // ISO, server clock
   source: "app" | "command" | "output";            // what the app did | a command line it ran | a command's own output
@@ -568,6 +583,8 @@ type Snippet = { epoch: number; clips: { clip_id: string; time: number[]; truth:
 | `GET /session` | `Session` |
 | `GET /files?path=` | `Listing` of a server folder; no `path`: the user's home. Hidden entries skipped; dirs first, natural order. `video`: `.mp4 .avi .mov .mkv`; `checkpoint`: `.pt` |
 | `POST /project/open {path, create?}` | `ProjectInfo`. Not a project and no `create: true`: `409 reason: "not_a_project"` |
+| `GET /settings/tours` | `TourSettings`: under `"tours"` in the user's config file (the recent projects' `app.json`); missing or unreadable: the defaults (`offered: false, auto: true, seen: []`) |
+| `PUT /settings/tours` (a `TourSettings`) | keep it there, every other key of the file as it was; `TourSettings`. A `seen` entry not a tour name (`^[a-z0-9][a-z0-9-]{0,39}$`, at most 100): `400` |
 | `GET /jobs` | `Job[]`, newest first |
 | `GET /jobs/{id}/log?start=0` | `{lines: string[], next: number}`. A job keeps its first 2000 lines and its last 20000; `start` and `next` count every line logged, dropped ones included, and a `start` before a dropped stretch gets one `… N lines dropped …` line in its place (the events replay the same kept log) |
 | `GET /jobs/{id}/events` | `text/event-stream`: `event: log` (`{line}`), `event: progress` (`{progress}`), `event: state` (`Job`), `event: snippets` (a run's validation snippets); on connect it first replays the log so far as `log` events, then the current `state`; closes after the final state (at once for a job already ended) |

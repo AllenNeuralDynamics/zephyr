@@ -43,7 +43,7 @@ export function VideoList({
     for (const row of rows) if (row.dataset.key === current) row.scrollIntoView({ block: "nearest" });
   }, [current]);
   return (
-    <div ref={list} role="listbox" aria-label="Videos" className="min-h-0 overflow-y-auto border-b border-line py-0.5">
+    <div ref={list} role="listbox" aria-label="Videos" data-tour="labels-videos" className="min-h-0 overflow-y-auto border-b border-line py-0.5">
       {rows.map((v) => {
         const on = v.key === current;
         const changed = v.changed;

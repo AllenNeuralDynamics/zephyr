@@ -21,7 +21,7 @@ export function SessionsTable({
   onSide: (group: string, side: Side | null) => void;
 }) {
   return (
-    <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-md border border-line">
+    <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-md border border-line" data-tour="split-sessions">
       <div className="grid grid-cols-[minmax(0,1fr)_52px_repeat(3,76px)] items-center border-b border-line bg-panel px-2 py-1 text-[11.5px] text-dim">
         <span>Session</span>
         <span className="text-right" title="Clips in use (with a sensor)">

@@ -86,7 +86,7 @@ export function Labels() {
   return (
     <section className="grid h-full min-h-0 grid-rows-[34px_minmax(0,1fr)]" aria-label="Labels">
       <header className="chrome flex min-w-0 items-center gap-2 border-b border-line bg-panel pr-2 pl-1.5">
-        <div role="tablist" aria-label="Labels tabs" className="flex h-full items-end gap-0.5 self-stretch pt-1">
+        <div role="tablist" aria-label="Labels tabs" data-tour="labels-tabs" className="flex h-full items-end gap-0.5 self-stretch pt-1">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -127,7 +127,7 @@ export function Labels() {
         <Button size="sm" variant="ghost" disabled={!labels.modified} title="Drop the unsaved changes: the list as saved" onClick={() => void discard()}>
           Revert
         </Button>
-        <Button size="sm" variant="primary" className="px-3" title="Write the marks, spans and detectors into the clip list (Ctrl+S)" onClick={() => void save()}>
+        <Button size="sm" variant="primary" className="px-3" data-tour="labels-save" title="Write the marks, spans and detectors into the clip list (Ctrl+S)" onClick={() => void save()}>
           Save
         </Button>
       </header>

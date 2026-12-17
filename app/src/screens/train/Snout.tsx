@@ -332,20 +332,22 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
           </Button>
         )}
         {shown && (
-          <>
+          <span className="flex items-center gap-2.5" data-tour="train-snout-size">
             <CropSize set={shown} disabled={busy === "change"} onStep={step} />
             <FrameMenu set={shown} disabled={busy === "change"} onSize={toSize} onDivisor={toDivisor} />
-          </>
+          </span>
         )}
         <Button variant="ghost" aria-pressed={panel} disabled={!row} title="The video's input scale and frame rate" onClick={() => setPanel((o) => !o)}>
           Settings
         </Button>
         <Tooltip content={!done && shown && !byHand ? "Place one by hand first" : null} side="bottom">
-          <span tabIndex={!done && shown && !byHand ? 0 : undefined}>{primary}</span>
+          <span tabIndex={!done && shown && !byHand ? 0 : undefined} data-tour="train-snout-primary">
+            {primary}
+          </span>
         </Tooltip>
       </Bar>
 
-      <div className="chrome flex min-w-0 items-center gap-2 border-b border-line px-3 text-[11.5px]">
+      <div className="chrome flex min-w-0 items-center gap-2 border-b border-line px-3 text-[11.5px]" data-tour="train-snout-tools">
         {row && (
           <>
             <SensorMark sensor={row.sensor} label />
@@ -404,7 +406,7 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
         )}
       </div>
 
-      <div ref={stageRef} className="relative grid min-h-0 place-items-center overflow-hidden bg-stage">
+      <div ref={stageRef} data-tour="train-snout-frame" className="relative grid min-h-0 place-items-center overflow-hidden bg-stage">
         {shown && row && p && (
           <div
             role="img"
@@ -459,6 +461,7 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
         ref={stripRef}
         role="listbox"
         aria-label="Videos"
+        data-tour="train-snout-strip"
         className="chrome flex min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden border-t border-line px-3 [scrollbar-width:thin]"
       >
         {shown?.videos.map((v, i) => {

@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { useLists } from "@/stores/lists";
+import { restartTours, showShortcuts, startTour } from "@/stores/tour";
 import { currentSet, pathOf, resumeStep, useApp } from "@/store";
 
 function Logo({ size = 24 }: { size?: number }) {
@@ -32,13 +33,14 @@ function Logo({ size = 24 }: { size?: number }) {
   );
 }
 
-function Menu({ label, children }: { label: string; children: React.ReactNode }) {
+function Menu({ label, tour, children }: { label: string; tour?: string; children: React.ReactNode }) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="none"
+          data-tour={tour}
           className="h-auto rounded-md border-0 px-2.5 py-1.5 text-[13.5px] data-[state=open]:bg-raise data-[state=open]:text-text"
         >
           {label}
@@ -216,7 +218,13 @@ export function MenuBar({ onOpenProject }: MenuBarProps) {
           </>
         )}
       </Menu>
-      <Menu label="Help">
+      <Menu label="Help" tour="help-menu">
+        <DropdownMenuItem onSelect={() => startTour(useApp.getState().screen)}>Tour of this screen</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => restartTours(useApp.getState().screen)}>Restart all tours</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => showShortcuts(true)} shortcut="?">
+          Keyboard shortcuts
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => setAbout(true)}>About zephyr</DropdownMenuItem>
       </Menu>
       <span className="flex-1" />

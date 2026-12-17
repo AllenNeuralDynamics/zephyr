@@ -34,7 +34,7 @@ export function UseNetwork({ checkpoint }: { checkpoint: string | null }) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="primary" disabled={!checkpoint} title={checkpoint ?? "No best.pt yet"}>
+        <Button variant="primary" disabled={!checkpoint} title={checkpoint ?? "No best.pt yet"} data-tour="results-use">
           Use this network <ChevronDown size={13} />
         </Button>
       </DropdownMenuTrigger>

@@ -97,6 +97,7 @@ export function TrainVideoGrid({ set, checks, selected, onPick, onOpen, onRemove
       ref={box}
       role="list"
       aria-label="Videos in this list"
+      data-tour="train-list-videos"
       className="chrome relative min-h-0 overflow-x-hidden overflow-y-auto"
       onScroll={(e) => setTop(e.currentTarget.scrollTop)}
     >
@@ -248,7 +249,7 @@ export function TrainVideoTable({ set, checks, selected, onPick, onOpen }: Omit<
   const b = Math.min(set.videos.length, Math.ceil((top + h) / ROW) + 5);
   const head = "px-2 text-[11.5px] text-faint";
   return (
-    <div className="chrome grid min-h-0 grid-rows-[26px_minmax(0,1fr)]">
+    <div className="chrome grid min-h-0 grid-rows-[26px_minmax(0,1fr)]" data-tour="train-list-videos">
       <div className={cn("grid items-center border-b border-line", COLUMNS)} aria-hidden>
         <span className={head}>Name</span>
         <span className={head}>Session</span>

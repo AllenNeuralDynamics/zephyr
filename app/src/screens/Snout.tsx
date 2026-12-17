@@ -289,6 +289,7 @@ export function Snout() {
           aria-pressed={panel}
           disabled={!row}
           title="The video's input scale and frame rate"
+          data-tour="snout-settings"
           onClick={() => setPanel((p) => !p)}
         >
           Settings
@@ -298,10 +299,12 @@ export function Snout() {
           content={placed === 0 && set ? "Place one first" : !settingsOk && placed === total ? "Advanced: the onset threshold is between 0 and 1" : null}
           side="bottom"
         >
-          <span tabIndex={(placed === 0 && set) || !settingsOk ? 0 : undefined}>{primary}</span>
+          <span tabIndex={(placed === 0 && set) || !settingsOk ? 0 : undefined} data-tour="snout-primary">
+            {primary}
+          </span>
         </Tooltip>
       </Bar>
-      <div ref={stageRef} className="relative grid min-h-0 place-items-center overflow-hidden bg-stage">
+      <div ref={stageRef} data-tour="snout-frame" className="relative grid min-h-0 place-items-center overflow-hidden bg-stage">
         {set && row && (
           <div
             role="img"
@@ -344,6 +347,7 @@ export function Snout() {
         ref={stripRef}
         role="listbox"
         aria-label="Videos"
+        data-tour="snout-strip"
         className="chrome flex min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden border-t border-line px-3 [scrollbar-width:thin]"
       >
         {set?.videos.map((v, i) => (

@@ -17,7 +17,7 @@ export function RunOptions() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" className={cn("gap-1", changed && "text-accent")} title="Snippets, device and precision of the next run">
+        <Button variant="ghost" className={cn("gap-1", changed && "text-accent")} title="Snippets, device and precision of the next run" data-tour="run-advanced">
           Advanced
           {changed && <i className="h-[6px] w-[6px] rounded-full bg-accent" />}
           <ChevronDown size={13} />

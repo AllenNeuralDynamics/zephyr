@@ -158,12 +158,14 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
           </Button>
         )}
         <Tooltip content={busy ? null : why} side="bottom">
-          <span tabIndex={why && !busy ? 0 : undefined}>{primary}</span>
+          <span tabIndex={why && !busy ? 0 : undefined} data-tour="videos-use">
+            {primary}
+          </span>
         </Tooltip>
       </Bar>
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_272px] gap-3 p-3">
-        <FolderView mode="folder" kinds={LISTED} start={start} onFolder={showFolder} autoFocus />
-        <aside aria-label="Found" className="chrome flex min-h-0 flex-col gap-3 rounded-md border border-line bg-panel p-3">
+        <FolderView mode="folder" kinds={LISTED} start={start} onFolder={showFolder} autoFocus tour="videos-folder" />
+        <aside aria-label="Found" data-tour="videos-found" className="chrome flex min-h-0 flex-col gap-3 rounded-md border border-line bg-panel p-3">
           <div className="grid gap-0.5">
             {preview.error ? (
               <span className="text-poor">{preview.error}</span>
@@ -227,7 +229,7 @@ function ChooseVideos({ canCancel }: { canCancel: boolean }) {
               />
             </label>
           )}
-          <label className="grid gap-1">
+          <label className="grid gap-1" data-tour="videos-network">
             <span className="text-dim">Network</span>
             <CheckpointPicker
               checkpoints={project?.checkpoints ?? []}

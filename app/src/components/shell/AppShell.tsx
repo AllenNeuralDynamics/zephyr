@@ -16,9 +16,11 @@ import { Videos as TrainVideos } from "@/screens/train/Videos";
 import { Videos } from "@/screens/Videos";
 import { Welcome } from "@/screens/Welcome";
 import { useApp } from "@/store";
+import { showShortcuts } from "@/stores/tour";
 import { ConfirmHost } from "../ConfirmDialog";
 import { FileBrowser } from "../FileBrowser";
 import { NetworkDialogs } from "../NetworkDialogs";
+import { TourHost } from "../tour/TourHost";
 import { TooltipProvider } from "../ui/tooltip";
 import { LogDrawer } from "./LogDrawer";
 import { MenuBar } from "./MenuBar";
@@ -133,6 +135,9 @@ export function AppShell() {
       if (e.key === "l" || e.key === "L") {
         const app = useApp.getState();
         app.setLogOpen(!app.logOpen);
+      } else if (e.key === "?") {
+        e.preventDefault();
+        showShortcuts(true);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -161,6 +166,7 @@ export function AppShell() {
       </div>
       <ProjectBrowser open={openFromMenu} onOpenChange={setOpenFromMenu} />
       <ConfirmHost />
+      <TourHost />
     </TooltipProvider>
   );
 }

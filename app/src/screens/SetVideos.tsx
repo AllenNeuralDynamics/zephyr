@@ -218,7 +218,7 @@ export function SetVideos({ setName }: { setName: string }) {
             </span>
           </Tooltip>
         )}
-        <div role="radiogroup" aria-label="Show videos as" className="flex">
+        <div role="radiogroup" aria-label="Show videos as" data-tour="videos-view" className="flex">
           {(
             [
               ["grid", "Thumbnails", LayoutGrid],
@@ -240,12 +240,14 @@ export function SetVideos({ setName }: { setName: string }) {
             </Button>
           ))}
         </div>
-        <Button variant="ghost" onClick={openListEditor} title="The set's list of videos as text">
-          Edit as text
-        </Button>
-        <Button disabled={!set || busy} onClick={() => setAdding(true)}>
-          {busy ? "Adding videos…" : "Add videos"}
-        </Button>
+        <span className="flex items-center gap-2.5" data-tour="videos-edit">
+          <Button variant="ghost" onClick={openListEditor} title="The set's list of videos as text">
+            Edit as text
+          </Button>
+          <Button disabled={!set || busy} onClick={() => setAdding(true)}>
+            {busy ? "Adding videos…" : "Add videos"}
+          </Button>
+        </span>
         <Button
           variant="primary"
           disabled={!set || !set.videos.length}
@@ -333,6 +335,7 @@ function VideoGrid({
       ref={box}
       role="list"
       aria-label="Videos in this set"
+      data-tour="videos-set"
       className="chrome relative min-h-0 overflow-x-hidden overflow-y-auto"
       onScroll={(e) => setTop(e.currentTarget.scrollTop)}
     >

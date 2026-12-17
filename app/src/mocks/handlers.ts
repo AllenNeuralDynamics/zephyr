@@ -1,7 +1,7 @@
 // MSW handlers for every route of the API contract, on made-up in-memory state.
 // Enabled in the browser by `VITE_MOCK=1` (`npm run dev:mock`); reused by the tests.
 import { http, HttpResponse, type PathParams, sse } from "msw";
-import type { FileEntry, Job, LogEntry, MeasureSet, ProjectInfo, Outside, Quality, Recent, Snippet, Trace, VideoRow, Windows } from "@/lib/types";
+import type { FileEntry, Job, LogEntry, MeasureSet, ProjectInfo, Outside, Quality, Recent, Snippet, TourSettings, Trace, VideoRow, Windows } from "@/lib/types";
 import { HOME, makeHistory, makeJob, makeProject, makeRecent, makeSession, makeSet, makeTree, type Node } from "./data";
 import { measureHandlers } from "./measure";
 import { trainHandlers } from "./train";
@@ -124,6 +124,8 @@ export class MockState {
   ]);
   /** `Session.recent`, newest first (at most 5). */
   recent: Recent[] = makeRecent();
+  /** The guided tours' state (`GET /settings/tours`): a first launch. */
+  tours: TourSettings = { offered: false, auto: true, seen: [] };
   /** The app's log (the last 5000 entries, as the server) and who follows it. */
   log: LogEntry[] = [];
   logListeners = new Set<(entry: LogEntry) => void>();
@@ -307,6 +309,19 @@ export function createHandlers(state = new MockState()) {
     ...measureHandlers(state),
     ...trainHandlers(state),
     http.get(`${API}/session`, guard(() => HttpResponse.json(makeSession(state.project, state.recent)))),
+
+    http.get(`${API}/settings/tours`, guard(() => HttpResponse.json(state.tours))),
+    http.put(
+      `${API}/settings/tours`,
+      guard(async ({ request }) => {
+        const body = (await request.json()) as Partial<TourSettings>;
+        const seen = body.seen ?? [];
+        if (!Array.isArray(seen) || seen.length > 100 || !seen.every((s) => typeof s === "string" && /^[a-z0-9][a-z0-9-]{0,39}$/.test(s)))
+          return err(400, "seen: not a tour name");
+        state.tours = { offered: !!body.offered, auto: body.auto ?? true, seen };
+        return HttpResponse.json(state.tours);
+      }),
+    ),
 
     http.get(
       `${API}/log`,

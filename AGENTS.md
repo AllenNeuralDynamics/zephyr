@@ -41,6 +41,9 @@ models; this file only says what must not be done.
   answers `409` with a `reason`, the UI asks, then repeats the call with the confirming
   field.
 - Quality control never shows a verdict ("reliable", "pass", "fail"): scores only.
+- A key added to a screen goes into `app/src/tours/shortcuts.ts`; a tour stop points
+  at a `data-tour` anchor that exists (`tours/anchors.test.ts`). What the user has seen
+  is kept by the server (`/api/settings/tours`), never in the browser's storage.
 - `app/PLAN.md`'s API contract and `app/src/lib/types.ts` never change one without the
   other.
 - Never commit the build output (`packages/zephyr/src/zephyr/app/static/`).

@@ -196,7 +196,7 @@ function Left({ labels, model }: { labels: Labels; model: TraceModel | null }) {
   return (
     <div className="chrome grid min-h-0 grid-rows-[minmax(72px,26%)_auto_minmax(0,1fr)_auto] border-r border-line">
       <VideoList videos={labels.videos} order={walkOrder(labels.videos, sorted)} current={videoKey} onOpen={(k) => void openVideo(k)} />
-      <div role="tablist" aria-label="Events and spans" className="flex gap-0.5 border-b border-line px-2 pt-1.5">
+      <div role="tablist" aria-label="Events and spans" data-tour="labels-spans" className="flex gap-0.5 border-b border-line px-2 pt-1.5">
         {tab("events", "Events")}
         {tab("spans", spanCount ? `Spans (${spanCount})` : "Spans")}
       </div>
@@ -217,7 +217,7 @@ function Left({ labels, model }: { labels: Labels; model: TraceModel | null }) {
         )}
       </div>
       <div className="grid gap-1 border-t border-line px-2 py-1.5">
-        <div className="grid grid-cols-4 gap-1" role="group" aria-label="This video">
+        <div className="grid grid-cols-4 gap-1" role="group" aria-label="This video" data-tour="labels-mark">
           {SELECTIONS.map((s) => (
             <Button
               key={String(s)}
@@ -275,7 +275,7 @@ function Right({ labels }: { labels: Labels }) {
           Reset band to 2-15 Hz
         </Button>
       </div>
-      <div className="px-2 pt-1.5 pb-2" title="A parameter changed runs the detector on this video at once">
+      <div className="px-2 pt-1.5 pb-2" data-tour="labels-detector" title="A parameter changed runs the detector on this video at once">
         <DetectorCard schemas={labels.detectors} card={card} onCard={onCard} onEnter={() => detector && applyToClip(detector)}>
           <Button
             variant="primary"
@@ -319,7 +319,7 @@ export function Editor({ labels }: { labels: Labels }) {
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)_36px]">
         <Counts />
         <Controls model={model} />
-        <div className="relative min-h-0 min-w-0">
+        <div className="relative min-h-0 min-w-0" data-tour="labels-tracks">
           {model && overview && name && videoKey ? (
             <LabelTracks
               key={videoKey}

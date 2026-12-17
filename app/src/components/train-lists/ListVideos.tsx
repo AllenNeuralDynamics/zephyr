@@ -265,10 +265,10 @@ export function ListVideos({ name }: { name: string }) {
         <Button size="icon" variant="ghost" aria-label="Reload" title="Read the list again, as saved on the server" onClick={() => void reload()}>
           <RotateCw size={14} />
         </Button>
-        <Button variant="ghost" onClick={toEdit} title="The list as text">
+        <Button variant="ghost" onClick={toEdit} title="The list as text" data-tour="train-list-edit">
           Edit as text
         </Button>
-        <Button disabled={!set || !!busy} onClick={() => void check()} title="Read every file the list names and say what training would refuse (clips check)">
+        <Button data-tour="train-list-check" disabled={!set || !!busy} onClick={() => void check()} title="Read every file the list names and say what training would refuse (clips check)">
           {busy === "check" ? "Checking…" : "Check files"}
         </Button>
         <Button disabled={!set || !!busy} onClick={() => setAdding(true)}>

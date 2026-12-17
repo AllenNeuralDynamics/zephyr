@@ -16,6 +16,7 @@ import type {
   ProjectInfo,
   Quality,
   Session,
+  TourSettings,
   Trace,
   VideoRow,
   Windows,
@@ -126,6 +127,12 @@ export const listFiles = (path?: string) => request<Listing>("GET", "/files", { 
 
 export const openProject = (path: string, create?: boolean) =>
   request<ProjectInfo>("POST", "/project/open", { body: create ? { path, create } : { path } });
+
+// Settings (the user's config file on the server: the browser's storage changes with the port)
+
+export const getTourSettings = () => request<TourSettings>("GET", "/settings/tours");
+
+export const putTourSettings = (tours: TourSettings) => request<TourSettings>("PUT", "/settings/tours", { body: tours });
 
 // Jobs
 

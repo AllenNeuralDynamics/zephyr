@@ -16,12 +16,15 @@ export function SeekBar({
   overview,
   windows,
   paint,
+  tour,
 }: {
   model: TraceModel;
   overview: Pick<Trace, "t" | "lo" | "hi">;
   windows: Windows | null;
   /** Draws more on the static layer (the bar is `w` by `h` CSS px, the video `duration` s long). */
   paint?: (g: CanvasRenderingContext2D, w: number, h: number, duration: number) => void;
+  /** Its guided-tour anchor (`data-tour`). */
+  tour?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -182,6 +185,7 @@ export function SeekBar({
       role="slider"
       tabIndex={0}
       aria-label="Visible window"
+      data-tour={tour}
       aria-valuemin={0}
       aria-valuemax={Math.round(model.duration)}
       aria-valuenow={0}

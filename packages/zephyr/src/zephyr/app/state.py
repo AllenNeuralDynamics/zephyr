@@ -1,16 +1,21 @@
 """What one server holds: the open project, the session token, the recent projects,
 the :class:`~.jobs.JobManager` and the :class:`~.log.ActivityLog`.
 
-Recent projects live in the user's config folder (:func:`config_path`), never in a
-project. :class:`ApiError` is how a route answers a 4xx with a ``reason``.
+Recent projects and the guided tours' state (:class:`TourSettings`) live in the user's
+config folder (:func:`config_path`), never in a project. :class:`ApiError` is how a
+route answers a 4xx with a ``reason``.
 """
 
 import json
 import os
 import sys
+import threading
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
 from ..config import ClipList, load
 from .jobs import JobManager
@@ -57,6 +62,41 @@ def config_path() -> Path:
     else:
         base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
     return Path(base) / "zephyr" / "app.json"
+
+
+TOUR_ID = r"^[a-z0-9][a-z0-9-]{0,39}$"
+"""A tour's name: a screen's (``welcome``, ``review``, ``train-snout``…)."""
+
+
+class TourSettings(BaseModel):
+    """The app's guided tours, kept under ``"tours"`` in :func:`config_path`'s file (the
+    browser's storage would be lost with each port). The defaults are a first launch."""
+
+    offered: bool = False
+    """The first-launch offer was answered (Take the tour or Skip)."""
+    auto: bool = True
+    """A screen's tour starts by itself on its first visit (Skip on the offer: off)."""
+    seen: list[Annotated[str, StringConstraints(pattern=TOUR_ID)]] = Field(
+        default_factory=list, max_length=100
+    )
+    """Tours finished or skipped: they do not start by themselves again."""
+
+
+def read_config(path: Path) -> dict:
+    """The settings file's JSON object; ``{}`` when it is missing or not one."""
+    try:
+        saved = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return saved if isinstance(saved, dict) else {}
+
+
+def read_tours(path: Path) -> TourSettings:
+    """The tours' state in *path*; the defaults when it is missing or unreadable."""
+    try:
+        return TourSettings.model_validate(read_config(path).get("tours", {}))
+    except (ValidationError, ValueError, TypeError):
+        return TourSettings()
 
 
 def posix(path: Path) -> str:
@@ -124,6 +164,9 @@ class AppState:
     jobs: JobManager = field(default_factory=JobManager)
     recent_file: Path = field(default_factory=config_path)
     log: ActivityLog = field(default_factory=ActivityLog)
+    _config_lock: threading.Lock = field(
+        default_factory=threading.Lock, init=False, repr=False
+    )
 
     def __post_init__(self) -> None:
         if self.jobs.activity is None:
@@ -168,15 +211,27 @@ class AppState:
             "opened": datetime.now(UTC).isoformat(),
         }
         recent = [entry] + [r for r in self._saved() if r["path"] != entry["path"]]
-        try:
-            saved = json.loads(self.recent_file.read_text(encoding="utf-8"))
-            if not isinstance(saved, dict):
-                saved = {}
-        except (OSError, ValueError):
-            saved = {}
-        saved["recent"] = recent[:RECENT]
-        try:
-            self.recent_file.parent.mkdir(parents=True, exist_ok=True)
-            self.recent_file.write_text(json.dumps(saved, indent=2), encoding="utf-8")
-        except OSError:
-            pass  # a read-only home: the app works, it only forgets
+        self._write_key("recent", recent[:RECENT])
+
+    def tours(self) -> TourSettings:
+        """The guided tours' state (the defaults when the file is missing or corrupt)."""
+        return read_tours(self.recent_file)
+
+    def save_tours(self, tours: TourSettings) -> TourSettings:
+        """Keep *tours* in the settings file, its other keys as they were."""
+        self._write_key("tours", tours.model_dump())
+        return tours
+
+    def _write_key(self, key: str, value) -> None:
+        """Set one key of the settings file, keeping the others (a corrupt file starts
+        again empty)."""
+        with self._config_lock:
+            saved = read_config(self.recent_file)
+            saved[key] = value
+            try:
+                self.recent_file.parent.mkdir(parents=True, exist_ok=True)
+                self.recent_file.write_text(
+                    json.dumps(saved, indent=2), encoding="utf-8"
+                )
+            except OSError:
+                pass  # a read-only home: the app works, it only forgets

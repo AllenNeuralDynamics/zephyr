@@ -6,18 +6,21 @@ import { createHandlers, MockState } from "@/mocks/handlers";
 import { useApp } from "@/store";
 import { useLabels } from "@/stores/labels";
 import { useLists } from "@/stores/lists";
+import { useTour } from "@/stores/tour";
 import { useTrain } from "@/stores/train";
 
 export let mockState = new MockState();
 export const server = setupServer();
 
 const initial = useApp.getState();
-const initialStores = [useLists, useLabels, useTrain].map((store) => [store, store.getState()] as const);
+const initialStores = [useLists, useLabels, useTrain, useTour].map((store) => [store, store.getState()] as const);
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
 beforeEach(() => {
   mockState = new MockState();
+  // Past the first launch, the tours not starting by themselves (Tour.test.tsx turns them on).
+  mockState.tours = { offered: true, auto: false, seen: [] };
   server.resetHandlers(...createHandlers(mockState));
   setToken(mockState.token);
   localStorage.clear();

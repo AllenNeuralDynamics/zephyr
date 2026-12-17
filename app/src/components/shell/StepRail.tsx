@@ -14,7 +14,7 @@ const PATHS: { id: Path; label: string }[] = [
 /** A quiet two-way switch above the steps: the path the rail shows. */
 function PathSwitch({ path }: { path: Path }) {
   return (
-    <div role="tablist" aria-label="Measure or train" className="mb-1.5 flex gap-0.5 rounded-md bg-bg p-0.5">
+    <div role="tablist" aria-label="Measure or train" data-tour="path-switch" className="mb-1.5 flex gap-0.5 rounded-md bg-bg p-0.5">
       {PATHS.map((p) => (
         <button
           key={p.id}
@@ -61,7 +61,7 @@ export function StepRail() {
   const open = path === "train" ? (train.open as Record<string, boolean>) : measureOpen;
 
   return (
-    <nav aria-label="Steps" className="chrome flex w-[144px] flex-col gap-0.5 border-r border-line bg-panel px-2 py-2.5">
+    <nav aria-label="Steps" data-tour="steps" className="chrome flex w-[144px] flex-col gap-0.5 border-r border-line bg-panel px-2 py-2.5">
       <PathSwitch path={path} />
       {steps.map((step, i) => {
         const mark = marks[step.id];

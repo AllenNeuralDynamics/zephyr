@@ -176,7 +176,7 @@ export function Split() {
         )}
         <span className="flex-1" />
         <Tooltip content={why} side="bottom">
-          <span tabIndex={blocked && why ? 0 : undefined}>
+          <span tabIndex={blocked && why ? 0 : undefined} data-tour="split-write">
             <Button variant="primary" disabled={blocked} onClick={() => void write()}>
               {busy === "write" ? "Writing…" : "Write experiment"}
             </Button>
@@ -193,7 +193,7 @@ export function Split() {
             </p>
           ) : (
             <>
-              <div className="grid grid-cols-[minmax(160px,240px)_minmax(90px,140px)] items-start gap-3">
+              <div className="grid grid-cols-[minmax(160px,240px)_minmax(90px,140px)] items-start gap-3" data-tour="split-name">
                 <Field label="Name" problem={form.name ? nameProblem : null}>
                   <Input
                     className="mono"
@@ -216,7 +216,7 @@ export function Split() {
                   />
                 </Field>
               </div>
-              <div className="flex flex-wrap items-end gap-2">
+              <div className="flex flex-wrap items-end gap-2" data-tour="split-shares">
                 {(["Train", "Validation", "Test"] as const).map((label, k) => (
                   <Field key={label} label={`${label} %`} className="w-[78px]">
                     <NumberInput
@@ -256,7 +256,7 @@ export function Split() {
                 )}
               </div>
               <SessionsTable form={form} groups={groups} onSide={(g, side) => setForm({ sides: { ...form.sides, [g]: side } })} />
-              <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] items-start gap-2">
+              <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] items-start gap-2" data-tour="split-training">
                 <Field label="Epochs" problem={problems.epochs}>
                   <NumberInput
                     label="Epochs"
@@ -308,7 +308,7 @@ export function Split() {
             </>
           )}
         </div>
-        <aside aria-label="Experiments" className="chrome grid min-h-0 grid-rows-[34px_minmax(0,1fr)_auto] border-l border-line bg-panel">
+        <aside aria-label="Experiments" data-tour="split-experiments" className="chrome grid min-h-0 grid-rows-[34px_minmax(0,1fr)_auto] border-l border-line bg-panel">
           <div className="flex items-center px-3 text-[11.5px] font-medium text-dim">Experiments</div>
           <div className="min-h-0 overflow-y-auto">
             {experiments === null ? (

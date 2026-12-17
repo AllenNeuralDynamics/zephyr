@@ -31,7 +31,7 @@ from .labels import labels_router
 from .lists import Lists, lists_router
 from .measure import measure_router
 from .project import Project
-from .state import ApiError, AppState, project_info
+from .state import ApiError, AppState, TourSettings, project_info
 from .train import train_router
 
 STATIC = Path(__file__).parent / "static"
@@ -126,6 +126,14 @@ def api_router(state: AppState) -> APIRouter:
         except OSError as exc:
             raise ApiError(400, f"cannot open {path.as_posix()}: {exc}") from exc
         return project_info(project)
+
+    @router.get("/settings/tours")
+    def get_tours() -> dict:
+        return state.tours().model_dump()
+
+    @router.put("/settings/tours")
+    def put_tours(body: TourSettings) -> dict:
+        return state.save_tours(body).model_dump()
 
     @router.get("/jobs")
     def get_jobs() -> list[dict]:

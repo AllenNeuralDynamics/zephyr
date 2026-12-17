@@ -245,6 +245,7 @@ export function Review() {
           {stem ?? "Breathing"}
         </h2>
         <span className="flex-1" />
+        <span className="flex items-center gap-2.5" data-tour="review-chips">
         <Chips label="Tracks shown" chips={trackChips} onToggle={toggle} />
         <Chips
           label="Inhale marks"
@@ -261,10 +262,11 @@ export function Review() {
             },
           ]}
         />
-        <Button aria-pressed={panel} title="Compare with videos with a known answer (Q)" onClick={() => setPanel(!panel)} disabled={!stem}>
+        </span>
+        <Button data-tour="review-compare" aria-pressed={panel} title="Compare with videos with a known answer (Q)" onClick={() => setPanel(!panel)} disabled={!stem}>
           Compare
         </Button>
-        <Button onClick={() => setOutputsOpen(true)} disabled={!setName} title="The files written for this set, on the server">
+        <Button data-tour="review-outputs" onClick={() => setOutputsOpen(true)} disabled={!setName} title="The files written for this set, on the server">
           See output folder
         </Button>
         <Button variant="primary" onClick={exportZip} disabled={!current || videos.length === 0} title="Download the predictions">
@@ -307,7 +309,7 @@ export function Review() {
             />
           </div>
           <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_46px]">
-            <div className="relative min-h-0 min-w-0">
+            <div className="relative min-h-0 min-w-0" data-tour="review-tracks">
               {traceError ? (
                 <div className="chrome grid h-full place-items-center text-poor">{traceError}</div>
               ) : model && overview && setName && stem ? (
@@ -336,8 +338,14 @@ export function Review() {
               >
                 {playing ? <Pause size={14} /> : <Play size={14} />}
               </Button>
-              {model && overview ? <SeekBar key={`seek-${stem}`} model={model} overview={overview} windows={shownWindows} /> : <span />}
-              {model ? <WindowSize key={`length-${stem}`} model={model} /> : <span />}
+              {model && overview ? <SeekBar key={`seek-${stem}`} model={model} overview={overview} windows={shownWindows} tour="review-overview" /> : <span />}
+              {model ? (
+                <span className="flex" data-tour="review-window">
+                  <WindowSize key={`length-${stem}`} model={model} />
+                </span>
+              ) : (
+                <span />
+              )}
               <ClockText model={model} />
             </div>
           </div>

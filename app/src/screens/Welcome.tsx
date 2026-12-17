@@ -32,18 +32,22 @@ function Choice({
   sub,
   onClick,
   disabled,
+  tour,
 }: {
   icon: React.ReactNode;
   title: string;
   sub: string;
   onClick?: () => void;
   disabled?: boolean;
+  /** Its guided-tour anchor (`data-tour`). */
+  tour?: string;
 }) {
   const compact = useContext(Compact);
   return (
     <button
       type="button"
       data-entry={disabled ? undefined : ""}
+      data-tour={tour}
       onClick={onClick}
       disabled={disabled}
       className={`${choice} ${compact ? "py-2" : "py-3"} enabled:hover:border-accent disabled:opacity-55`}
@@ -134,6 +138,7 @@ export function Welcome({ onChooseProject, onNewProject }: WelcomeProps) {
           </h1>
           <Choice
             icon={<Icon d="M1 10c3 0 3-8 6-8s3 16 6 16 3-12 6-12 3 4 6 4" />}
+            tour="start-measure"
             title="Measure breathing in my videos"
             sub="Uses a network you already have"
             onClick={() => (project ? go(resumeStep(currentSet(useApp.getState()))) : onChooseProject())}
@@ -141,6 +146,7 @@ export function Welcome({ onChooseProject, onNewProject }: WelcomeProps) {
           {onNewProject && (
             <Choice
               icon={<Icon d="M3 6h7l2 2h11v9H3zM13 10v5M10.5 12.5h5" stroke="var(--dim)" />}
+              tour="start-new"
               title="New inference project…"
               sub="A folder, a network, then the videos"
               onClick={onNewProject}
@@ -148,6 +154,7 @@ export function Welcome({ onChooseProject, onNewProject }: WelcomeProps) {
           )}
           <Choice
             icon={<Icon d="M2 17 9 10l5 4 10-11" stroke="var(--dim)" />}
+            tour="start-train"
             title="Train a network on my setup"
             sub="Needs recordings with a breathing sensor"
             onClick={() => (project ? enterTrain() : onChooseProject("train"))}
@@ -156,6 +163,7 @@ export function Welcome({ onChooseProject, onNewProject }: WelcomeProps) {
             <div
               role="group"
               aria-label="Resume a project"
+              data-tour="start-recent"
               className="overflow-hidden rounded-lg border border-line bg-panel"
             >
               <div className={`flex items-center gap-3 px-3.5 text-[13.5px] ${compact ? "py-2" : "py-3"}`}>
@@ -169,6 +177,7 @@ export function Welcome({ onChooseProject, onNewProject }: WelcomeProps) {
           )}
           <Choice
             icon={<Icon d="M3 6h7l2 2h11v9H3z" stroke="var(--dim)" />}
+            tour="start-open"
             title="Open a project…"
             sub="Choose its folder"
             onClick={() => onChooseProject()}

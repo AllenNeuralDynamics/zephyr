@@ -175,6 +175,7 @@ export function Results() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
+              data-tour="results-score"
               disabled={!ownRun || !run?.trained || busy}
               title={!ownRun ? "A run from elsewhere is read, never written to" : !run?.trained ? "No best.pt yet" : "Score best.pt again, or on another list"}
             >
@@ -199,7 +200,7 @@ export function Results() {
         <UseNetwork checkpoint={run?.checkpoint ?? null} />
       </Bar>
       <div className="grid min-h-0 grid-cols-[236px_minmax(0,1fr)]">
-        <aside className="chrome grid min-h-0 grid-rows-[28px_minmax(0,1fr)_auto] border-r border-line bg-panel">
+        <aside className="chrome grid min-h-0 grid-rows-[28px_minmax(0,1fr)_auto] border-r border-line bg-panel" data-tour="results-runs">
           <div className="flex items-center px-3 text-[11.5px] font-medium text-dim">Runs</div>
           <div className="min-h-0 overflow-y-auto">
             {groups.map(([title, group, short]) =>
@@ -228,7 +229,7 @@ export function Results() {
         </aside>
         <div className="grid min-h-0 grid-rows-[32px_minmax(0,1fr)]">
           <div className="chrome flex items-end gap-1 border-b border-line px-3">
-            <div role="tablist" aria-label="Result views" className="flex items-end gap-1">
+            <div role="tablist" aria-label="Result views" data-tour="results-views" className="flex items-end gap-1">
               {(
                 [
                   ["groups", "Test groups"],
