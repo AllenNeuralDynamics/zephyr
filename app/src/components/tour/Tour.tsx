@@ -22,7 +22,7 @@ const WIDTH = 300;
 export type TourEnd = "done" | "skipped" | "empty";
 
 /** The element a stop points at, when it is on screen (laid out with a size). */
-export function anchorOf(name: string): HTMLElement | null {
+function anchorOf(name: string): HTMLElement | null {
   const el = document.querySelector<HTMLElement>(`[data-tour="${name}"]`);
   if (!el) return null;
   const r = el.getBoundingClientRect();
