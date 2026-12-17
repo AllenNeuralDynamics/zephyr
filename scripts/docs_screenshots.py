@@ -1,7 +1,9 @@
 """Take the documentation's screenshots (docs/assets/screens/) from the served app.
 
-Makes a small synthetic project (videos of a breathing snout with a thermistor, the
-names the default ``[derive]`` expects), trains a tiny network on it on the CPU, starts
+Makes a small synthetic project (videos of a breathing snout with a thermistor, named
+as in the tutorial: ``recordings/mouse01_session1.mp4`` beside
+``mouse01_session1_timestamps.parquet`` and ``mouse01_session1_thermistor.parquet``,
+mapped by a ``[derive]`` table), trains a tiny network on it on the CPU, starts
 ``zephyr app --no-browser`` on a free port and drives it in a headless browser
 (Playwright), saving one picture per step of both paths at a fixed viewport. Needs
 ffmpeg, the built front end (``cd app && npm ci && npm run build``) and the ``app``
@@ -10,6 +12,9 @@ extra and ``docs`` group:
     uv sync --all-packages --extra cpu --extra app --group docs
     uv run playwright install chromium
     uv run python scripts/docs_screenshots.py [--workdir DIR] [--out DIR]
+
+The New clip list shot shows the recordings folder's path, so give ``--workdir`` a
+short neutral path (``C:/zephyr-docs``, ``/tmp/zephyr-docs``) rather than your home.
 
 The tours are marked seen (the server's settings live in a folder of the workdir, never
 the user's), so no card covers a shot. Takes a few minutes.
@@ -43,10 +48,23 @@ SIZE = (160, 120)
 CROP = 48
 """The crop's side, in pixels."""
 SNOUTS = {1: (70, 58), 2: (88, 62), 3: (80, 52), 4: (74, 66), 5: (92, 56), 6: (84, 60)}
-"""Where each labelled session's snout is (x, y): the animal sits a little differently
-each time. Sessions 1-4 train, 5 stops training early, 6 is the test."""
+"""Where each labelled mouse's snout is (x, y), one session each: the animal sits a
+little differently each time. Mice 1-4 train, 5 stops training early, 6 is the test."""
 NEW = {7: (78, 54), 8: (90, 64)}
-"""The new animals' snouts: videos and timestamps only, measured with the network."""
+"""The new mice's snouts: videos and timestamps only, measured with the network."""
+DERIVE = {
+    "pattern": "(?P<group>.+)",
+    "timestamps": "{stem}_timestamps.parquet",
+    "thermistor": "{stem}_thermistor.parquet",
+}
+"""How the tutorial's file names map to each video's files; the whole name is the
+session."""
+
+
+def stem(mouse: int) -> str:
+    return f"mouse{mouse:02d}_session1"
+
+
 TOURS = {"offered": True, "auto": False, "seen": []}
 EXPERIMENT = """seeds = [1]
 output_dir = "../runs/example"
@@ -59,12 +77,12 @@ num_workers = 0
 name = "fold"
 [[fold.train]]
 clips = "../clips.toml"
-groups = ["1", "2", "3", "4"]
+groups = ["mouse01_session1", "mouse02_session1", "mouse03_session1", "mouse04_session1"]
 [fold.val]
 clips = "../clips.toml"
-groups = ["5"]
+groups = ["mouse05_session1"]
 [fold.test]
-held_out = { clips = "../clips.toml", groups = ["6"] }
+held_out = { clips = "../clips.toml", groups = ["mouse06_session1"] }
 
 [fold.train_params]
 epochs = 5
@@ -134,14 +152,14 @@ def make_clip(folder: Path, group: int, snout: tuple[int, int], sensor: bool) ->
     move = (35 * nose - 30 * nostrils)[None] * inhale[:, None, None]
     noise = rng.normal(0, 2, (len(times), height, width))
     frames = np.clip(base[None] + move + noise, 0, 255).astype(np.uint8)
-    stem = f"video_face_{group}_part_1"
-    write_video(folder / f"{stem}.mp4", frames)
-    pd.DataFrame({"Time": times}).to_parquet(folder / f"{stem}.parquet")
+    name = stem(group)
+    write_video(folder / f"{name}.mp4", frames)
+    pd.DataFrame({"Time": times}).to_parquet(folder / f"{name}_timestamps.parquet")
     if sensor:
         keep = slice(None, None, 2)  # 500 Hz
         signal = 500 + 100 * np.sin(phase[keep]) + rng.normal(0, 4, phase[keep].shape)
         pd.DataFrame({"Time": 100.0 + t[keep], "Signal": signal}).to_parquet(
-            folder / f"thermistor_{group}_part_1.parquet"
+            folder / f"{name}_thermistor.parquet"
         )
 
 
@@ -155,15 +173,15 @@ def make_project(work: Path) -> Path:
     for group, snout in SNOUTS.items():
         make_clip(work / "recordings", group, snout, sensor=True)
     for group, snout in NEW.items():
-        make_clip(work / "new-animals", group, snout, sensor=False)
+        make_clip(work / "new-videos", group, snout, sensor=False)
     root = work / "mouse-breathing"
     (root / "experiments").mkdir(parents=True)
-    lines = [f"[preprocess]\ntarget_size = {list(SIZE)}\n"]
+    derive = "".join(f"{k} = {json.dumps(v)}\n" for k, v in DERIVE.items())
+    lines = [f"[preprocess]\ntarget_size = {list(SIZE)}\n", f"[derive]\n{derive}"]
     for group, (x, y) in SNOUTS.items():
         box = [x - CROP // 2, y - CROP // 2, CROP, CROP]
         lines.append(
-            f'[[clip]]\nvideo = "../recordings/video_face_{group}_part_1.mp4"\n'
-            f"box = {box}\n"
+            f'[[clip]]\nvideo = "../recordings/{stem(group)}.mp4"\nbox = {box}\n'
         )
     (root / "clips.toml").write_text("\n".join(lines))
     (root / "experiments" / "example.toml").write_text(EXPERIMENT)
@@ -236,29 +254,30 @@ class Server:
 
 
 def make_set(server: Server, root: Path, work: Path) -> None:
-    """A Measure set of the new animals with the run's network, one crop placed by
-    hand, the other by Auto, predicted with quality control."""
+    """A Measure set of the new mice's videos with the run's network, one crop placed
+    by hand, the other by Auto, predicted with quality control."""
     best = next((root / "runs").rglob("best.pt")).as_posix()
     body = {
-        "name": "new-animals",
-        "folder": (work / "new-animals").as_posix(),
+        "name": "new-videos",
+        "folder": (work / "new-videos").as_posix(),
+        "timestamps": DERIVE["timestamps"],
         "checkpoint": best,
     }
     server.follow(server.call("POST", "measure/sets", body))
-    first = server.call("GET", "measure/sets/new-animals")["videos"][0]
+    first = server.call("GET", "measure/sets/new-videos")["videos"][0]
     x, y = NEW[7]
     server.call(
-        "PUT", f"measure/sets/new-animals/boxes/{first['key']}", {"cx": x, "cy": y}
+        "PUT", f"measure/sets/new-videos/boxes/{first['key']}", {"cx": x, "cy": y}
     )
-    server.call("POST", "measure/sets/new-animals/boxes/auto")
+    server.call("POST", "measure/sets/new-videos/boxes/auto")
     answers = {
         "predictions_exist": {"restart": True},
         "cache_space": {"confirm_cache": True},
     }
-    server.follow(server.confirmed("measure/sets/new-animals/predict", answers))
+    server.follow(server.confirmed("measure/sets/new-videos/predict", answers))
 
 
-def shoot(server: Server, out: Path) -> list[str]:
+def shoot(server: Server, out: Path, recordings: Path) -> list[str]:
     from playwright.sync_api import sync_playwright
 
     shots = []
@@ -307,6 +326,24 @@ def shoot(server: Server, out: Path) -> list[str]:
                 page.get_by_placeholder(re.compile("held-out")).fill("first-network")
                 page.get_by_role("button", name="Draw").click()
             grab(name, 3.0)
+
+        # A new clip list of the recordings folder, its file names given.
+        page.get_by_role("button", name=re.compile("^mouse-breathing")).click()
+        page.get_by_role("menuitem", name=re.compile("New clip list")).click()
+        path = page.get_by_label("Path", exact=True)
+        path.fill(recordings.as_posix())
+        path.press("Enter")
+        page.get_by_text(re.compile("not match the pattern")).first.wait_for()
+        if not page.get_by_label("Name pattern").is_visible():
+            page.get_by_role("button", name="Other file names").click()
+        for label, key in (
+            ("Name pattern", "pattern"),
+            ("Timestamps", "timestamps"),
+            ("Breathing file", "thermistor"),
+        ):
+            page.get_by_label(label, exact=True).fill(DERIVE[key])
+        page.get_by_text("every video has a sensor file").wait_for()
+        grab("train-new-list", 3.0)
         browser.close()
     return shots
 
@@ -322,7 +359,7 @@ def main() -> None:
     try:
         server.call("PUT", "settings/tours", TOURS)
         make_set(server, root, work)
-        shots = shoot(server, args.out)
+        shots = shoot(server, args.out, work / "recordings")
     finally:
         server.stop()
     print(f"{len(shots)} screens in {args.out} (project: {root})")
