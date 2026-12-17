@@ -41,7 +41,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Install python dependencies
-        run: uv sync --python ${{ matrix.python-version }} --all-packages --extra cpu --extra app
+        run: uv sync --python ${{ matrix.python-version }} --extra cpu --extra app
 
       - name: Run ruff format
         run: uv run ruff format --check
@@ -53,7 +53,7 @@ jobs:
         run: uv run pytest
 
       - name: Build packages
-        run: uv build --all-packages
+        run: uv build
 
       - name: Check for uncommitted changes
         shell: bash
@@ -83,7 +83,7 @@ jobs:
       - run: npm run build
 
   # The served app's front end (app/) type-checks, passes its tests and builds; its build
-  # goes into packages/zephyr/src/zephyr/app/static/, which the release wheel ships.
+  # goes into src/zephyr/app/static/, which the release wheel ships.
   app:
     runs-on: ubuntu-latest
     name: Served app front end
@@ -145,7 +145,7 @@ jobs:
           npm run build
 
       - name: Build wheel
-        run: uv build --package zephyr
+        run: uv build
 
       - name: Upload wheel as artifact
         uses: actions/upload-artifact@v5

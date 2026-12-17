@@ -28,7 +28,7 @@ htmlcov/
 .vscode/
 
 # Zephyr generated version file (hatch-vcs)
-packages/zephyr/src/zephyr/_version.py
+/src/zephyr/_version.py
 
 # Zephyr generated data and runs
 /artifacts/
@@ -53,7 +53,7 @@ web/playwright-report/
 /notebooks/
 
 # The browser-served app's built front end (app/, `npm run build`)
-packages/zephyr/src/zephyr/app/static/
+/src/zephyr/app/static/
 
 # Plans are never committed
 PLAN.md

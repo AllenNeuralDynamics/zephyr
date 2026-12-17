@@ -1,7 +1,7 @@
 # app: the front end of `zephyr app`
 
 A React single-page app, served by the Python server `zephyr.app`
-(`packages/zephyr/src/zephyr/app/`). The user's guide is
+(`src/zephyr/app/` at the repository root). The user's guide is
 `docs/reference/web-app.md` and the tours (below); the API contract is
 `src/lib/types.ts`.
 
@@ -33,7 +33,7 @@ Without a server: `npm run dev:mock` answers every route from the MSW handlers i
 ```bash
 npm run check    # tsc, no output
 npm test         # vitest
-npm run build    # into ../packages/zephyr/src/zephyr/app/static/
+npm run build    # into ../src/zephyr/app/static/
 ```
 
 All three run in CI. The build goes into the Python package's `static/`, which the

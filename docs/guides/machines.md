@@ -28,7 +28,7 @@ Training, prediction and scoring run without a display, and need no app. Install
 without the `app` extra:
 
 ```bash
-uv sync --locked --all-packages --extra gpu
+uv sync --locked --extra gpu
 ```
 
 The app's **Copy command** gives you the exact command line of any step, to paste into a

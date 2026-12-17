@@ -44,8 +44,8 @@ Zephyr needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and `ffmpeg` on your
 ```bash
 git clone https://github.com/AllenNeuralDynamics/zephyr
 cd zephyr
-uv sync --locked --all-packages --extra gpu --extra app    # or --extra cpu
-cd app && npm ci && npm run build && cd ..                  # the app's front end, once
+uv sync --locked --extra gpu --extra app    # or --extra cpu
+cd app && npm ci && npm run build && cd ..   # the app's front end, once
 uv run zephyr app
 ```
 
@@ -127,6 +127,9 @@ experiment to start from.
 
 Read the manuscript at
 **[allenneuraldynamics.github.io/zephyr-manuscript](https://allenneuraldynamics.github.io/zephyr-manuscript/)**.
+The benchmarks on our dataset, and the methods Zephyr is compared against, live in the
+paper's repository,
+[zephyr-manuscript](https://github.com/AllenNeuralDynamics/zephyr-manuscript).
 
 ## Documentation
 
@@ -136,15 +139,14 @@ Read the manuscript at
 | [Tutorial](https://allenneuraldynamics.github.io/zephyr/tutorial/) | From videos to predictions, in the app |
 | [Guides](https://allenneuraldynamics.github.io/zephyr/guides/your-data/) | Your data, experiments, the command line, quality control, several machines |
 | [Reference](https://allenneuraldynamics.github.io/zephyr/reference/commands/) | Commands, clip lists, experiments, output files, scoring |
-| [`packages/zephyr/README.md`](packages/zephyr/README.md) | The package in depth |
 | [`web/README.md`](web/README.md) | The browser app |
 
 ## Repository
 
-This repository is a [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/)
-of one package, [`zephyr`](packages/zephyr/README.md), with its documentation (`docs/`)
-and the browser app (`web/`). `data/` (inputs) and `runs/` (outputs) live at its root
-and are ignored by Git.
+This repository is the `zephyr` package (`src/zephyr/`, its tests in `tests/`), with
+the served app's front end (`app/`), its documentation (`docs/`) and the browser app
+(`web/`). `data/` (inputs) and `runs/` (outputs) live at its root and are ignored by
+Git.
 
 ## About
 
