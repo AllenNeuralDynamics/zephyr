@@ -8,7 +8,7 @@ hide:
 # Zephyr
 
 <p class="lead">Breathing from video. Zephyr is a CNN + TCN network that predicts a mouse's
-breathing trace, and each inhale, from a face camera. It takes you from raw videos to a
+breathing trace, and each inhale, from a camera on its snout. It takes you from raw videos to a
 trained, scored network and its predictions on new animals.</p>
 
 [Get started](installation.md){ .md-button .md-button--primary }
@@ -28,15 +28,15 @@ trained, scored network and its predictions on new animals.</p>
 ## What it does
 
 You train it on recordings that have a breathing sensor (a nasal thermistor, for
-example) beside the face camera. It then predicts breathing on videos that have no
+example) beside the camera. It then predicts breathing on videos that have no
 sensor.
 
 - **One input: gray frames.** Each frame is cropped to a box around the snout and
   converted to gray. Zephyr needs no markers and no pose tracking.
 - **Two outputs.** A continuous breathing trace, and an *onset head* that marks each
   inhale with a probability.
-- **The view you have.** A network learns the camera view it is trained on: face, side
-  or front.
+- **The view you have.** A network learns the camera view it is trained on, whatever
+  your rig films: the face from the front, from the side or from below.
 - **Honest scores.** Video and sensor are aligned by their timestamps, never by sample
   index. A video on both sides of a fold is refused, and clips a network trained on can
   never be scored by mistake.
@@ -57,7 +57,8 @@ sensor.
 
     ---
 
-    From a folder of videos to a trained network and its predictions, in the app.
+    From a folder of your own recordings to a trained network and its predictions, in
+    the app.
 
     [:octicons-arrow-right-24: Start the tutorial](tutorial/index.md)
 

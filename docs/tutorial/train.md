@@ -8,24 +8,27 @@ An **experiment** says what trains, what stops training early, and what is score
 On **Split**, name the experiment (`first-network`, written to
 `experiments/first-network.toml`), then put each session on a side: **Draw** picks
 sessions in the train / validation / test shares (another draw number, another split),
-and a click moves a session by hand. Here:
+and a click moves a session by hand. With six mice:
 
 | Side | Sessions | Meaning |
 | --- | --- | --- |
-| train | 789903, 789907, 794591, 798279 | the sessions the network learns from |
-| validation | 789917 | scored during training to keep the best weights and stop early |
-| test | 806527 | held out, scored once training ends |
+| train | four mice | the sessions the network learns from |
+| validation | one mouse | scored during training to keep the best weights and stop early |
+| test | one mouse | held out, scored once training ends |
 
-Set **Epochs** to 40 (of 200 steps each; 40 keeps the tutorial under 40 minutes on a
-GPU) and **Write experiment**. The app checks it with zephyr's own loader and never
-overwrites one: the list beside the form shows each experiment and what it has run.
+Leave **Epochs** at 200 for a real network; fewer (say 40, of 200 steps each) give a
+quick first run, at some cost in accuracy. **Write experiment**: the app checks it with
+zephyr's own loader and never overwrites one. The list beside the form shows each
+experiment and what it has run.
 
 ![Split: an experiment's sessions on each side](../assets/screens/train-split.webp){ .screen }
 
 !!! warning "Hold out whole animals"
-    Groups are **sessions**, named `behavior_<animal>_<date>_<time>`. Here each animal
-    has one session. With several, all of an animal's sessions must be on the same
-    side: a network scored on new sessions of an animal it trained on looks better than
+    Groups are **sessions**: the app knows nothing about animals. Here each mouse has
+    one session, so a session is an animal. With several sessions per animal
+    (`mouse01_session1`, `mouse01_session2`, ...), **Draw** may put one animal on two
+    sides: move sessions by hand until all of an animal's sessions are on the same
+    side. A network scored on new sessions of an animal it trained on looks better than
     it will on a new animal.
 
 ## Train

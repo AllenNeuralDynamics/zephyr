@@ -38,8 +38,8 @@ is all `evaluate` and `predict` need.
 ```json
 {
   "clips": [
-    {"clip_id": "vr-foraging/behavior_806527_2025-10-24_18-04-57_span1_FaceCamera",
-     "recording": "C:/data/vr-foraging#behavior_806527_2025-10-24_18-04-57",
+    {"clip_id": "recordings/mouse06_session1",
+     "recording": "C:/data/recordings#mouse06_session1",
      "group": "test", "correlation": 0.81, "inhale_f1": 0.88, "exhale_f1": 0.85,
      "kl_ibi": 0.04, "head_inhale_f1": 0.93, "n_head_events": 1402}
   ],
@@ -87,10 +87,7 @@ clip:
 ```python
 import pandas as pd
 
-p = pd.read_parquet(
-    "predictions/new-animals/"
-    "behavior_808728_2025-10-24_20-45-03_span1_FaceCamera.prediction.parquet"
-)
+p = pd.read_parquet("predictions/new-videos/mouse07_session1.prediction.parquet")
 inhales = p.loc[p["inhale"], "time"]
 rate_hz = 1 / inhales.diff().median()
 ```

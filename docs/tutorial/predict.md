@@ -8,9 +8,13 @@ videos** opens it with any network.
 
 ## Videos
 
-Choose the folder `new-animal` and the network (a run's `best.pt`, or any `.pt` file
-on the server), then make the set. The app lists the videos it found and whether each
-has its timestamps; a folder without them needs a frame rate.
+Choose the folder `new-videos` and the network (a run's `best.pt`, or any `.pt` file
+on the server), then make the set. **Files** picks the videos and **Timestamps** names
+each video's timestamps file, here `{stem}_timestamps.parquet`. The app lists the videos
+it found and whether each has its timestamps. If some have none, it asks for frames per
+second, and the rate is used for every video of that step: make the set from the videos
+with timestamps, then add the others (narrow **Files** to them). Each video is its own
+group.
 
 ![Videos: the set's videos, each with its crop and prediction](../assets/screens/measure-videos.webp){ .screen }
 
@@ -21,7 +25,7 @@ change. Click the snout of a video, **Place the rest for me** for the others, an
 each. Then **Predict breathing**: the app runs `zephyr predict --quality-control`,
 keeping the cropped frames in the project's cache (it says how much space first).
 
-![Snout: the network's crop on a new animal](../assets/screens/measure-snout.webp){ .screen }
+![Snout: the network's crop on a new mouse](../assets/screens/measure-snout.webp){ .screen }
 
 ## Breathing
 
@@ -30,7 +34,7 @@ onset head found, the onset probability, the rate and the quality measure, over 
 of the whole video. **Quality** opens the quality-control panel; **Export** downloads
 the set's predictions and reports.
 
-![Breathing: a new animal's predicted trace, its rate and quality](../assets/screens/measure-breathing.webp){ .screen }
+![Breathing: a new mouse's predicted trace, its rate and quality](../assets/screens/measure-breathing.webp){ .screen }
 
 Each video gets `predictions/<set>/<video stem>.prediction.parquet`:
 
@@ -46,8 +50,7 @@ Each video gets `predictions/<set>/<video stem>.prediction.parquet`:
 import pandas as pd
 
 p = pd.read_parquet(
-    "predictions/new-animal/"
-    "behavior_808728_2025-10-24_20-45-03_span1_FaceCamera.prediction.parquet"
+    "mouse-breathing/predictions/new-videos/mouse07_session1.prediction.parquet"
 )
 inhale_times = p.loc[p["inhale"], "time"]
 print(f"{len(inhale_times)} inhales, {1 / inhale_times.diff().median():.1f} Hz")
@@ -62,21 +65,22 @@ print(f"{len(inhale_times)} inhales, {1 / inhale_times.diff().median():.1f} Hz")
 ??? example "The same from the command line"
 
     ```bash
-    uv run zephyr clips scan new-animal --glob '*_FaceCamera.mp4' \
-        -o mouse-breathing/predictions/new-animal/videos.toml --checkpoint best.pt
-    uv run zephyr annotate mouse-breathing/predictions/new-animal/videos.toml --prepare \
+    uv run zephyr clips scan new-videos --glob '*.mp4' \
+        --timestamps '{stem}_timestamps.parquet' \
+        -o mouse-breathing/predictions/new-videos/videos.toml --checkpoint best.pt
+    uv run zephyr annotate mouse-breathing/predictions/new-videos/videos.toml --prepare \
         --frame-dir mouse-breathing/frames
-    uv run zephyr annotate mouse-breathing/predictions/new-animal/videos.toml --auto \
+    uv run zephyr annotate mouse-breathing/predictions/new-videos/videos.toml --auto \
         --frame-dir mouse-breathing/frames   # once a crop is placed by hand in the app
     uv run zephyr predict --checkpoint best.pt \
-        --clips mouse-breathing/predictions/new-animal/videos.toml \
-        --out mouse-breathing/predictions/new-animal --cache mouse-breathing/cache \
+        --clips mouse-breathing/predictions/new-videos/videos.toml \
+        --out mouse-breathing/predictions/new-videos --cache mouse-breathing/cache \
         --quality-control
     ```
 
 ## What next
 
-- Train on your own recordings: [Preparing your own data](../guides/your-data.md).
+- Every rule your files must follow: [Preparing your own data](../guides/your-data.md).
 - Hold out animals properly: [Designing experiments](../guides/experiments.md).
 - Move the heavy steps to a GPU machine: [Working across
   machines](../guides/machines.md).

@@ -7,7 +7,7 @@
 
 [project]
 site_name = "Zephyr"
-site_description = "Breathing from video: a CNN + TCN network that predicts a mouse's breathing trace from a face camera."
+site_description = "Breathing from video: a CNN + TCN network that predicts a mouse's breathing trace from video of its snout."
 site_author = "Bruno Cruz"
 site_url = "https://allenneuraldynamics.github.io/zephyr/"
 repo_url = "https://github.com/AllenNeuralDynamics/zephyr"

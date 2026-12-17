@@ -11,16 +11,16 @@ target_size = [360, 270]          # frame size boxes are placed on
 select_fs = 60                    # rate of the frames the CNN sees, Hz
 
 [derive]                          # optional: how file names map to files
-pattern = '(?P<group>.+)_span(?P<span>\d+)_FaceCamera$'
-timestamps = "{stem}.parquet"
-thermistor = "{group}_span{span}_thermistor.parquet"
+pattern = '(?P<group>.+)'
+timestamps = "{stem}_timestamps.parquet"
+thermistor = "{stem}_thermistor.parquet"
 
 [events]                          # the list's breathing-event detector
 method = "adaptive_prominence"
 params = {highpass_hz = 1.0, distance_s = 0.05, prominence_frac = 0.2, window_s = 1.5}
 
 [[clip]]
-video = "../data/vr-foraging/behavior_789903_2025-10-29_20-06-45_span1_FaceCamera.mp4"
+video = "../recordings/mouse01_session1.mp4"
 box = [230, 98, 96, 96]           # x, y, w, h in target_size pixels
 selection = "include"
 reviewed = true

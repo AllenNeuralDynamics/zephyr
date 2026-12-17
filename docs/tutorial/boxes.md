@@ -8,9 +8,9 @@ only labelling zephyr needs from you by hand.
 ## Place a few, then the rest
 
 **Snout** shows each recording's frame (one still frame, cached into the project's
-`frames/` by `zephyr annotate --prepare`). Set the crop size (96 pixels on a 360 × 270
-frame is the reference setting; every clip of a list uses one size), click the snout of
-a few recordings, then **Place the rest for me**: each crop you placed becomes a
+`frames/` by `zephyr annotate --prepare`). Set the crop size so the crop covers the
+snout, mouth and whisker pad (every clip of a list uses one size), click the snout of a
+few recordings, then **Place the rest for me**: each crop you placed becomes a
 template matched against the other frames. Check every crop placed automatically, and
 move any that is off. Every change is saved to the list at once, as `box = [x, y, w,
 h]`.

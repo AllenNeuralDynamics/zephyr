@@ -37,15 +37,14 @@ is done once every clip with a sensor is decided.
 | `hysteresis_cycles` | one peak and one trough per crossing of a local band | inhales and exhales must alternate strictly |
 
 !!! example "What to exclude"
-    The tutorial's six sessions passed the dataset's thermistor QC, so you should find
-    nothing to leave out. On your own recordings, look for a mean rate far from the
-    other sessions, many breaths out of band, or deep irregular dips that no detector
-    setting turns into clean breaths. An excluded clip is left out of preprocessing,
+    Look for a mean rate far from the other sessions, many breaths out of band, a
+    sensor that came loose (a flat or clipped stretch), or deep irregular dips that no
+    detector setting turns into clean breaths. An excluded clip is left out of preprocessing,
     training and scoring; an excluded stretch is never scored or trained on.
 
 ```toml
 [[clip]]
-video = "../vr-foraging/behavior_789903_2025-10-29_20-06-45_span1_FaceCamera.mp4"
+video = "../recordings/mouse01_session1.mp4"
 box = [230, 98, 96, 96]
 reviewed = true
 selection = "include"

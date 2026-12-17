@@ -37,9 +37,9 @@ are relative to the file they are written in.
   the fold's to choose.
 
 `zephyr schema <dir>` writes JSON schemas of both for editor validation.
-The repository's `examples/` holds one of each, used below; they read six face clips
-of zephyr's dataset, one session per animal, downloaded into `data/vr-foraging/` as the
-[tutorial](https://allenneuraldynamics.github.io/zephyr/tutorial/) shows.
+The repository's `examples/` holds one of each, used below; they read six public
+example clips, one session per animal, downloaded into `data/vr-foraging/` (the
+[tutorial](https://allenneuraldynamics.github.io/zephyr/tutorial/) says where from).
 
 ## The app
 
@@ -87,14 +87,16 @@ app](https://allenneuraldynamics.github.io/zephyr/reference/web-app/).
    every derived file exists, so unlabelled clips need `--unlabelled`):
 
    ```bash
-   uv run zephyr clips scan data/vr-foraging --glob '*_FaceCamera.mp4' -o my_clips.toml \
-       --pattern '(?P<group>.+)_span(?P<span>\d+)_FaceCamera$' \
-       --thermistor '{group}_span{span}_thermistor.parquet'
+   uv run zephyr clips scan recordings --glob '*.mp4' -o my_clips.toml \
+       --pattern '(?P<group>.+)' \
+       --timestamps '{stem}_timestamps.parquet' \
+       --thermistor '{stem}_thermistor.parquet'
    ```
 
    Files named other than the default (`video_<camera>_<session>_part_<n>.mp4`, its
-   `<stem>.parquet` and `thermistor_<session>_part_<n>.parquet`), as these are, are
-   scanned with `--pattern`, `--timestamps` and `--thermistor`, written as the list's
+   `<stem>.parquet` and `thermistor_<session>_part_<n>.parquet`), such as
+   `mouse01_session1.mp4` beside `mouse01_session1_timestamps.parquet` and
+   `mouse01_session1_thermistor.parquet` here, are scanned with `--pattern`, `--timestamps` and `--thermistor`, written as the list's
    `[derive]` (see "Clip lists" below). The
    list's `[events]` starts as `adaptive_prominence` with the corpus's settings
    (`zephyr.clips.SCAN_EVENTS`); a list without `[events]` uses `peak_detection`.

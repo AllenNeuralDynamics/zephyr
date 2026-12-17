@@ -50,8 +50,9 @@ uv run zephyr app
 ```
 
 The app opens in your browser on a project folder and guides you through each step. The
-[tutorial](https://allenneuraldynamics.github.io/zephyr/tutorial/) takes a few sessions of
-our dataset (public, no credentials needed) from videos to predictions.
+[tutorial](https://allenneuraldynamics.github.io/zephyr/tutorial/) takes a folder of your
+own recordings (per recording a video, its frame timestamps and a breathing sensor) from
+videos to predictions.
 
 No install? **[Try it online](https://allenneuraldynamics.github.io/zephyr/app/)**: choose
 an MP4, place the crop box on the snout, and get the predicted breathing. The video never
@@ -63,8 +64,8 @@ leaves your computer; it is decoded and predicted on your own GPU in Chrome or E
   converted to gray. Zephyr needs no markers and no pose tracking.
 - **Two outputs.** A continuous breathing trace, and an *onset head* that marks each
   inhale with a probability.
-- **The view you have.** A network learns the camera view it is trained on: face, side
-  or front.
+- **The view you have.** A network learns the camera view it is trained on, whatever
+  your rig films: the face from the front, from the side or from below.
 - **Quality control without a sensor** (experimental). Each prediction gets label-free
   scores, placed among the network's own validation windows.
 

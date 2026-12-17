@@ -43,7 +43,7 @@ zephyr clips scan <directory> --glob <pattern> -o <list.toml> [options]
 
 | Flag | Meaning |
 | --- | --- |
-| `--glob` | video file pattern, e.g. `'*_FaceCamera.mp4'`; repeat to combine |
+| `--glob` | video file pattern, e.g. `'*_cam0.mp4'`; repeat to combine |
 | `-o`, `--out` | the clip list to write |
 | `--target-size W H` | the frame size boxes are placed on (default: the first video's native size) |
 | `--unlabelled` | mark every clip `thermistor = false` (prediction only) |

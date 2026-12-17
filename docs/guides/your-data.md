@@ -37,7 +37,7 @@ Each rule is checked, and each error names the clip it failed on. `zephyr clips 
 
 **The sensor is fast enough.**
 :   `Signal` is low-pass filtered at 40 Hz at its own rate, so it must be sampled above
-    80 Hz. The reference thermistors run at about 1 kHz.
+    80 Hz. A thermistor sampled at 1 kHz, for example, is plenty.
 
 **The camera is fast enough.**
 :   The network sees frames at `select_fs` (60 Hz by default), picked from the camera's
@@ -149,16 +149,18 @@ uv run python write_timestamps.py data/my-rig/*.mp4
 
 ## How much data
 
-The reference network trained on 5-minute clips from the sessions of about 30 animals.
-With only a few animals, expect lower scores on new ones. Starting from a trained
+What matters most is the number of animals, since a network is judged on animals it
+never saw: several for training, and at least one each for validation and testing.
+Each session needs a few minutes of clean sensor. With only a few animals, expect lower
+scores on new ones. Starting from a trained
 checkpoint (`init_from` in the fold, see [Designing experiments](experiments.md)) needs
 less data, provided your `[preprocess]` recipe (frame size, box size, rates) matches the
 one it was trained with.
 
 ## Cameras and crops
 
-- Place boxes on frames shrunk so the box covers the snout, mouth and whisker pad. The
-  reference setting is 360 × 270 frames with 96-pixel boxes.
+- Place boxes on frames shrunk so the box covers the snout, mouth and whisker pad; a
+  box of about 100 pixels on the shrunk frame works well.
 - One box covers a whole recording. If the camera moved within a recording, give the
   affected clip its own box (++o++ on the app's Snout step).
 - Every clip of a list must crop to the same box size.

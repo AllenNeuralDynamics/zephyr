@@ -5,18 +5,20 @@ Everything the app does is a `zephyr` command, and the app runs exactly these co
 in scripts, or when you prefer a terminal. The only steps that need a window are placing
 boxes and choosing detectors by hand.
 
-This walk-through uses the tutorial's six labelled sessions, downloaded into
-`data/vr-foraging/` (see [Get the example data](../tutorial/index.md#get-the-example-data)).
-The repository's `examples/` folder holds a clip list of them, with boxes placed, and an
-experiment that splits them by animal.
+This walk-through uses the [tutorial](../tutorial/index.md#your-recordings)'s folder:
+`recordings/mouse01_session1.mp4` beside `mouse01_session1_timestamps.parquet` and
+`mouse01_session1_thermistor.parquet`, and so on for each session. The repository's
+`examples/` folder holds a clip list and an experiment (for the tutorial's example
+data) to start from.
 
 ## 1. Make a clip list
 
 ```bash
-uv run zephyr clips scan data/vr-foraging --glob '*_FaceCamera.mp4' \
+uv run zephyr clips scan recordings --glob '*.mp4' \
     --target-size 360 270 -o my_clips.toml \
-    --pattern '(?P<group>.+)_span(?P<span>\d+)_FaceCamera$' \
-    --thermistor '{group}_span{span}_thermistor.parquet'
+    --pattern '(?P<group>.+)' \
+    --timestamps '{stem}_timestamps.parquet' \
+    --thermistor '{stem}_thermistor.parquet'
 uv run zephyr clips check my_clips.toml
 ```
 
@@ -33,8 +35,7 @@ uv run zephyr app .                                                 # place a fe
 uv run zephyr annotate my_clips.toml --auto --frame-dir frames      # match the rest
 ```
 
-The app reads frames from a `frames/` folder beside the list. `examples/clips.toml`
-already has boxes.
+The app reads frames from a `frames/` folder beside the list.
 
 ## 3. Choose the breathing events
 
@@ -46,7 +47,7 @@ uv run zephyr app .                                  # optional: check and mark 
 ## 4. Preprocess
 
 ```bash
-uv run zephyr preprocess examples/clips.toml --cache data/features-example
+uv run zephyr preprocess my_clips.toml --cache features
 ```
 
 This takes about one to two minutes per clip on CPU. Clips are processed in parallel
@@ -55,18 +56,20 @@ This takes about one to two minutes per clip on CPU. Clips are processed in para
 ## 5. Train and score
 
 ```bash
-uv run zephyr run examples/experiment.toml --smoke    # 1 epoch of 2 steps: check the plumbing
-uv run zephyr run examples/experiment.toml
+uv run zephyr run my_experiment.toml --smoke    # 1 epoch of 2 steps: check the plumbing
+uv run zephyr run my_experiment.toml
 ```
 
-Each fold and seed trains into `<output_dir>/<fold>/seed-<n>/`, then scores the fold's
+`my_experiment.toml` is a copy of `examples/experiment.toml` with its clip list,
+`features_dir` and groups changed to yours (or the one the app's Split writes). Each
+fold and seed trains into `<output_dir>/<fold>/seed-<n>/`, then scores the fold's
 test groups into `evaluation.json`. See [Output files](../reference/outputs.md).
 
 ## 6. Score a checkpoint on more clips
 
 ```bash
 uv run zephyr evaluate --checkpoint runs/example/fold/seed-42/best.pt \
-    --clips new-animals.toml --cache data/features-example --out new-animals.json
+    --clips new-animals.toml --cache features --out new-animals.json
 ```
 
 Each `--clips` list is reported as its own group. A checkpoint records the videos it
@@ -104,7 +107,7 @@ the network's crops did.
 Most of the time goes to decoding the video. With `--workers` (default 8) above the
 number of videos, each is decoded in pieces side by side, cut at its keyframes, which
 gives exactly the frames of one pass. A progress line shows the frames decoded, then
-the network's windows, with the time left. A 73-minute, 240 Hz, 720x540 face video
+the network's windows, with the time left. A 73-minute, 240 Hz, 720x540 video
 takes about 2.5 minutes on a machine with 32 CPU threads and a GPU.
 
 ## Editor support
