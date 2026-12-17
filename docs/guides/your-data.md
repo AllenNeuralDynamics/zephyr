@@ -6,12 +6,12 @@ how to lay them out so a clip list stays short. Once your files follow it, the
 
 ## What zephyr needs
 
-For each recording, three files:
+For each recording, up to three files:
 
 | File | Format | Notes |
 | --- | --- | --- |
 | **Video** | anything `ffmpeg` decodes (`.mp4`, `.avi`, ...) | A fixed camera that sees the animal's snout. Gray or colour; it is converted to gray. |
-| **Frame timestamps** | `.parquet`, a float column `Time` in seconds | One row per frame, in decode order, increasing. |
+| **Frame timestamps** (optional) | `.parquet`, a float column `Time` in seconds | One row per frame, in decode order, increasing. Without it, give the video's frame rate ([below](#timestamps-from-the-video)). |
 | **Breathing reference** | `.parquet`, float columns `Time` (seconds) and `Signal` | A thermistor or any other breathing sensor. Leave it out for videos you only want predictions on. |
 
 ## Rules the files must follow
@@ -25,8 +25,8 @@ Each rule is checked, and each error names the clip it failed on. `zephyr clips 
     cover. Zephyr cannot synchronise them for you.
 
 **Every frame has a timestamp.**
-:   A video whose decoded frame count differs from its number of timestamp rows is
-    refused. With no hardware timestamps, write the video's own (see
+:   When a video has a timestamps file, a decoded frame count that differs from its
+    number of rows is refused. A video without one is given a frame rate instead (see
     [below](#timestamps-from-the-video)).
 
 **Inhale is up.**
@@ -37,7 +37,7 @@ Each rule is checked, and each error names the clip it failed on. `zephyr clips 
 
 **The sensor is fast enough.**
 :   `Signal` is low-pass filtered at 40 Hz at its own rate, so it must be sampled above
-    80 Hz. The reference thermistors run at about 1 kHz.
+    80 Hz. A thermistor sampled at 1 kHz, for example, is plenty.
 
 **The camera is fast enough.**
 :   The network sees frames at `select_fs` (60 Hz by default), picked from the camera's
@@ -63,7 +63,7 @@ nothing else needs configuring.
 ### Other names
 
 For other names, give the list a `[derive]` table (**Other file names** on the app's
-Clips page, or `--pattern`, `--timestamps` and `--thermistor` for `clips scan`).
+Train Videos step, or `--pattern`, `--timestamps` and `--thermistor` for `clips scan`).
 
 - `pattern` is a regular expression searched in the video's file name, without the
   extension. It must capture `group`, and every group it captures can be used by the
@@ -149,16 +149,18 @@ uv run python write_timestamps.py data/my-rig/*.mp4
 
 ## How much data
 
-The reference network trained on 5-minute clips from the sessions of about 30 animals.
-With only a few animals, expect lower scores on new ones. Starting from a trained
+What matters most is the number of animals, since a network is judged on animals it
+never saw: several for training, and at least one each for validation and testing.
+Each session needs a few minutes of clean sensor. With only a few animals, expect lower
+scores on new ones. Starting from a trained
 checkpoint (`init_from` in the fold, see [Designing experiments](experiments.md)) needs
 less data, provided your `[preprocess]` recipe (frame size, box size, rates) matches the
 one it was trained with.
 
 ## Cameras and crops
 
-- Place boxes on frames shrunk so the box covers the snout, mouth and whisker pad. The
-  reference setting is 360 × 270 frames with 96-pixel boxes.
+- Place boxes on frames shrunk so the box covers the snout, mouth and whisker pad; a
+  box of about 100 pixels on the shrunk frame works well.
 - One box covers a whole recording. If the camera moved within a recording, give the
-  affected clip its own box (++o++ on the Boxes page).
+  affected clip its own box (++o++ on the app's Snout step).
 - Every clip of a list must crop to the same box size.

@@ -5,7 +5,7 @@ breaks, seconds clipped at a rail), with seconds around artifacts (large excursi
 cut out; good runs at least ``--min-span-s`` long become ``included`` spans, bad
 stretches ``excluded`` spans.  A clip is suggested ``exclude`` for a dead sensor (the
 list's low SNR mode), a small amplitude, too many alternation breaks, inconsistent
-events, or no accepted span.  Reviewed clips never change. The app's Breathing page
+events, or no accepted span.  Reviewed clips never change. The app's Labels step
 (Selection) runs it; the corpus's ``qc`` step runs it with the spec's thresholds.
 """
 

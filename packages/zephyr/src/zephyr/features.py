@@ -55,7 +55,7 @@ def cache_key(clip: ResolvedClip, params: PreprocessParams) -> dict:
     if clip.video is None:
         raise ValueError(f"{clip.name} is thermistor only; features need its video")
     if clip.box is None:
-        raise ValueError(f"{clip.name} has no box; place it in `zephyr gui` (Boxes)")
+        raise ValueError(f"{clip.name} has no box; place it in `zephyr app` (Snout)")
     params = params.for_clip(clip)
     recipe = params.KEY_RETIRED | {
         k: v
@@ -179,6 +179,10 @@ class FeatureReader:
         if self._map is None:
             self._map = np.load(self.entry.frames, mmap_mode="r")
         return np.asarray(self._map[rows])
+
+    def frame_times(self) -> np.ndarray:
+        """Each frame's time (the video's clock), on the selection grid."""
+        return np.load(self.entry.frame_times)
 
 
 def reader(entry: ClipEntry) -> FeatureReader:

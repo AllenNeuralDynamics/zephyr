@@ -1,56 +1,42 @@
-# 7. Predict new videos
+# 7. Measure new videos
 
-**6 Predict** runs a trained network on videos that have no breathing sensor. Choose
-the **Checkpoint** first: the app lists every run's `best.pt`, with the epoch it was
-kept from. **Open a checkpoint...** takes one from anywhere.
+The **Measure** path runs a network on videos that have no breathing sensor. Its three
+steps work on a **set**: a folder of the project, `predictions/<name>/`, holding the
+set's videos, their crops, predictions and quality-control reports. **Use this network**
+on Results opens it with the run's `best.pt`; Welcome's **Measure breathing in my
+videos** opens it with any network.
 
-There are two ways to give it videos:
+## Videos
 
-- **Videos**: a folder of videos and timestamps from anywhere, such as new animals;
-- **Clip list**: a list of the project, boxed as for training.
+Choose the folder `new-videos` and the network (a run's `best.pt`, or any `.pt` file
+on the server), then make the set. **Files** picks the videos and **Timestamps** names
+each video's timestamps file, here `{stem}_timestamps.parquet`. The app lists the videos
+it found and whether each has its timestamps. If some have none, it asks for frames per
+second, and the rate is used for every video of that step: make the set from the videos
+with timestamps, then add the others (narrow **Files** to them). Each video is its own
+group.
 
-## Videos from a folder
+![Videos: the set's videos, each with its crop and prediction](../assets/screens/measure-videos.webp){ .screen }
 
-On the **Videos** tab:
+## Snout
 
-| Field | Value |
-| --- | --- |
-| Folder | `new-animal` |
-| Videos | `*_FaceCamera.mp4` |
-| Timestamps | `{stem}.parquet` |
-| Into predictions/ | `new-animals` |
+As on the Train path, with one difference: the crop size is the network's and cannot
+change. Click the snout of a video, **Place the rest for me** for the others, and check
+each. Then **Predict breathing**: the app runs `zephyr predict --quality-control`,
+keeping the cropped frames in the project's cache (it says how much space first).
 
-![The Videos tab, before making the list](../assets/screens/predict-videos.webp){ .screen }
+![Snout: the network's crop on a new mouse](../assets/screens/measure-snout.webp){ .screen }
 
-### 1. Make the list
+## Breathing
 
-**1. Make the list** scans the folder into `predictions/new-animals/videos.toml`, a
-list made for the checkpoint: its frame size and recipe, no sensor, and each video its
-own group. It then caches one frame per video and opens the crop window.
+One video at a time: the crop at the playhead, the predicted trace with the inhales the
+onset head found, the onset probability, the rate and the quality measure, over a bar
+of the whole video. **Quality** opens the quality-control panel; **Export** downloads
+the set's predictions and reports.
 
-### 2. Place the crops
+![Breathing: a new mouse's predicted trace, its rate and quality](../assets/screens/measure-breathing.webp){ .screen }
 
-The crop window works like the [Boxes page](boxes.md), with one difference: the box
-size is the network's and cannot change. You choose only **where** it goes. Click the
-snout of each video. With several videos, place one, then **Auto** (++a++) matches it
-on the others; check each.
-
-![Placing the crop on a new animal: only the place moves](../assets/screens/predict-crops.webp){ .screen }
-
-**Add videos...** and **Remove selected** change the list later. A video added to the
-list gets its frame cached, ready for its crop.
-
-### 3. Predict
-
-Tick **keep the frames in the project's cache** to see the crop beside the trace (it
-takes space; the app says how much first). Then click **3. Predict**. The app runs
-`zephyr predict` and lists the predictions on the right. Select a video to see its
-trace, the inhales the onset head found (dots), the onset probability below it, and
-the crop.
-
-![A new animal's predicted breathing, with the onset head's inhale probability](../assets/screens/predict-trace.webp){ .screen }
-
-Each video gets `predictions/new-animals/<video stem>.prediction.parquet`:
+Each video gets `predictions/<set>/<video stem>.prediction.parquet`:
 
 | Column | Holds |
 | --- | --- |
@@ -64,58 +50,37 @@ Each video gets `predictions/new-animals/<video stem>.prediction.parquet`:
 import pandas as pd
 
 p = pd.read_parquet(
-    "predictions/new-animals/"
-    "behavior_808728_2025-10-24_20-45-03_span1_FaceCamera.prediction.parquet"
+    "mouse-breathing/predictions/new-videos/mouse07_session1.prediction.parquet"
 )
 inhale_times = p.loc[p["inhale"], "time"]
 print(f"{len(inhale_times)} inhales, {1 / inhale_times.diff().median():.1f} Hz")
 ```
 
-Predicting again into a folder that has predictions asks whether to predict every video
-again (after moving a crop, or with another checkpoint) or only the new ones.
-
-## Judge the predictions
-
-!!! warning "Experimental"
-    Quality control (**judge them**) is under active development. Its measures and the
-    report format may change. It reports scores, never a verdict.
-
-With no sensor, nothing can be scored, but **quality control** measures each prediction
-from the network's own output. On the **Clip list** tab, choose `clips.toml`, set
-**Groups** to `behavior_806527_2025-10-24_18-04-57` (the test animal's session) and **Into predictions/** to `held-out`,
-and tick **judge them (quality control)**. The app then runs `zephyr quality-control
-run` after predicting. Quality control refuses clips the checkpoint trained on.
-
-![Quality control on a held-out session](../assets/screens/predict-qc.webp){ .screen }
-
-Above the trace, each measure is shown for the whole video and, when the checkpoint has
-a reference, its percentile among the checkpoint's validation windows. Nothing is
-passed or failed: a network trained on four short clips for 40 epochs gets mostly right
-inhales here (head inhale F1 0.89 on this animal) but less certain ones, and the scores
-show where. `expected_precision` reads n/a because no reference was made for this
-checkpoint. The **Quality** tab beside the videos shows every video's scores at once,
-and opens the one you click. See [Quality control](../guides/quality-control.md) for
-what each measure means.
+!!! warning "Scores, never a verdict"
+    With no sensor nothing can be scored, but **quality control** measures each
+    prediction from the network's own output and compares it with the network's
+    validation windows. It never passes or fails a video: what to make of the scores is
+    your call. See [Quality control](../guides/quality-control.md).
 
 ??? example "The same from the command line"
 
     ```bash
-    uv run zephyr clips scan new-animal --glob '*_FaceCamera.mp4' \
-        -o mouse-breathing/predictions/new-animals/videos.toml --checkpoint best.pt
-    uv run zephyr annotate mouse-breathing/predictions/new-animals/videos.toml --prepare \
+    uv run zephyr clips scan new-videos --glob '*.mp4' \
+        --timestamps '{stem}_timestamps.parquet' \
+        -o mouse-breathing/predictions/new-videos/videos.toml --checkpoint best.pt
+    uv run zephyr annotate mouse-breathing/predictions/new-videos/videos.toml --prepare \
         --frame-dir mouse-breathing/frames
-    uv run zephyr gui mouse-breathing/predictions/new-animals/videos.toml --page boxes
+    uv run zephyr annotate mouse-breathing/predictions/new-videos/videos.toml --auto \
+        --frame-dir mouse-breathing/frames   # once a crop is placed by hand in the app
     uv run zephyr predict --checkpoint best.pt \
-        --clips mouse-breathing/predictions/new-animals/videos.toml \
-        --out mouse-breathing/predictions/new-animals --cache mouse-breathing/cache
-    uv run zephyr predict --checkpoint best.pt --clips mouse-breathing/clips.toml \
-        --groups behavior_806527_2025-10-24_18-04-57 --out mouse-breathing/predictions/held-out \
+        --clips mouse-breathing/predictions/new-videos/videos.toml \
+        --out mouse-breathing/predictions/new-videos --cache mouse-breathing/cache \
         --quality-control
     ```
 
 ## What next
 
-- Train on your own recordings: [Preparing your own data](../guides/your-data.md).
+- Every rule your files must follow: [Preparing your own data](../guides/your-data.md).
 - Hold out animals properly: [Designing experiments](../guides/experiments.md).
 - Move the heavy steps to a GPU machine: [Working across
   machines](../guides/machines.md).

@@ -14,12 +14,14 @@ CLI
         [--cache <dir>] [--groups <g>...] [--restart] [--device cpu] [--amp off]
         [--head-threshold 0.6] [--quality-control [--qc-reference ref.json]]
     zephyr predict --checkpoint best.pt --video session.mp4 --frame-rate 240
-        --box-gui | --box X Y | --box-from <stem>.clip.toml  [--box-size S] --out dir
+        --box X Y | --box-from <stem>.clip.toml  [--box-size S] --out dir
 """
 
 import argparse
 import json
+import pickle
 import tempfile
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -94,9 +96,31 @@ def crop_size(state: dict) -> tuple[int, int] | None:
     return sizes.pop() if len(sizes) == 1 else None
 
 
+NOT_A_CHECKPOINT = (
+    pickle.UnpicklingError,
+    zipfile.BadZipFile,
+    RuntimeError,
+    EOFError,
+    ValueError,
+    ImportError,
+    AttributeError,
+)
+"""What ``torch.load`` raises on a file that is not a checkpoint it can read."""
+
+
 def read_checkpoint(path: Path) -> dict:
-    """A checkpoint's saved state, on the CPU (its recipe, crop and lineage)."""
-    return torch.load(path, map_location="cpu", weights_only=False)
+    """A checkpoint's saved state, on the CPU (its recipe, crop and lineage); a file
+    that cannot be read as one stops with a one-line message."""
+    try:
+        state = torch.load(path, map_location="cpu", weights_only=False)
+    except NOT_A_CHECKPOINT as exc:
+        # Not a checkpoint, or one this environment cannot load (other versions)
+        raise SystemExit(
+            f"cannot read {path} as a zephyr checkpoint: {type(exc).__name__}: {exc}"
+        ) from None
+    if not isinstance(state, dict):
+        raise SystemExit(f"{path} is not a zephyr checkpoint")
+    return state
 
 
 def select_clips(lists: list[ClipList], groups: list[str] | None) -> list[ResolvedClip]:
@@ -414,7 +438,7 @@ def video_list(args) -> Path:
     if not video.is_file():
         raise SystemExit(f"no video {video}")
     if args.box_from is not None and args.box_size is not None:
-        raise SystemExit("--box-size goes with --box or --box-gui; --box-from has one")
+        raise SystemExit("--box-size goes with --box; --box-from has one")
     predicted = args.out / f"{video.stem}{SUFFIX}"
     if predicted.is_file():
         if not args.restart:
@@ -431,10 +455,10 @@ def video_list(args) -> Path:
     source = args.box_from
     if source is None and args.box is None and args.box_size is None:
         source = path if before is not None else None  # its crop here, again
-    if source is None and args.box is None and not args.box_gui:
+    if source is None and args.box is None:
         raise SystemExit(
-            "--video needs a crop: --box X Y (its own pixels), --box-gui to place "
-            "it, or --box-from an earlier <stem>.clip.toml"
+            "--video needs a crop: --box X Y (its own pixels), --box-from an earlier "
+            "<stem>.clip.toml, or place it in `zephyr app`"
         )
     if source is not None:
         with tempfile.TemporaryDirectory() as scratch:  # *path* may be the source
@@ -450,13 +474,6 @@ def video_list(args) -> Path:
             corner=tuple(args.box) if args.box else None,
             box_size=args.box_size,
         )
-    if args.box_gui:
-        from .gui import need_ui
-
-        need_ui()
-        from .gui.boxes import place_crop
-
-        place_crop(path, args.checkpoint)
     return path
 
 
@@ -469,7 +486,7 @@ def main(argv: list[str] | None = None) -> None:
         "--video",
         type=Path,
         help="One video instead of lists: its list (<stem>.clip.toml in --out) is "
-        "made here, the crop from --box, --box-from or --box-gui.",
+        "made here, the crop from --box or --box-from.",
     )
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument(
@@ -494,17 +511,11 @@ def main(argv: list[str] | None = None) -> None:
         help="With --video: the crop (and frame) of this one-clip list, e.g. an "
         "earlier --out's <stem>.clip.toml.",
     )
-    crop.add_argument(
-        "--box-gui",
-        action="store_true",
-        help="With --video: place the crop in the app's Boxes window (needs the ui "
-        "extra); prediction starts when it is closed.",
-    )
     parser.add_argument(
         "--box-size",
         type=int,
         metavar="S",
-        help="With --box or --box-gui: the crop's side in the video's own pixels; "
+        help="With --box: the crop's side in the video's own pixels; "
         "the video is scaled so it becomes the network's crop (default: the share "
         "of the frame the network's crops covered).",
     )
@@ -556,8 +567,6 @@ def main(argv: list[str] | None = None) -> None:
         for flag in ("frame_rate", "box", "box_from", "box_size"):
             if getattr(args, flag) is not None:
                 raise SystemExit(f"--{flag.replace('_', '-')} needs --video")
-        if args.box_gui:
-            raise SystemExit("--box-gui needs --video")
     lists = [load(ClipList, path, check_files=False) for path in args.clips]
     recipes = {lst.preprocess for lst in lists}
     if len(recipes) != 1:

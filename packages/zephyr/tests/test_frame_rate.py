@@ -89,7 +89,7 @@ class FrameRateVideoTests(_Tmp):
         self.assertEqual(found.facts["frames"], 120)
         self.assertEqual(found.facts["camera_hz"], 60.0)
         self.assertEqual(
-            found.problems, ["no crop box: place one in `zephyr gui` (Boxes)"]
+            found.problems, ["no crop box: place one in `zephyr app` (Snout)"]
         )
         with self.assertRaises(SystemExit):
             clips_main(

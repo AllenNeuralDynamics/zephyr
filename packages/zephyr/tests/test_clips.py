@@ -124,7 +124,7 @@ class AnnotateStateTests(_Tmp):
         doc = tomlkit.parse(path.read_text())
         for entry in doc["clip"]:
             del entry["box"]
-        doc["clip"][2]["selection"] = "exclude"  # the Breathing page, one clip only
+        doc["clip"][2]["selection"] = "exclude"  # Labels marks one clip only
         path.write_text(tomlkit.dumps(doc))
         clips = load(ClipList, path).resolve(include_excluded=True)
         state = initial_state(clips, (200, 160), (100, 80), 32, frozenset([videos[2]]))
@@ -277,6 +277,21 @@ class FeatureCacheTests(_Tmp):
         key = features.cache_key(clip, params)["preprocess"]
         for name, value in params.KEY_RETIRED.items():
             self.assertEqual(key[name], value)
+
+
+class CheckpointRecipeTest(unittest.TestCase):
+    def test_a_file_that_is_not_a_checkpoint_stops_with_one_line(self):
+        from zephyr.clips import checkpoint_recipe
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "notes.pt"
+            path.write_text("not a checkpoint")
+            with self.assertRaises(SystemExit) as stop:
+                checkpoint_recipe(path)
+            message = str(stop.exception.code)
+            # a real checkpoint in a mismatched environment fails here too
+            self.assertIn(f"cannot read {path} as a zephyr checkpoint: ", message)
+            self.assertNotIn("\n", message)
 
 
 if __name__ == "__main__":

@@ -13,10 +13,10 @@ from _synthetic import HAS_FFMPEG, make_dataset, write_experiment
 
 from zephyr import run
 from zephyr.annotate import open_state, prepare_frames, save_boxes
+from zephyr.app.worker import snippets
 from zephyr.clips import main as scan_main
 from zephyr.config import ClipList, TrainParams, load
 from zephyr.evaluate import evaluate_groups
-from zephyr.gui.worker import snippets
 from zephyr.predict import (
     RECORD,
     SETTINGS,

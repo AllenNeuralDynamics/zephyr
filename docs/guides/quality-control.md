@@ -16,9 +16,8 @@ network passes, other checkpoints or the video itself.
 
 ## Run it
 
-Quality control runs with the prediction, in the same pass. In the app, tick **judge
-them (quality control)** on the Predict page (Clip list or
-Videos tab). From the command line, add
+Quality control runs with the prediction, in the same pass. In the app, **Predict
+breathing** on the Snout step runs it. From the command line, add
 `--quality-control` to `zephyr predict`:
 
 ```bash
@@ -35,22 +34,15 @@ thermistor.
 
 ## In the app
 
-The Predict page's **Quality** tab, beside the list of a predictions folder's videos,
-shows the folder's scores, one measure at a time:
-
-- an overview with one row per video: the spread of the measure over its 30-s windows
-  (box: middle half; whiskers: 5–95%; line: median);
-- when the checkpoint has a reference, two rows above them: its validation windows that
-  were predicted at least as well as **Reference split at true F1 ≥** (0.9 by default)
-  and the rest, so you see what good and poor predictions scored where the truth was
-  known; without a reference, the videos are shown against each other;
-- a table of the videos with each measure's median (and, with a reference, its median
-  percentile), sortable to bring the least typical first.
-
-Clicking a video in the overview or the table opens it: its trace, onset probability
-and crop, with the measure over its windows in a strip under the trace (the reference's
-good windows shaded). Clicking a window in the strip zooms the trace to it. The tab only
-reads the folder; nothing is passed or failed.
+On the Breathing step, **Quality** opens a panel with the video's scores, each the
+spread of a measure over the video's 30-s windows (box: middle half; whiskers: 5–95%;
+line: median). When the checkpoint has a reference, two rows sit above the video's:
+its validation windows that were predicted at least as well as **Split at true F1 ≥**
+(0.9 by default) and the rest, so you see what good and poor predictions scored where
+the truth was known; without a reference, the videos are shown against each other.
+The chosen measure is also drawn over the video's windows under its trace, the
+windows beyond the reference's good range marked. The panel only reads the set's
+folder; nothing is passed or failed. See [The served app](../reference/web-app.md#quality-control).
 
 ## Read the scores
 

@@ -51,3 +51,6 @@ web/test-results/
 web/playwright-report/
 
 /notebooks/
+
+# The browser-served app's built front end (app/, `npm run build`)
+packages/zephyr/src/zephyr/app/static/

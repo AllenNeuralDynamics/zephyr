@@ -23,6 +23,11 @@ class Progress:
         self.started = time.perf_counter()
         self._lock = threading.Lock()
 
+    def expect(self, n: int) -> None:
+        """One part of the work, starting, takes *n* units (here the only part)."""
+        with self._lock:
+            self.total = max(int(n), 1)
+
     def add(self, n: int) -> None:
         with self._lock:
             self.done += n
@@ -55,3 +60,21 @@ class Progress:
     def _write(self, text: str) -> None:
         self.stream.write(text)
         self.stream.flush()
+
+
+class PartsProgress(Progress):
+    """Progress over *parts* that each say what they take only as they start (clips
+    decoding side by side): a part not started yet counts as the mean of those that
+    have, so the percentage moves from the first frame instead of at each part's end."""
+
+    def __init__(self, label: str, parts: int, unit: str, stream=None) -> None:
+        super().__init__(label, 1, unit, stream)
+        self.parts = max(int(parts), 1)
+        self._expected: list[int] = []
+
+    def expect(self, n: int) -> None:
+        with self._lock:
+            self._expected.append(max(int(n), 0))
+            known = sum(self._expected)
+            left = self.parts - len(self._expected)
+            self.total = max(round(known + left * known / len(self._expected)), 1)

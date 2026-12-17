@@ -1,14 +1,11 @@
-# 6. Inspect the results
+# 6. Results
 
-**5 Results** lists the project's runs on the left: real runs first, newest first, and
-smoke runs greyed out after them. Pick a run to see its scores.
+**Results** lists the project's runs (real runs first, then smoke runs). Pick one to see
+its scores by test group, by clip (with each clip's saved trace against its sensor) and
+its training curves. **Score** scores it again, on its test groups or another list;
+**Use this network** hands its `best.pt` to the Measure path.
 
-## Test groups
-
-**Test groups** shows the scores of each test group of the run's experiment, averaged
-over its recordings, from the run's `evaluation.json`.
-
-![The run's scores on the test animal, 806527](../assets/screens/results-groups.webp){ .screen }
+![Results: a run's scores on its test group](../assets/screens/train-results.webp){ .screen }
 
 | Column | Meaning | Better |
 | --- | --- | --- |
@@ -21,41 +18,25 @@ over its recordings, from the run's `evaluation.json`.
 An event matches a true one within 1.5 output frames (25 ms at 60 Hz). See
 [Scoring](../reference/scoring.md) for every rule.
 
-This tutorial's network, trained on one 5-minute clip of each of four animals for 40
-epochs, scores a correlation of 0.74 and a head inhale F1 of 0.89 on 806527, an animal
-it never saw. More sessions and animals, and the full 200 epochs, give a network that
-holds up better on new animals.
+## What to expect
 
-## Clips
+Scores depend on your camera, your animals and how much you trained on, so there is no
+number to aim for. Some ways to read them:
 
-**Clips** has one row per test clip. Select one to draw its predicted trace (with the
-inhales the onset head found and the onset probability below) against the true sensor.
-When the clip's frames are in the cache, the crop the network saw plays along with the
-trace.
+- **Look at the traces.** Pick a clip: a predicted trace that follows the sensor breath
+  by breath, with inhales marked where the sensor's are, is worth more than any one
+  score. Stretches where it drifts often line up with grooming, a hidden snout or a
+  moved crop.
+- **Compare test with validation.** The Training view shows how validation scored as the
+  network trained. A test score well below that means the network does not carry over
+  to new animals yet: train on more animals.
+- **Compare animals.** One test animal scoring low can be that animal (a crop placed
+  badly, a noisy sensor); every test animal scoring low points at the network.
+- **Train for longer.** A short run (few epochs) stops before the network has learnt
+  what it can; the curves show whether validation was still improving.
 
-![One held-out clip: predicted trace against the thermistor](../assets/screens/results-clips.webp){ .screen }
-
-Runs started from the app save the traces they score (`--save-traces`, about 1 MB per
-test clip), so drawing them does not run the network again.
-
-## Training
-
-**Training** shows the run's curves, read from its `history.json`, the same as the
-Train page.
-
-![The training curves of a finished run](../assets/screens/results-training.webp){ .screen }
-
-## Score again, or on other clips
-
-- **Score its test groups** scores the run's `best.pt`, finished or stopped, on its
-  experiment's test groups (`zephyr run --evaluate-only`). It asks before replacing an
-  `evaluation.json`.
-- **Score on another list...** scores `best.pt` on another clip list of the project
-  (`zephyr evaluate`), into the run's `scores/`. Clips the run trained on are refused.
-- **Open a run folder...** shows a run from elsewhere, read only.
-
-!!! tip "One session is not a benchmark"
-    This tutorial tests on a single held-out session to stay short. For results you
+!!! tip "One animal is not a benchmark"
+    A test on one held-out animal is a check that the workflow runs. For results you
     report, hold out several animals, rotate them across folds, and pool the scores.
     See [Designing experiments](../guides/experiments.md).
 
@@ -67,4 +48,4 @@ Train page.
         --clips other-animals.toml --cache mouse-breathing/cache --out other-animals.json
     ```
 
-[Next: predict new videos :octicons-arrow-right-24:](predict.md){ .md-button .md-button--primary }
+[Next: measure new videos :octicons-arrow-right-24:](predict.md){ .md-button .md-button--primary }

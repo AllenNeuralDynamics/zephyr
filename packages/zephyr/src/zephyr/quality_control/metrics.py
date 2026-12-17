@@ -14,7 +14,7 @@ from scipy.signal import find_peaks
 from ..evaluate import HEAD_MIN_DISTANCE_S, HEAD_THRESHOLD, head_event_indices
 from ..evaluation import event_f1, frame_tolerance_s
 from ..rates import breath_rates
-from ..signal import detect_inhalation_events
+from ..signal import trace_events
 from .reference import Reference
 
 MIN_SPECTRUM_S = 2.0
@@ -62,8 +62,7 @@ def find_events(
 ):
     """:class:`Events` of one trace (and its onset probability, if the head exists,
     read at the checkpoint's onset *threshold*)."""
-    fs = 1.0 / float(np.median(np.diff(times)))
-    peaks, troughs = detect_inhalation_events(signal, fs)
+    peaks, troughs = trace_events(times, signal)
     inhale = peaks if onset is None else head_event_indices(onset, times, threshold)
     return Events(inhale=inhale, exhale=troughs, peaks=peaks, threshold=threshold)
 

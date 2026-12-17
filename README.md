@@ -32,9 +32,10 @@ marks (dashed).</sub>
 
 Zephyr learns breathing from recordings that have a breathing sensor (a nasal thermistor,
 for example) beside the camera, then predicts it on videos that have none. It needs no
-markers and no pose tracking: only a crop box around the snout. A desktop app walks a
-project from raw videos to a trained, scored network and its predictions on new animals,
-and every step is also a `zephyr` command you can script on a cluster.
+markers and no pose tracking: only a crop box around the snout. An app, used from a
+browser on the machine with the videos or over SSH, walks a project from raw videos to a
+trained, scored network and its predictions on new animals, and every step is also a
+`zephyr` command you can script on a cluster.
 
 ## Quick start
 
@@ -43,13 +44,15 @@ Zephyr needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and `ffmpeg` on your
 ```bash
 git clone https://github.com/AllenNeuralDynamics/zephyr
 cd zephyr
-uv sync --locked --all-packages --extra gpu --extra ui    # or --extra cpu
-uv run zephyr gui
+uv sync --locked --all-packages --extra gpu --extra app    # or --extra cpu
+cd app && npm ci && npm run build && cd ..                  # the app's front end, once
+uv run zephyr app
 ```
 
-The app opens on a project folder and guides you through each step. The
-[tutorial](https://allenneuraldynamics.github.io/zephyr/tutorial/) takes a few sessions of
-our dataset (public, no credentials needed) from videos to predictions.
+The app opens in your browser on a project folder and guides you through each step. The
+[tutorial](https://allenneuraldynamics.github.io/zephyr/tutorial/) takes a folder of your
+own recordings (per recording a video, its frame timestamps and a breathing sensor) from
+videos to predictions.
 
 No install? **[Try it online](https://allenneuraldynamics.github.io/zephyr/app/)**: choose
 an MP4, place the crop box on the snout, and get the predicted breathing. The video never
@@ -61,8 +64,8 @@ leaves your computer; it is decoded and predicted on your own GPU in Chrome or E
   converted to gray. Zephyr needs no markers and no pose tracking.
 - **Two outputs.** A continuous breathing trace, and an *onset head* that marks each
   inhale with a probability.
-- **The view you have.** A network learns the camera view it is trained on: face, side
-  or front.
+- **The view you have.** A network learns the camera view it is trained on, whatever
+  your rig films: the face from the front, from the side or from below.
 - **Quality control without a sensor** (experimental). Each prediction gets label-free
   scores, placed among the network's own validation windows.
 
@@ -89,22 +92,26 @@ network chooses on its own validation clips.
 
 ## The app
 
-<div align="center">
-<img src="docs/assets/screens/train-progress.webp" alt="The Train step of the app: preprocessing, the experiment, and a run's loss and validation curves" width="900" />
-</div>
+`zephyr app` (the `app` extra) has two paths. **Train**: list the videos, place the
+crops, label the breathing, split the sessions, train and read the scores. **Measure**:
+choose videos, place the snout crop, predict and review each trace with its quality
+control.
 
 | Step | In the app | Command |
 | --- | --- | --- |
-| List the videos and check their files | Clips | `zephyr clips scan`, `zephyr clips check` |
-| Place one crop box per recording | Boxes | `zephyr annotate --prepare`, `--auto` |
-| Check the breathing events the network learns from | Breathing | `zephyr annotate events --auto` |
-| Crop every clip into a feature cache | Train | `zephyr preprocess` |
-| Split sessions, train and score | Train | `zephyr run` |
-| Read the scores and traces | Results | `zephyr evaluate` |
-| Predict and judge new videos | Predict | `zephyr predict`, `zephyr quality-control` |
+| List the videos and check their files | Train: Videos | `zephyr clips scan`, `zephyr clips check` |
+| Place one crop box per recording | Train: Snout | `zephyr annotate --prepare`, `--auto` |
+| Check the breathing events the network learns from | Train: Labels | `zephyr annotate events --auto` |
+| Crop every clip into a feature cache | Train: Train | `zephyr preprocess` |
+| Split sessions, train and score | Train: Split, Train | `zephyr run` |
+| Read the scores and traces | Train: Results | `zephyr evaluate` |
+| Predict and judge new videos | Measure | `zephyr predict`, `zephyr quality-control` |
 
-The app only runs these commands, so anything done in it can be repeated from the
-command line (its **Copy command** button gives the exact one).
+Each screen has a guided tour of its controls (**Help › Tour of this screen**; `?` lists
+its keys). The app only runs these commands, so anything done in it can be repeated from the
+command line (its **Copy command** button gives the exact one). It runs on the machine
+with the videos and the GPU; from your desktop, open it through `ssh -L`. See [The
+served app](https://allenneuraldynamics.github.io/zephyr/reference/web-app/).
 
 ## Your own data
 

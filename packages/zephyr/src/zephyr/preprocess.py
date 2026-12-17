@@ -35,7 +35,7 @@ from .config import (
     load,
     require_videos,
 )
-from .progress import Progress
+from .progress import PartsProgress, Progress
 from .targets import load_target
 from .video import count_frames, iter_frames, keyframes, probe_size
 
@@ -229,6 +229,8 @@ def preprocess_clip(
                     stats |= _write_target(clip, files, np.load(files["times"]))
                 sidecar |= {"stats": stats, "thermistor": thermistor, "events": labels}
                 files["sidecar"].write_text(json.dumps(sidecar, indent=2))
+            if progress is not None:
+                progress.expect(0)  # a part that decodes nothing, so 100% is reached
             return features.lookup(clip, params, cache_dir)
 
     cut = keyframes(clip.video) if pieces > 1 else None  # also counts the frames
@@ -241,7 +243,7 @@ def preprocess_clip(
     n_anchors = len(anchor_indices)
     anchor_times = native_times[anchor_indices]
     if progress is not None:
-        progress.total = n_expected
+        progress.expect(n_expected)
 
     box_w, box_h = clip.box[2], clip.box[3]
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -348,8 +350,14 @@ def preprocess_clips(
     ]
     # Workers go to clips; a clip has those left over, decoding in pieces side by side
     pieces = max(1, workers // max(1, len(pending)))
-    # One clip shows its frames as they decode; many show each as it finishes
-    progress = Progress("decoding", 1, "frames") if len(pending) == 1 else None
+    # Frames as they decode, over every clip decoding (the app reads this line)
+    progress = (
+        Progress("decoding", 1, "frames")
+        if len(pending) == 1
+        else PartsProgress("decoding", len(pending), "frames")
+        if pending
+        else None
+    )
     print(
         f"{len(unique)} clip(s), {len(unique) - len(pending)} already cached | "
         f"target {params.target_size[0]}x{params.target_size[1]} | select "
@@ -365,36 +373,38 @@ def preprocess_clips(
 
     completed = 0
     print_lock = threading.Lock()
-    with ThreadPoolExecutor(max_workers=workers) as executor:
-        futures = {
-            executor.submit(
-                preprocess_clip,
-                clip,
-                params,
-                cache_dir,
-                pieces=pieces,
-                progress=progress,
-            ): clip
-            for clip in pending
-        }
-        try:
-            for future in as_completed(futures):
-                entry = future.result()
-                if progress is not None:
-                    progress.close()
-                with print_lock:
-                    completed += 1
-                    print(
-                        f"  [{completed}/{len(pending)}] "
-                        f"{_describe(futures[future], entry, params, cache_dir)}",
-                        flush=True,
-                    )
-        except BaseException:
-            # Don't wait out every already-submitted clip before reporting a
-            # failure -- drop whatever hasn't started yet and re-raise.
-            for waiting in futures:
-                waiting.cancel()
-            raise
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            futures = {
+                executor.submit(
+                    preprocess_clip,
+                    clip,
+                    params,
+                    cache_dir,
+                    pieces=pieces,
+                    progress=progress,
+                ): clip
+                for clip in pending
+            }
+            try:
+                for future in as_completed(futures):
+                    entry = future.result()
+                    with print_lock:
+                        completed += 1
+                        print(
+                            f"  [{completed}/{len(pending)}] "
+                            f"{_describe(futures[future], entry, params, cache_dir)}",
+                            flush=True,
+                        )
+            except BaseException:
+                # Don't wait out every already-submitted clip before reporting a
+                # failure -- drop whatever hasn't started yet and re-raise.
+                for waiting in futures:
+                    waiting.cancel()
+                raise
+    finally:
+        if progress is not None:  # ends its line, a clip failing or not
+            progress.close()
 
     return features.require(clips, params, cache_dir)
 
@@ -437,7 +447,7 @@ def main(argv: list[str] | None = None) -> None:
         if unboxed:
             raise SystemExit(
                 f"{len(unboxed)} clip(s) in {path} have no hand-placed box: "
-                f"{unboxed}\nPlace them in `zephyr gui` (Boxes)."
+                f"{unboxed}\nPlace them in `zephyr app` (Snout)."
             )
         native = probe_size(clips[0].video)
         print(f"{path.name}: native {native[0]}x{native[1]}", flush=True)

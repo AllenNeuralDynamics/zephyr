@@ -8,7 +8,7 @@ hide:
 # Zephyr
 
 <p class="lead">Breathing from video. Zephyr is a CNN + TCN network that predicts a mouse's
-breathing trace, and each inhale, from a face camera. It takes you from raw videos to a
+breathing trace, and each inhale, from a camera on its snout. It takes you from raw videos to a
 trained, scored network and its predictions on new animals.</p>
 
 [Get started](installation.md){ .md-button .md-button--primary }
@@ -28,15 +28,15 @@ trained, scored network and its predictions on new animals.</p>
 ## What it does
 
 You train it on recordings that have a breathing sensor (a nasal thermistor, for
-example) beside the face camera. It then predicts breathing on videos that have no
+example) beside the camera. It then predicts breathing on videos that have no
 sensor.
 
 - **One input: gray frames.** Each frame is cropped to a box around the snout and
   converted to gray. Zephyr needs no markers and no pose tracking.
 - **Two outputs.** A continuous breathing trace, and an *onset head* that marks each
   inhale with a probability.
-- **The view you have.** A network learns the camera view it is trained on: face, side
-  or front.
+- **The view you have.** A network learns the camera view it is trained on, whatever
+  your rig films: the face from the front, from the side or from below.
 - **Honest scores.** Video and sensor are aligned by their timestamps, never by sample
   index. A video on both sides of a fold is refused, and clips a network trained on can
   never be scored by mistake.
@@ -57,7 +57,8 @@ sensor.
 
     ---
 
-    From a folder of videos to a trained network and its predictions, in the app.
+    From a folder of your own recordings to a trained network and its predictions, in
+    the app.
 
     [:octicons-arrow-right-24: Start the tutorial](tutorial/index.md)
 
@@ -102,15 +103,18 @@ network chooses on its own validation clips.
 
 ## The workflow
 
+`zephyr app` serves the app ([The served app](reference/web-app.md)); every step runs
+a `zephyr` command, which you can also run yourself.
+
 | Step | In the app | Command |
 | --- | --- | --- |
-| List the videos and check their files | [Clips](tutorial/clips.md) | `zephyr clips scan`, `zephyr clips check` |
-| Place one crop box per recording | [Boxes](tutorial/boxes.md) | `zephyr annotate --prepare`, `--auto` |
-| Check the breathing events the network learns from | [Breathing](tutorial/breathing.md) | `zephyr annotate events --auto` |
-| Crop every clip into a feature cache | [Train](tutorial/train.md) | `zephyr preprocess` |
-| Split sessions, train and score | [Train](tutorial/train.md) | `zephyr run` |
-| Read the scores and traces | [Results](tutorial/results.md) | `zephyr evaluate` |
-| Predict and judge new videos | [Predict](tutorial/predict.md) | `zephyr predict`, `zephyr quality-control` |
+| List the videos and check their files | Train › [Videos](tutorial/clips.md) | `zephyr clips scan`, `zephyr clips check` |
+| Place one snout crop per recording | Train › [Snout](tutorial/boxes.md) | `zephyr annotate --prepare`, `--auto` |
+| Check the breathing events the network learns from | Train › [Labels](tutorial/breathing.md) | `zephyr annotate events --auto` |
+| Split sessions into an experiment | Train › [Split](tutorial/train.md) | an experiment file |
+| Crop every clip into a feature cache, train and score | Train › [Train](tutorial/train.md#train) | `zephyr preprocess`, `zephyr run` |
+| Read the scores and traces | Train › [Results](tutorial/results.md) | `zephyr evaluate` |
+| Measure and review new videos | Measure › [Videos, Snout, Breathing](tutorial/predict.md) | `zephyr predict --quality-control` |
 
 ## About
 

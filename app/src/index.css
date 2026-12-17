@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+/* Theme tokens. Dark only. What is drawn in script (uPlot, canvases, CodeMirror) takes them from lib/theme.ts: change both. */
+:root {
+  --bg: #0d0e10;
+  --panel: #15171a;
+  --raise: #1d2024;
+  --line: #272b30;
+  --text: #e9ecef;
+  --dim: #8a9199;
+  --faint: #5b626a;
+  --accent: #6cc4ff;
+  --on-accent: #07212f;
+  --good: #4cc98a;
+  --poor: #f0706a;
+  --warn: #f2b950;
+  --stage: #08090a;
+
+  --radius: 6px;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raise: var(--raise);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-dim: var(--dim);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-good: var(--good);
+  --color-poor: var(--poor);
+  --color-warn: var(--warn);
+  --color-stage: var(--stage);
+
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: var(--radius);
+  --radius-lg: 8px;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    margin: 0;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  ::selection {
+    background: rgb(108 196 255 / 0.3);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 5px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@utility mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@utility chrome {
+  user-select: none;
+  -webkit-user-select: none;
+}

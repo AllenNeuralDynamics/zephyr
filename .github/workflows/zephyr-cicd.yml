@@ -26,8 +26,6 @@ jobs:
     env:
       # `uv run` would otherwise re-sync without --extra cpu and uninstall torch.
       UV_NO_SYNC: "1"
-      # The app's windows are tested without a display.
-      QT_QPA_PLATFORM: offscreen
     strategy:
       fail-fast: false
       matrix:
@@ -39,11 +37,11 @@ jobs:
         with:
           enable-cache: true
 
-      - name: Install ffmpeg and the libraries Qt needs offscreen
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Install python dependencies
-        run: uv sync --python ${{ matrix.python-version }} --all-packages --extra cpu --extra ui
+        run: uv sync --python ${{ matrix.python-version }} --all-packages --extra cpu --extra app
 
       - name: Run ruff format
         run: uv run ruff format --check
@@ -84,6 +82,31 @@ jobs:
 
       - run: npm run build
 
+  # The served app's front end (app/) type-checks, passes its tests and builds; its build
+  # goes into packages/zephyr/src/zephyr/app/static/, which the release wheel ships.
+  app:
+    runs-on: ubuntu-latest
+    name: Served app front end
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run check
+
+      - run: npm test
+
+      - run: npm run build
+
   # ╔─────────────────────────────────────────────────────────────────╗
   # │   ____        _     _ _        ____      _                      │
   # │  |  _ \ _   _| |__ | (_) ___  |  _ \ ___| | ___  __ _ ___  ___  │
@@ -96,7 +119,7 @@ jobs:
   prepare-release:
     runs-on: ubuntu-latest
     name: Build release wheel
-    needs: tests
+    needs: [tests, app]
     if: github.event_name == 'release' && github.event.action == 'published'
     steps:
       - uses: actions/checkout@v7
@@ -107,6 +130,19 @@ jobs:
       - uses: astral-sh/setup-uv@v8.2.0
         with:
           enable-cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      # The served app's front end, built into zephyr/app/static/ so the wheel ships it.
+      - name: Build the served app's front end
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
 
       - name: Build wheel
         run: uv build --package zephyr
