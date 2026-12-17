@@ -2,7 +2,7 @@
 
 Its clip lists are the ``*.toml`` files in it; beside them ``experiments/`` (each written
 once, never edited), ``frames/`` (one frame per clip, for boxes), ``cache/`` (the
-feature cache), ``runs/<experiment>/`` and ``predictions/<name>/``. Needs no Qt.
+feature cache), ``runs/<experiment>/`` and ``predictions/<name>/``.
 """
 
 import json
@@ -225,14 +225,6 @@ def cache_need(clip_lists: list[Path], cache_dir: Path) -> CacheNeed:
     return CacheNeed(total, todo, cached, unknown)
 
 
-def human_bytes(count: float) -> str:
-    for unit in ("bytes", "KB", "MB", "GB"):
-        if count < 1000 or unit == "GB":
-            return f"{count:.0f} {unit}" if unit == "bytes" else f"{count:.1f} {unit}"
-        count /= 1000
-    return ""
-
-
 def split_groups(
     groups: list[str], proportions: tuple[float, float, float], seed: int = 1
 ) -> tuple[list[str], list[str], list[str]]:
@@ -415,34 +407,7 @@ class Project:
                     )
         return None
 
-    def steps(self) -> dict[str, Step]:
-        """Each step's state, read from the folder alone (keyed by page title)."""
-        out = {"Project": Step(DONE, str(self.root))}
-        out.update(self._list_steps())
-        real = [
-            r for r in self.runs() if "smoke" not in r.relative_to(self.runs_dir).parts
-        ]
-        trained = [r for r in real if (r / "best.pt").is_file()]
-        experiments = self.experiments()
-        out["Train"] = Step(
-            DONE if trained else PARTLY if experiments or real else TODO,
-            f"{len(experiments)} experiment(s), {len(trained)} trained run(s)",
-        )
-        scored = [r for r in real if (r / "evaluation.json").is_file()]
-        out["Results"] = Step(
-            DONE if scored else TODO, f"{len(scored)} evaluated run(s)"
-        )
-        folders = [
-            p.parent
-            for p in self.predictions_dir.glob("*/predictions.json")
-            if any(p.parent.glob("*.prediction.parquet"))
-        ]
-        out["Predict"] = Step(
-            DONE if folders else TODO, f"{len(folders)} folder(s) of predictions"
-        )
-        return out
-
-    def _list_steps(self) -> dict[str, Step]:
+    def list_steps(self) -> dict[str, Step]:
         """Clips (the list loads), Boxes (every clip in use has one) and Breathing
         (a detector is named, by ``[events]`` or each clip, and every sensed clip in
         use is decided: reviewed, or marked include or exclude; named or some decided

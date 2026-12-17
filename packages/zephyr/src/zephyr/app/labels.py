@@ -1,12 +1,11 @@
-"""The Train path's label editor: the Qt Breathing page's logic behind HTTP routes.
+"""The Train path's label editor: :class:`TuneState` behind HTTP routes.
 
 One :class:`~zephyr.annotate_events.TuneState` per clip list is kept in memory as the
-draft being edited (detectors, marks, reviews, spans, videos added or removed), as the
-Qt page keeps it; nothing is written until ``save``, which writes exactly what the
-Qt page's Save writes (:meth:`TuneState.save`). A draft without unsaved changes is
+draft being edited (detectors, marks, reviews, spans, videos added or removed); nothing
+is written until ``save``, which writes what :meth:`TuneState.save` writes. A draft without unsaved changes is
 read again when its list changes on disk; one with them is ``stale`` and saving it
 over the change asks first (``409 list_changed``). The numbers drawn come from
-:mod:`zephyr.app.label_view`, as the Qt page's do. Times sent are seconds from the clip's
+:mod:`.label_view`. Times sent are seconds from the clip's
 first sensor sample (``origin``); spans are given and taken the same way.
 """
 
@@ -62,7 +61,7 @@ THRESHOLDS = {
     "artifact_z": "artifact z",
     "artifact_pad_s": "artifact pad (s)",
 }
-"""The suggestion thresholds the Qt Selection tab offers, with its labels."""
+"""The suggestion thresholds the Selection tab offers, with its labels."""
 SELECTIONS = (None, "include", "exclude")
 SPAN_KINDS = ("exclude", "include")
 
@@ -846,8 +845,8 @@ def labels_router(state: AppState, lists: Lists) -> APIRouter:
 
     @router.post("/save")
     def save(name: str, body: SaveBody) -> dict:
-        """Write the marks, spans, detectors and videos into the list, as the Qt
-        page's Save does; over a change made on disk since it was read only with
+        """Write the marks, spans, detectors and videos into the list
+        (:meth:`TuneState.save`); over a change made on disk since it was read only with
         *overwrite*."""
         draft = labels.draft(name)
         with draft.lock, lists.lock(draft.path):

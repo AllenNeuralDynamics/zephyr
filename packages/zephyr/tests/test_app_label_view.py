@@ -1,5 +1,5 @@
-"""The label editor's headless numbers (``zephyr.app.label_view``), shared by the Qt
-Breathing page and the browser app's Labels step."""
+"""The label editor's numbers (``zephyr.app.label_view``), behind the app's Breathing
+step."""
 
 import numpy as np
 import pandas as pd
@@ -9,19 +9,10 @@ from zephyr.app.label_view import (
     bin_width,
     event_table,
     histograms,
-    outline,
     rate_flags,
     rate_series,
     rate_track,
 )
-
-
-def test_outline_keeps_each_buckets_extremes():
-    t = np.arange(1000) / 100
-    x = np.sin(t * 7)
-    times, lo, hi = outline(t, x, 50)
-    assert len(times) == len(lo) == len(hi) == 50
-    assert lo.min() == x.min() and hi.max() == x.max() and (lo <= hi).all()
 
 
 def test_rates_bins_and_flags():

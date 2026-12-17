@@ -1,4 +1,4 @@
-"""The child process the app runs a ``zephyr`` command in (``python -m``; no Qt).
+"""The child process the app runs a ``zephyr`` command in (``python -m``).
 
 It calls the command's own ``main(argv)``, exactly as the command line would, so its
 output is the command's. For ``run`` it also passes training an ``on_scored`` hook that

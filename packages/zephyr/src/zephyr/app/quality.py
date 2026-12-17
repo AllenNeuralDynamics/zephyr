@@ -1,4 +1,4 @@
-"""A predictions folder's quality control as the Predict page shows it (no Qt here).
+"""A predictions folder's quality control as the Measure path shows it.
 
 :class:`QualityState` reads what ``zephyr predict --quality-control`` wrote: each video's
 report (``<stem>.qc.json``) and, when the folder's checkpoint has one, its reference
@@ -130,16 +130,6 @@ class QualityState:
         if f"pct_{measure}" in group:
             out["percentile"] = group[f"pct_{measure}"].astype(float)
         return out.reset_index(drop=True)
-
-    def window_at(self, stem: str, t: float) -> tuple[float, float] | None:
-        """The window of video *stem* holding time *t* (its clock), if any."""
-        rows = self.windows[self.windows["stem"] == stem]
-        hit = rows[(rows["start"] <= t) & (t < rows["end"])]
-        return (
-            None
-            if hit.empty
-            else (float(hit["start"].iloc[0]), float(hit["end"].iloc[0]))
-        )
 
     def good_range(self, measure: str) -> tuple[float, float] | None:
         """The 5th to 95th percentile of *measure* over the reference's good windows."""

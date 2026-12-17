@@ -1,13 +1,13 @@
 """The Train path after labelling: the split (experiments), training and results.
 
 An experiment is ``experiments/<name>.toml`` (:meth:`Project.new_experiment` writes
-the Qt form's; the text editor writes any, an existing one only when the user says
+the form's; the text editor writes any, an existing one only when the user says
 so); its runs are ``runs/<experiment>/[smoke/]<fold>/seed-<n>/``. Preprocessing,
 training and scoring are ``zephyr`` commands run as jobs; whatever would fill the
 cache, delete a run or score one again answers ``409`` with a ``reason`` until the
 call is repeated with the confirming field. A run's progress is its
 ``history.json``, streamed while the client watches; the stream ends when the server
-stops (:meth:`~.log.ActivityLog.close`). No Qt here.
+stops (:meth:`~.log.ActivityLog.close`).
 """
 
 import asyncio
@@ -53,7 +53,7 @@ MEASURES = (
     ("kl_ibi", "KL-IBI"),
     ("head_inhale_f1", "head inhale F1"),
 )
-"""The scores the Qt Results page shows, in its order and words."""
+"""The scores the results show, in their order and words."""
 HISTORY_POLL = 1.0
 """Seconds between looks at a watched run's ``history.json``."""
 KEEPALIVE = 15.0
@@ -377,7 +377,7 @@ def train_router(state: AppState, lists: Lists) -> APIRouter:
     @router.post("/split")
     def split(body: SplitBody) -> dict:
         """Draw the list's sessions into train, validation and test in *shares*
-        (the Qt form's Auto split); nothing is written."""
+        (the form's Auto split); nothing is written."""
         path = lists.path(body.list)
         groups = list(dict.fromkeys(c.group for c in lists.load(path).resolve()))
         try:
@@ -396,8 +396,7 @@ def train_router(state: AppState, lists: Lists) -> APIRouter:
 
     @router.post("/experiments")
     def new_experiment(body: NewExperiment) -> dict:
-        """Write ``experiments/<name>.toml`` from the form, as the Qt page's Write
-        experiment does: validated first, never over an existing one."""
+        """Write ``experiments/<name>.toml`` from the form: validated first, never over an existing one."""
         project = training.project
         source = lists.path(body.list)
         path = training.experiment_path(body.name, exists=False)
@@ -766,7 +765,7 @@ def train_router(state: AppState, lists: Lists) -> APIRouter:
         t1: float | None = None,
     ) -> dict:
         """A test clip's saved trace against its sensor (``traces/``), with both
-        inhales, as the Qt Results page draws it; ``404`` without a saved trace."""
+        inhales; ``404`` without a saved trace."""
         run = training.run_path(id)
         try:
             found = training.project.scored_trace(run, clip)

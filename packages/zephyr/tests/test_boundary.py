@@ -28,7 +28,7 @@ MODULES = sorted(
     "zephyr." + ".".join(p.relative_to(SRC).with_suffix("").parts)
     for p in SRC.rglob("*.py")
     if p.name not in ("__init__.py", "_version.py")
-    # the app's windows need the optional `ui` extra, which CI may not install
+    # predict --box-gui's window needs the optional `ui` extra, which CI does not install
     and (find_spec("PySide6") or not _needs_qt(p))
 )
 

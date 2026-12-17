@@ -1,9 +1,8 @@
 """Running a ``zephyr`` command from the app: in a local child process, never remotely.
 
 A :class:`Job` starts :mod:`.worker` with ``python -m``, so a crash, a CUDA error or
-Cancel never takes the window down, and a stopped run resumes with ``--resume``. Its
-output is read on a thread and drained with :meth:`Job.poll`; no Qt here, so jobs are
-tested headless. :meth:`Job.command_line` is the same command for a terminal.
+Cancel never takes the server down, and a stopped run resumes with ``--resume``. Its
+output is read on a thread and drained with :meth:`Job.poll`. :meth:`Job.command_line` is the same command for a terminal.
 """
 
 import json

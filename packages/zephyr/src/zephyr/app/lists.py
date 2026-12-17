@@ -1,12 +1,11 @@
 """The Train path's clip lists: ``<project>/<name>.toml``, made without a network.
 
-A list is what the desktop app's Clips page makes (``clips scan`` without
-``--checkpoint``): each video with its session (``group``), timestamps and sensor
-file, on a frame size chosen when it is made. Its crops are placed here as the Qt
-Boxes window does (one :class:`~zephyr.annotate.BoxState` per list, under a lock,
+A list is what ``clips scan`` makes without
+``--checkpoint``: each video with its session (``group``), timestamps and sensor
+file, on a frame size chosen when it is made. Its crops are placed here (one :class:`~zephyr.annotate.BoxState` per list, under a lock,
 every change saved to the list), but nothing is fixed by a network: the crop size and
 the frame ("Downsample to") are free. Its text is read and saved as a Measure set's
-list is. No Qt here.
+list is.
 """
 
 import threading
@@ -44,12 +43,11 @@ from .project import Project, preview_scan
 from .state import ApiError, AppState, posix
 
 STEP = 8
-"""Pixels the crop grows or shrinks by (the Qt Boxes window's ``[ ]`` and -/+)."""
+"""Pixels the crop grows or shrinks by (``[ ]`` and -/+)."""
 MIN_BOX = 16
 """The smallest crop (``BoxState.resize``)."""
 DIVISORS = (("native", 1), ("1/2", 2), ("1/3", 3), ("1/4", 4))
-"""The frame sizes offered: the videos' own, halved, a third, a quarter (as the Qt
-Clips page and Boxes window offer them)."""
+"""The frame sizes offered: the videos' own, halved, a third, a quarter."""
 MAX_TEXT = 8 * 1024 * 1024
 """The longest clip list the editor saves, in characters."""
 
@@ -102,7 +100,7 @@ def frame_choices(native: tuple[int, int] | None) -> list[dict]:
 
 def summary(project: Project, path: Path) -> dict:
     """The contract's ``ListSummary`` of the clip list *path*."""
-    steps = Project(project.root, clip_list=path)._list_steps()
+    steps = Project(project.root, clip_list=path).list_steps()
     out = {
         "name": path.stem,
         "path": posix(path),
@@ -271,7 +269,7 @@ class Lists:
     def boxes(self, path: Path) -> OpenedBoxes:
         """The list's crops (call under its lock), read again when the list changed
         on disk. With a frame cached for every clip it opens on those frames alone
-        (the videos may be elsewhere), as the Qt Boxes page does."""
+        (the videos may be elsewhere)."""
         stamp = _stamp(path)
         cached = self._opened.get(path.resolve())
         if cached and cached.stamp == stamp:

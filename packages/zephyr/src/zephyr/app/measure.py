@@ -1,10 +1,10 @@
 """The Measure path's routes: sets of videos, their crops, predictions and review.
 
 A set is ``predictions/<name>/videos.toml`` (``clips scan --checkpoint``), its folder
-``predict --out``. Crops are edited here, as the Qt Boxes window does (one
+``predict --out``. Crops are edited here (one
 :class:`~zephyr.annotate.BoxState` per set, under a lock; every change saved to the
 list); ``crops.json`` beside it, the app's own file, keeps the set's checkpoint and
-which crops Auto placed. No Qt here, and torch only once a route needs it.
+which crops Auto placed. Torch only once a route needs it.
 """
 
 import base64
@@ -283,7 +283,7 @@ class NewSet(BaseModel):
     glob: str = DEFAULT_GLOB
     timestamps: str = DEFAULT_TIMESTAMPS
     """Each video's timestamps file: another than the default is passed as ``clips
-    scan --timestamps`` unless a frame rate is given (as the Qt Predict page does)."""
+    scan --timestamps`` unless a frame rate is given."""
     checkpoint: str
     frame_rate: float | None = Field(default=None, allow_inf_nan=False)
     replace: bool = False
@@ -323,8 +323,8 @@ class VideoSettings(Keys):
     """What a video of a set has of its own; a field left out is unchanged."""
 
     input_scale: float | None = Field(default=None, ge=0.05, le=16, allow_inf_nan=False)
-    """The video on this many times the list's frame (``Clip.frame``; the Qt Boxes
-    window's 0.05 to 16): the crop keeps its pixels, so it covers less of the image."""
+    """The video on this many times the list's frame (``Clip.frame``, 0.05 to
+    16): the crop keeps its pixels, so it covers less of the image."""
     frame_rate: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     """``Clip.frame_rate`` in place of its timestamps; null takes it off."""
 
@@ -995,7 +995,7 @@ def measure_router(state: AppState) -> APIRouter:
 
     @router.post("/sets/{name}/videos")
     def add_videos(name: str, body: NewVideos) -> dict:
-        """Add videos to the list (as the Qt Videos tab does), then cache a frame of
+        """Add videos to the list, then cache a frame of
         each for its crop (``annotate --prepare``)."""
         files = sets.files(name)
         project = sets.project
@@ -1092,8 +1092,8 @@ def measure_router(state: AppState) -> APIRouter:
 
     @router.post("/sets/{name}/videos/settings")
     def video_settings(name: str, body: VideoSettings) -> dict:
-        """Set what videos have of their own: input scale (as the Qt Boxes window
-        does, in process) and frame rate (in the list). The crop and the list's
+        """Set what videos have of their own: input scale (in
+        process) and frame rate (in the list). The crop and the list's
         frame are the network's and are not settable here."""
         files = sets.files(name)
         given = body.model_fields_set

@@ -25,7 +25,6 @@ from zephyr.app.project import (
     Project,
     _scored,
     cache_need,
-    human_bytes,
     is_smoke,
     preview_scan,
     run_label,
@@ -139,11 +138,10 @@ class StepTests(unittest.TestCase):
         self.videos = [touch_clip(self.root / "data", g, 1) for g in (1, 2)]
 
     def states(self, project) -> dict[str, str]:
-        return {title: step.state for title, step in project.steps().items()}
+        return {title: step.state for title, step in project.list_steps().items()}
 
-    def test_an_empty_project_has_everything_to_do(self):
+    def test_a_project_without_a_list_has_everything_to_do(self):
         states = self.states(Project.open(self.root))
-        self.assertEqual(states.pop("Project"), DONE)
         self.assertEqual(set(states.values()), {TODO})
 
     def test_boxes_and_breathing_follow_the_clip_list(self):
@@ -154,7 +152,7 @@ class StepTests(unittest.TestCase):
         states = self.states(project)
         self.assertEqual((states["Clips"], states["Boxes"]), (DONE, PARTLY))
         self.assertEqual(states["Breathing"], TODO)  # the built-in default, unreviewed
-        self.assertIn("1 of 2 clip(s) boxed", project.steps()["Boxes"].detail)
+        self.assertIn("1 of 2 clip(s) boxed", project.list_steps()["Boxes"].detail)
         path.write_text(
             text.replace(
                 "[[clip]]", '[events]\nmethod = "peak_detection"\n\n[[clip]]', 1
@@ -167,30 +165,6 @@ class StepTests(unittest.TestCase):
         self.assertEqual(self.states(project)["Breathing"], DONE)
         path.write_text(named.replace('.mp4"\n', '.mp4"\nselection = "include"\n'))
         self.assertEqual(self.states(project)["Breathing"], DONE)  # marked, unreviewed
-
-    def test_train_results_and_predict_follow_the_folders(self):
-        write_list(self.root / "clips.toml", self.videos)
-        project = Project.open(self.root)
-        smoke = self.root / "runs" / "e" / "smoke" / "fold" / "seed-1"
-        smoke.mkdir(parents=True)
-        (smoke / "best.pt").touch()
-        (smoke / "evaluation.json").write_text("{}")
-        states = self.states(project)
-        self.assertEqual((states["Train"], states["Results"]), (TODO, TODO))
-        project.new_experiment("e", train=["1"], test={"test": ["2"]})
-        self.assertEqual(self.states(project)["Train"], PARTLY)
-        run = self.root / "runs" / "e" / "fold" / "seed-1"
-        run.mkdir(parents=True)
-        (run / "best.pt").touch()
-        self.assertEqual(self.states(project)["Train"], DONE)
-        (run / "evaluation.json").write_text("{}")
-        self.assertEqual(self.states(project)["Results"], DONE)
-        out = self.root / "predictions" / "first"
-        out.mkdir(parents=True)
-        (out / "predictions.json").write_text("{}")
-        self.assertEqual(self.states(project)["Predict"], TODO)
-        (out / "video.prediction.parquet").touch()
-        self.assertEqual(self.states(project)["Predict"], DONE)
 
 
 class RunTests(unittest.TestCase):
@@ -275,8 +249,6 @@ class CacheNeedTests(unittest.TestCase):
             )
             self.assertLess(kept, 1000)  # only the frames on the select_fs grid
             self.assertEqual(need.bytes, 2 * kept * (32 * 32 + CACHE_BYTES_PER_FRAME))
-        self.assertEqual(human_bytes(1.3e9), "1.3 GB")
-        self.assertEqual(human_bytes(512), "512 bytes")
 
 
 class CommandSurfaceTests(unittest.TestCase):
@@ -293,16 +265,11 @@ class CommandSurfaceTests(unittest.TestCase):
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
             events(["list.toml"])  # --auto is required
 
-    def test_clips_select_is_gone_and_gui_opens_on_a_page(self):
+    def test_clips_select_is_gone(self):
         from zephyr.clips import main as clips
-        from zephyr.gui import PAGES
-        from zephyr.gui import main as gui
 
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
             clips(["select", "list.toml"])
-        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
-            gui(["--page", "boxes"])  # a page needs a project
-        self.assertEqual(PAGES[2:4], ("boxes", "breathing"))
 
 
 class PreviewTests(unittest.TestCase):
@@ -356,13 +323,13 @@ class SplitTests(unittest.TestCase):
                 split_groups(groups, shares)
 
 
-class WithoutTheUiExtraTests(unittest.TestCase):
-    def test_the_headless_parts_import_and_the_app_says_what_to_install(self):
+class WithoutQtTests(unittest.TestCase):
+    def test_the_app_and_the_commands_import_without_qt(self):
         code = (
             "import sys; sys.modules['PySide6'] = sys.modules['pyqtgraph'] = None; "
             "import zephyr.annotate, zephyr.annotate_events, zephyr.predict; "
             "import zephyr.app.project, zephyr.app.command, zephyr.app.worker; "
-            "import zephyr.gui; zephyr.gui.main([])"
+            "import zephyr.app.server, zephyr.cli"
         )
         result = subprocess.run(
             [sys.executable, "-c", code],
@@ -371,8 +338,7 @@ class WithoutTheUiExtraTests(unittest.TestCase):
             timeout=300,
             check=False,
         )
-        self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("needs the `ui` extra", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 class JobTests(unittest.TestCase):

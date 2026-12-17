@@ -1,10 +1,9 @@
-"""What the label editor draws, computed without Qt: the numbers behind the Breathing page.
+"""What the label editor draws: the numbers behind the Train path's Breathing step.
 
 :class:`zephyr.annotate_events.TuneState` holds the clips and their detectors; this
-module turns one clip of it into what the page shows: the raw amplitude track, the
+module turns one clip of it into what the editor shows: the raw amplitude track, the
 rate and amplitude lines binned to the window, the three distributions for a rate
-band, and the event table. The Qt page (:mod:`.breathing`) and the browser app's
-server (:mod:`zephyr.app.labels`) both call it, so the two show the same numbers.
+band, and the event table. The label routes (:mod:`.labels`) call it.
 """
 
 import numpy as np
@@ -39,14 +38,6 @@ def binned(t, y, t0: float, width: float, median: bool = False):
     grouped = pd.Series(np.asarray(y)).groupby(index)
     values = grouped.median() if median else grouped.mean()
     return t0 + (values.index.to_numpy() + 0.5) * width, values.to_numpy()
-
-
-def outline(t: np.ndarray, x: np.ndarray, buckets: int):
-    """Bucket times with the minimum and maximum of *x* in each (a faithful outline)."""
-    size = max(1, len(x) // buckets)
-    n = size * (len(x) // size)
-    blocks = x[:n].reshape(-1, size)
-    return t[:n].reshape(-1, size)[:, size // 2], blocks.min(axis=1), blocks.max(axis=1)
 
 
 def raw_of(trace: Trace) -> np.ndarray:

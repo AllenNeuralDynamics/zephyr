@@ -71,7 +71,7 @@ class QualityStateTests(unittest.TestCase):
         self.assertIsNone(state.reference)
         self.assertEqual([r.kind for r in state.rows("peak_prob")], ["video", "video"])
 
-    def test_each_video_is_summarised_and_found_by_time(self):
+    def test_each_video_is_summarised_over_time(self):
         state = QualityState(self.folder)
         self.assertEqual(
             state.measures()[:2], ["head_trace_f1", "alternation_break_frac"]
@@ -80,10 +80,6 @@ class QualityStateTests(unittest.TestCase):
         self.assertAlmostEqual(table.loc["one", "minutes"], 1.5, places=2)
         windows = state.over_time("one", "peak_prob")
         self.assertEqual(len(windows), 3)
-        self.assertEqual(
-            state.window_at("one", 45.0), tuple(windows.iloc[1][["start", "end"]])
-        )
-        self.assertIsNone(state.window_at("one", 500.0))
 
     def test_a_folder_without_reports_is_empty(self):
         self.assertTrue(QualityState(self.root).empty)

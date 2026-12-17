@@ -18,8 +18,7 @@ from .log import ActivityLog
 from .project import Project, run_label
 
 VIDEO_LIST = "videos.toml"
-"""A Measure set's clip list in its ``predictions/<name>/`` folder (as
-``gui.predicting.VIDEO_LIST``, which imports Qt)."""
+"""A Measure set's clip list in its ``predictions/<name>/`` folder."""
 PREDICTION_SUFFIX = ".prediction.parquet"
 """A video's predictions beside its set's list (``zephyr.predict.SUFFIX``, which
 imports torch)."""
