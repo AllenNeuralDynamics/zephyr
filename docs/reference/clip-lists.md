@@ -73,7 +73,7 @@ decoding video.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `video` | | the clip's video. Omit it for a sensor-only entry (a whole session), which only the app's Labels step reads |
+| `video` | | the clip's video. Omit it for a sensor-only entry (a whole session), which only the app's Labels step reads; every step that needs frames refuses it |
 | `timestamps` | derived | frame timestamps, parquet or CSV (by suffix), column `Time` |
 | `frame_rate` | none | frames per second of a video with no timestamps, instead of `timestamps`: frame *i* is at *i* / `frame_rate` s, which assumes the camera dropped no frames (`clips scan --frame-rate`, `predict --frame-rate`) |
 | `thermistor` | derived | breathing sensor, parquet or CSV (by suffix), columns `Time` and `Signal`; `false` for an unlabelled clip |

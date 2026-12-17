@@ -80,7 +80,10 @@ against each other only.
 | `frames/`, `cache/`, `runs/` | what the commands it runs write |
 | your user settings | the recent projects and which tours you have seen (`%APPDATA%\zephyr\app.json` on Windows, `~/.config/zephyr/app.json` elsewhere), never in a project |
 
-It never deletes a video, never writes a run folder outside the project, and keeps its
+Every step runs a `zephyr` command on this machine, in a child process of the server,
+with the arguments the command line takes (**Copy command** gives that line), so a crash
+or **Cancel** leaves the app running. It never deletes a video, never writes a run
+folder outside the project, and keeps its
 activity log in memory only. It asks before it makes a folder a project, fills the
 feature cache (saying how much space it takes), predicts or trains again over existing
 outputs, scores a run again, replaces an experiment, writes an experiment with no

@@ -94,6 +94,27 @@ windows.
 | `infer_window` | 1024 | window length for whole-clip inference |
 | `frame_chunk` | 256 | frames encoded per batch |
 
+### How some of these behave
+
+- **`ema_decay`.** Validation selects on the averaged weights once they have settled
+  (about 3 / (1 − `ema_decay`) steps), and the `patience` count starts afresh then: a
+  best score of the live weights, noisier, is no bar for them.
+- **`rate_balance`** weights each `[[fold.train]]` source's windows on its own, and
+  bins holding under 1% of its windows count as 1%. Validation windows are never
+  balanced.
+- **`temporal_kernel`, `signal_pool`, `onset_input`.** `temporal_kernel` makes only the
+  encoder's first layer see neighbouring frames; later layers stay per frame. All three
+  are stored in the checkpoint's `arch_kwargs`.
+- **`w_phase`.** The phase head learns the sin and cos of the breath phase, 0 to 2π
+  between consecutive sensor inhalations (masked before the first, from the last, and
+  over a cycle touching an excluded span), with the loss
+  `w_phase * mean(1 - cos(φ̂ - φ))`. Scoring is unchanged. Its checkpoint's
+  `arch_kwargs` hold `phase_head = true`, and `history.json` gains `train_phase` and
+  `val_phase`. Comparison networks refuse it.
+- **`save_every`.** The `epoch-<n>.pt` snapshots are scorable like `best.pt`, but they
+  are mid-schedule (the learning rate not yet decayed): they show how the score evolves,
+  not what a shorter run would give.
+
 ## `[fold.train_params.augmentation]`
 
 On by default.

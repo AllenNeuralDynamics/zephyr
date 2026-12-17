@@ -33,6 +33,12 @@ How `zephyr run` and `zephyr evaluate` score a prediction against the breathing 
     after, of the prediction's own output grid: 25 ms at 60 Hz, 50 ms at 30 Hz. Each
     true event is matched at most once (an optimal one-to-one assignment).
 
+**Predicted events come from the same detector.**
+:   Events a network does not assert itself (exhales, and the inhales of a network
+    without an onset head) are found by the clip's own detector, with the same
+    parameters, run on the predicted trace over the span it shares with the sensor
+    (`evaluate.predicted_events`; the 40 Hz low-pass is skipped below 80 Hz).
+
 **Excluded spans are never scored.**
 :   A clip's `excluded` spans, and clips marked `selection = "exclude"`, are left out.
 
@@ -46,6 +52,11 @@ How `zephyr run` and `zephyr evaluate` score a prediction against the breathing 
 !!! warning "Compare like with like"
     Scores made before and after a scoring rule changed (time alignment, event
     tolerance, the onset threshold) are not comparable. Re-score old checkpoints before you compare them.
+    Earlier rules were: correlation by sample index; predicted events from one
+    prominence threshold over the whole trace; an event tolerance of one 60 Hz frame
+    (16.7 ms); head F1 always at 0.5; and an onset target peaking on the frame at or
+    after each event (half a frame late on average, with a false onset at both ends of
+    every window).
 
 ## Groups and summaries
 
@@ -67,7 +78,9 @@ for checkpoints trained before, the threshold is 0.5.
 
 `evaluate`, `predict`, quality control and the app use the checkpoint's threshold;
 `--head-threshold` on `evaluate` and `predict` overrides it. Every output records the
-value used and its source, so an overridden score never passes as the checkpoint's own.
+value used and its source (`flag`, `checkpoint` or `default`), so an overridden score
+never passes as the checkpoint's own. Snapshots (`epoch-<n>.pt`, `last.pt`) carry no
+threshold, and the app's live validation snippets, drawn before one is chosen, use 0.5.
 
 ## The onset head's target
 

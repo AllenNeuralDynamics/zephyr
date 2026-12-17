@@ -2,7 +2,8 @@
 
 Every step is a subcommand of `zephyr`. Run them with `uv run zephyr <subcommand>` from
 a clone. `zephyr <subcommand> --help` prints only a one-line summary; this page lists
-every flag.
+every flag, and each command's module docstring (e.g. `src/zephyr/run.py`) describes
+it in full.
 
 | Command | Does |
 | --- | --- |
@@ -63,7 +64,9 @@ zephyr clips check <list.toml> [--json report.json]
 ```
 
 Reads every file the list names and reports, per clip, what preprocessing or training
-would refuse. It exits non-zero if any clip has a problem. `--json` also writes the
+would refuse: missing files or columns, a frame count that differs from the timestamp
+rows, a camera slower than `select_fs`, a breathing sensor at 80 Hz or less, a sensor
+and video that share no time, a missing box. It exits non-zero if any clip has a problem. `--json` also writes the
 report.
 
 ## clips frame
@@ -96,6 +99,12 @@ zephyr annotate <list.toml> (--prepare | --auto) [--frame-dir DIR] [--min-score 
 | `--frame-dir` | where frames are cached (default `artifacts/frames`; the app uses the project's `frames/`) |
 | `--min-score` | the lowest match score `--auto` accepts (default 0.5) |
 | `--checkpoint` | with `--auto`: boxes are this network's crop size (a list from `clips scan --checkpoint`) |
+
+`--auto` takes the crop of every recording already placed as a template and matches
+it (normalised cross-correlation, on the cached frames at the list's size) against each
+unplaced recording; one whose best match reaches `--min-score` gets a box there, which
+the app shows with its score (e.g. "match 0.73") until you move it. The rest stay
+unplaced: place one of them and run it again.
 
 Placing boxes by hand is the app's: `zephyr app`, on the Snout step.
 
