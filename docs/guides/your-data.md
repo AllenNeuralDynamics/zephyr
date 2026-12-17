@@ -124,6 +124,10 @@ when sessions are split), its sensor file, and its timestamps file or its frame 
 It writes one `[[clip]]` with every field given, as above. On a Measure set it asks only
 for the video and its timing. When the video's metadata states a frame rate, the field
 starts with it, marked "from the file": check it before you press **Add**.
+A timestamps or sensor file named as the list expects (its `[derive]`, else the
+defaults: `{stem}.parquet`, then `{stem}.csv`) is filled in when it sits next to the
+video, marked "found next to the video"; otherwise the field stays empty for you to
+pick.
 
 !!! tip "One list for a whole dataset"
     Put every session of a dataset in **one clip list**, each session its own group.

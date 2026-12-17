@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
-import { addSetClip, errorText, statedRate } from "@/lib/api";
-import { addListClip, getGroups } from "@/lib/api/lists";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { addSetClip, errorText, setRecording } from "@/lib/api";
+import { addListClip, getGroups, listRecording } from "@/lib/api/lists";
 import type { Job } from "@/lib/types";
 import { rateOk } from "@/lib/usePreview";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,9 @@ export const rateText = (rate: number) => String(Math.round(rate * 1000) / 1000)
  * (a folder that follows one naming is added with Add videos). The video, on a Train
  * list its session (default: the video's stem, so each recording is its own) and its
  * sensor file, and its timing: a timestamps file or a frame rate. A rate the video's
- * metadata states prefills the field, marked so: nothing uses it until Add.
+ * metadata states prefills the field, marked so: nothing uses it until Add. Its
+ * timestamps and sensor files, when the server finds them next to it by the naming,
+ * fill their fields (marked "found next to the video"), never one the user filled.
  */
 export function AddDataDialog({ open, onOpenChange, target, start, onStarted }: AddDataProps) {
   return (
@@ -58,6 +60,11 @@ function Body({ target, start, onCancel, onStarted }: { target: AddDataTarget; s
   const [sensor, setSensor] = useState<string | null>(null);
   const [timing, setTiming] = useState<"timestamps" | "rate">("timestamps");
   const [timestamps, setTimestamps] = useState<string | null>(null);
+  // Which file fields were filled from the video's folder (marked), and which by hand
+  // (a later video never replaces those).
+  const [found, setFound] = useState({ timestamps: false, sensor: false });
+  const [byHand, setByHand] = useState({ timestamps: false, sensor: false });
+  const picked = useRef(0);
   const [fps, setFps] = useState("");
   const [stated, setStated] = useState<number | null>(null);
   const [browse, setBrowse] = useState<Browse>(null);
@@ -81,13 +88,34 @@ function Body({ target, start, onCancel, onStarted }: { target: AddDataTarget; s
     setProblem(null);
     if (!sessionEdited) setSession(stemOf(path));
     setStated(null);
-    statedRate(path)
+    // Files found for an earlier video were not the user's: they go with it.
+    if (!byHand.timestamps && found.timestamps) setTimestamps(null);
+    if (!byHand.sensor && found.sensor) setSensor(null);
+    setFound({ timestamps: false, sensor: false });
+    const ask = ++picked.current;
+    (target.kind === "list" ? listRecording(target.name, path) : setRecording(target.name, path))
       .then((r) => {
+        if (ask !== picked.current) return; // another video was picked since
         setStated(r.frame_rate);
         // Prefilled only: the user sees it marked and checks it before pressing Add.
         setFps(r.frame_rate === null ? "" : rateText(r.frame_rate));
+        const stamps = !byHand.timestamps && r.timestamps !== null;
+        const sensed = train && !byHand.sensor && r.thermistor !== null;
+        if (stamps) {
+          setTimestamps(r.timestamps);
+          setTiming("timestamps");
+        }
+        if (sensed) setSensor(r.thermistor);
+        setFound({ timestamps: stamps, sensor: sensed });
       })
-      .catch(() => setFps(""));
+      .catch(() => {
+        if (ask === picked.current) setFps("");
+      });
+  };
+  const chooseSensor = (path: string | null) => {
+    setSensor(path);
+    setByHand((h) => ({ ...h, sensor: true }));
+    setFound((f) => ({ ...f, sensor: false }));
   };
 
   const fromFile = stated !== null && fps === rateText(stated);
@@ -124,7 +152,7 @@ function Body({ target, start, onCancel, onStarted }: { target: AddDataTarget; s
   const near = video ? folderOf(video) : start;
   const browser: Record<Exclude<Browse, null>, { title: string; what: string; accept: Accept; start?: string; choose: (p: string) => void }> = {
     video: { title: "Choose the video", what: "a video file", accept: ACCEPT_VIDEO, start: video ? folderOf(video) : start, choose: pickVideo },
-    sensor: { title: "Choose its sensor file (.parquet or .csv)", what: "a sensor file", accept: ACCEPT_TABLE, start: sensor ? folderOf(sensor) : near, choose: setSensor },
+    sensor: { title: "Choose its sensor file (.parquet or .csv)", what: "a sensor file", accept: ACCEPT_TABLE, start: sensor ? folderOf(sensor) : near, choose: chooseSensor },
     timestamps: {
       title: "Choose its timestamps file (.parquet or .csv)",
       what: "a timestamps file",
@@ -133,6 +161,8 @@ function Body({ target, start, onCancel, onStarted }: { target: AddDataTarget; s
       choose: (p) => {
         setTimestamps(p);
         setTiming("timestamps");
+        setByHand((h) => ({ ...h, timestamps: true }));
+        setFound((f) => ({ ...f, timestamps: false }));
       },
     },
   };
@@ -182,9 +212,15 @@ function Body({ target, start, onCancel, onStarted }: { target: AddDataTarget; s
                 empty="None"
                 label="Sensor file"
                 onBrowse={() => setBrowse("sensor")}
-                onClear={sensor ? () => setSensor(null) : undefined}
+                onClear={sensor ? () => chooseSensor(null) : undefined}
               />
               <span className="text-[11.5px] text-faint">
+                {found.sensor && (
+                  <>
+                    <Found />
+                    {" · "}
+                  </>
+                )}
                 {sensor ? "Columns Time and Signal" : "Optional: without one, the recording has no breathing to learn from"}
               </span>
             </div>
@@ -205,6 +241,11 @@ function Body({ target, start, onCancel, onStarted }: { target: AddDataTarget; s
             <span className="w-[112px] flex-none">Timestamps file</span>
             <PathRow path={timestamps} empty="None" label="Timestamps file" onBrowse={() => setBrowse("timestamps")} />
           </label>
+          {found.timestamps && (
+            <span className="-mt-1 pl-[140px] text-[11.5px]">
+              <Found />
+            </span>
+          )}
           <div className="grid gap-1">
             <label className="flex items-center gap-2">
               <input
@@ -268,6 +309,15 @@ function Body({ target, start, onCancel, onStarted }: { target: AddDataTarget; s
         />
       )}
     </>
+  );
+}
+
+/** The mark on a file field the server filled from the video's folder. */
+function Found() {
+  return (
+    <span className="text-accent" role="note">
+      found next to the video
+    </span>
   );
 }
 

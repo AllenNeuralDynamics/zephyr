@@ -3,7 +3,7 @@
 // (read, save, check files). Spread into `createHandlers`.
 import { http, HttpResponse } from "msw";
 import type { Clock, CopyMade, CopyPlan, Job, ListSaved, MeasureSet, OutputFile, Outputs, VideoRow } from "@/lib/types";
-import type { MockState } from "./handlers";
+import { type MockState, recordingFiles } from "./handlers";
 import faceUrl from "./face.mp4?url";
 import { rowTiming } from "./data";
 import { mockFlags, recording } from "./signal";
@@ -262,6 +262,12 @@ export function measureHandlers(state: MockState) {
         },
       });
       return HttpResponse.json({ job: job.job });
+    }),
+
+    http.get(`${API}/measure/sets/:name/recording`, ({ request, params }) => {
+      if (!authed(request)) return err(401, "Open the link zephyr app printed");
+      if (!state.set(String(params.name))) return err(404, "No such set");
+      return recordingFiles(state, request, false);
     }),
 
     http.post(`${API}/measure/sets/:name/clip`, async ({ request, params }) => {

@@ -31,7 +31,7 @@ from ..annotate import (
 from ..config import ClipList, Derive, canonical
 from ..signal import BREATHING_SIGNAL_COLUMN, TIME_COLUMN
 from .command import Job
-from .files import checked_path
+from .files import checked_path, recording_files
 from .measure import (
     NAME,
     OneClip,
@@ -677,6 +677,18 @@ def lists_router(state: AppState, lists: Lists) -> APIRouter:
                 [prepare_job(project, path)], f"Reading the videos added to {path.stem}"
             )
         return {"job": record.to_json()}
+
+    @router.get("/lists/{name}/recording")
+    def recording_of_video(name: str, path: str) -> dict:
+        """What Add data prefills on picking *path*: its stated frame rate, and its
+        timestamps and sensor files found by the list's naming or the defaults."""
+        video = checked_path(path, "video")
+        list_path = lists.path(name)
+        try:
+            derive = lists.load(list_path).derive
+        except ApiError:  # a list that does not load: the defaults still apply
+            derive = Derive()
+        return recording_files(video, derive, sensor=True)
 
     @router.post("/lists/{name}/clip")
     def add_clip(name: str, body: ListClip) -> dict:

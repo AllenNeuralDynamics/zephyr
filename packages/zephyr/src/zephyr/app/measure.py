@@ -50,7 +50,7 @@ from ..config import ClipList, Derive, canonical
 from ..signal import TIME_COLUMN, trace_events
 from .command import Job
 from .decimate import envelope, rate_bins
-from .files import checked_path
+from .files import checked_path, recording_files
 from .mp4 import fragments
 from .project import Project, cache_need, preview_scan
 from .state import PREDICTION_SUFFIX, VIDEO_LIST, ApiError, AppState, posix
@@ -1179,6 +1179,18 @@ def measure_router(state: AppState) -> APIRouter:
                 f"Reading the videos added to {name}",
             )
         return {"job": record.to_json()}
+
+    @router.get("/sets/{name}/recording")
+    def recording_of_video(name: str, path: str) -> dict:
+        """What Add data prefills on picking *path*: its stated frame rate and its
+        timestamps file found by the set's naming or the defaults (no sensor)."""
+        video = checked_path(path, "video")
+        files = sets.files(name)
+        try:
+            derive = sets.project.load_list(files.list).derive
+        except (ValueError, OSError):  # a list that does not load: the defaults
+            derive = Derive()
+        return recording_files(video, derive, sensor=False)
 
     @router.post("/sets/{name}/clip")
     def add_clip(name: str, body: OneClip) -> dict:

@@ -1,6 +1,6 @@
 // One typed function per route of the API contract (app/PLAN.md). The Train path's
 // routes are in lib/api/lists.ts, labels.ts and train.ts, on this file's `request`.
-import type { Clock, CopyMade, CopyPlan, Fragments, Outputs, Outside, Snippet, StatedRate } from "./types";
+import type { Clock, CopyMade, CopyPlan, Fragments, Outputs, Outside, Snippet, RecordingFiles } from "./types";
 import type {
   ApiErrorBody,
   Job,
@@ -129,8 +129,6 @@ export async function request<T>(
 export const getSession = () => request<Session>("GET", "/session");
 
 export const listFiles = (path?: string) => request<Listing>("GET", "/files", { query: { path } });
-/** The frame rate a video's metadata states (null: none): only to prefill a field the user checks. */
-export const statedRate = (path: string) => request<StatedRate>("GET", "/files/frame-rate", { query: { path } });
 
 export const openProject = (path: string, create?: boolean) =>
   request<ProjectInfo>("POST", "/project/open", { body: create ? { path, create } : { path } });
@@ -301,6 +299,8 @@ export const addVideos = (name: string, body: AddVideos) =>
 
 /** Add data: one video by its files (timestamps file or frame rate, one of them). */
 export type AddClip = { video: string; timestamps?: string; frame_rate?: number };
+/** What Add data prefills on picking a video for the set: its stated rate and timestamps file found by the naming. */
+export const setRecording = (name: string, path: string) => request<RecordingFiles>("GET", `${setPath(name)}/recording`, { query: { path } });
 /** Add data to the set: one `[[clip]]` written explicitly, then its frame prepared: a job. */
 export const addSetClip = (name: string, body: AddClip) =>
   request<JobStarted>("POST", `${setPath(name)}/clip`, { body });

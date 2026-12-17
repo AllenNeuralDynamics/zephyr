@@ -38,7 +38,7 @@ export type CopyPlan = {                             // what a copy of a set for
 };
 export type CopyMade = CopyPlan & { name: string; carried: boolean; job: Job | null };
 export type FileEntry = { name: string; path: string; kind: "dir" | "video" | "checkpoint" | "file"; size: number | null };
-export type StatedRate = { frame_rate: number | null };   // GET /files/frame-rate: what the video's metadata states, for the user to check
+export type RecordingFiles = { frame_rate: number | null; timestamps: string | null; thermistor: string | null };   // GET …/recording: what Add data prefills on picking a video: the rate its metadata states (for the user to check), the files next to it by the naming (null: none)
 export type Listing ={ path: string; parent: string | null; entries: FileEntry[];
                         roots: string[] };          // each drive on Windows ("C:/", "D:/"), else ["/"]
 export type Job = {                               // a chain of commands run in order; one chain runs at a time

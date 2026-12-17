@@ -83,7 +83,7 @@ panel 268px.
    digit, and are not a Windows device name.
 3. A folder whose videos have no timestamps file and no frame rate given is refused
    with a message that names the videos; the rate is never guessed. The rate a
-   video's metadata states (`GET /files/frame-rate`) only prefills Add data's field,
+   video's metadata states (`GET …/recording`) only prefills Add data's field,
    marked "from the file"; nothing uses it until the user presses Add.
 4. Predicting into a set that already has predictions answers `409` with
    `reason: "predictions_exist"`; keeping frames answers `409` with
@@ -201,7 +201,8 @@ data.
   selects with click, Ctrl/Cmd-click, Shift-click, Ctrl+A and Escape, opens with
   double-click or Enter, and has **Remove N videos** (and Delete: asks first, says no
   file is deleted), **Add videos**, **Add data** (one video by its files: video,
-  then its timestamps file or frame rate; `AddData`) and **Edit as text**.
+  then its timestamps file or frame rate, the ones found next to it by the naming
+  filled in and marked "found next to the video"; `AddData`) and **Edit as text**.
 - **Snout.** The frame fills the canvas, the crop is drawn over it at the network's size
   (not resizable), a click places it (`PUT`, optimistic), the strip below shows every
   video with a dot (`good`: placed by you, `warn`: placed automatically, `faint`: to
@@ -350,7 +351,7 @@ type CopyPlan = {                                    // what a copy of a set for
 };
 type CopyMade = CopyPlan & { name: string; carried: boolean; job: Job | null };
 type FileEntry = { name: string; path: string; kind: "dir" | "video" | "checkpoint" | "file"; size: number | null };
-type StatedRate = { frame_rate: number | null };   // GET /files/frame-rate: what the video's metadata states, for the user to check
+type RecordingFiles = { frame_rate: number | null; timestamps: string | null; thermistor: string | null };   // GET …/recording: what Add data prefills on picking a video: the rate its metadata states (for the user to check), the files next to it by the naming (null: none)
 type Listing = { path: string; parent: string | null; entries: FileEntry[];
                  roots: string[] };          // each drive on Windows ("C:/", "D:/"), else ["/"]
 type Job = {                               // a chain of commands run in order; one chain runs at a time
@@ -590,7 +591,6 @@ type Snippet = { epoch: number; clips: { clip_id: string; time: number[]; truth:
 | --- | --- |
 | `GET /session` | `Session` |
 | `GET /files?path=` | `Listing` of a server folder; no `path`: the user's home. Hidden entries skipped; dirs first, natural order. `video`: `.mp4 .avi .mov .mkv`; `checkpoint`: `.pt` |
-| `GET /files/frame-rate?path=` | `StatedRate`: the frame rate the video's first stream states (ffprobe's `avg_frame_rate`, else `r_frame_rate`), `null` when it states none or is not a video; no file: `404`. Only Add data's frame-rate field is prefilled with it, marked "from the file — check it" |
 | `POST /project/open {path, create?}` | `ProjectInfo`. Not a project and no `create: true`: `409 reason: "not_a_project"` |
 | `GET /settings/tours` | `TourSettings`: under `"tours"` in the user's config file (the recent projects' `app.json`); missing or unreadable: the defaults (`offered: false, auto: true, seen: []`) |
 | `PUT /settings/tours` (a `TourSettings`) | keep it there, every other key of the file as it was; `TourSettings`. A `seen` entry not a tour name (`^[a-z0-9][a-z0-9-]{0,39}$`, at most 100): `400` |
@@ -634,6 +634,7 @@ and bulk step.
 | `GET /measure/sets/{name}/export.zip` | the set's `*.prediction.parquet` and `*.qc.json`, zipped |
 | `GET /measure/sets/{name}/outputs` | `Outputs`: the set's folder (`predictions/<name>/`, found by the set's name, never a client path), its files only (hidden ones and subfolders skipped). Read-only: nothing is moved, deleted or sent; the files themselves download only through `export.zip`. A file of a video taken out of the list stays, `listed: false` |
 | `POST /measure/sets/{name}/videos {paths, frame_rate?}` | add videos to the set's list (`clips.update_clip_list`), then `annotate --prepare`; `{job: Job}` |
+| `GET /measure/sets/{name}/recording?path=` | `RecordingFiles` of the video *path*, what Add data prefills on picking it: `frame_rate`, the rate its first stream states (ffprobe's `avg_frame_rate`, else `r_frame_rate`; `null` when it states none or is not a video), marked "from the file — check it"; `timestamps`, the first that is a file of: the set's `[derive]` templates when its pattern matches the video's stem (`config.resolve_clip`), the defaults' (`{stem}.parquet`), then `{stem}.csv`; `thermistor: null`. Nothing found: `null`, never a guess. No file: `404`; no set: `404` |
 | `POST /measure/sets/{name}/clip {video, timestamps? \| frame_rate?}` | Add data: one video by its files, whatever its name, then `annotate --prepare`; `{job}` (label `Reading the videos added to <name>`). One `[[clip]]` with `video`, `group` (its stem), `thermistor = false` and `timestamps` (parquet or CSV, column `Time`) or `frame_rate`, written into a copy of the list that replaces it only once it loads (`clips.add_clip`). In the set already (`config.canonical`): `400 listed`; neither or both of `timestamps` and `frame_rate`: `400` (`no_timestamps` when neither); a table without its columns: `400 bad_table`; a file that is not there: `404`; nothing written |
 | `POST /measure/sets/{name}/videos/remove {keys}` | `MeasureSet`. Takes the videos out of the list in one write (`update_clip_list(remove=…)`), and their marks out of `crops.json`. Unknown key: `404`; every video: `400` (a list keeps one clip). Files (videos, predictions, reports) are kept |
 | `DELETE /measure/sets/{name}/videos/{key}` | the same for one video; `MeasureSet` |
@@ -703,6 +704,7 @@ Measure details:
 | `GET /train/lists/{name}/list`, `PUT … {text, version, overwrite?}` | `ListText` / `ListSaved`, as a set's list: `400 invalid_list`, `409 list_changed` with `version`; `outdated` is always `[]` (nothing is predicted) |
 | `POST /train/lists/{name}/check` | `{job}`: `clips check` (the Videos step reads each clip's result from the job's log: `ok `/`BAD` lines, then `- <problem>` lines) |
 | `POST /train/lists/{name}/videos {paths, frame_rate?}` | Add videos: `{job}` (`annotate --prepare`, label `Reading the videos added to <name>`). Named by the list's `[derive]`; one without its breathing file goes in `thermistor = false`. All listed already: `400`; names not matching the pattern: `400 bad_naming` with `videos`; no timestamps and no `frame_rate`: `400 no_timestamps` with `videos` (a rate given is every new video's) |
+| `GET /train/lists/{name}/recording?path=` | as a set's (above), by the list's `[derive]`, with `thermistor`: the first that is a file of the list's sensor template, then the defaults' (`thermistor_{group}_part_{part}.parquet`), each only when its pattern matches; a list that does not load: the defaults only |
 | `POST /train/lists/{name}/clip {video, group?, thermistor?, timestamps? \| frame_rate?}` | Add data: one recording by its files, for names no pattern fits; as a set's (above), with its session `group` (blank: the video's stem; an existing one keeps it with that session's recordings) and its breathing sensor `thermistor` (parquet or CSV, `Time` and `Signal`; none: `thermistor = false`, as Add videos writes a video without one) |
 | `POST /train/lists/{name}/videos/remove {keys}` | Remove (every part of each recording; the files stay): `BoxSet`. Every recording: `400`; an unknown key: `404` |
 | `GET /train/lists/{name}/groups` | `GroupsInfo`: the sessions in use, in file order |

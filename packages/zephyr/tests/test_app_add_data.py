@@ -1,6 +1,7 @@
 """Add data: one recording added by its files (the Videos step's Add data, on a Train
-list and on a Measure set), every field written explicitly; and the frame rate a
-video's metadata states, which the app offers the user to check."""
+list and on a Measure set), every field written explicitly; and what it prefills on
+picking a video: the frame rate its metadata states, for the user to check, and the
+timestamps and sensor files next to it by the standard naming."""
 
 import os
 import shutil
@@ -179,13 +180,14 @@ def test_a_measure_set_takes_a_video_by_its_files(client, data):
     assert client.post("/api/measure/sets/nope/clip", json=body).status_code == 404
 
 
-def test_add_data_and_the_frame_rate_need_the_token(client, data):
+def test_add_data_and_its_probe_need_the_token(client, data):
     video = (data / "odd/bare.mp4").as_posix()
     anonymous = {"Authorization": ""}
     for method, url, body in (
         ("post", "/api/train/lists/clips/clip", {"video": video, "frame_rate": 30}),
         ("post", "/api/measure/sets/mice/clip", {"video": video, "frame_rate": 30}),
-        ("get", f"/api/files/frame-rate?path={video}", None),
+        ("get", f"/api/train/lists/clips/recording?path={video}", None),
+        ("get", f"/api/measure/sets/mice/recording?path={video}", None),
     ):
         response = client.request(method, url, json=body, headers=anonymous)
         assert response.status_code == 401
@@ -196,18 +198,93 @@ def test_the_frame_rate_a_video_states(client, tmp_path):
     video = tmp_path / "ntsc.mp4"
     write_video(video, frames, fps="60000/1001")
     assert probe_frame_rate(video) == pytest.approx(59.94, abs=0.01)
-    got = ok(client.get("/api/files/frame-rate", params={"path": video.as_posix()}))
+    url = "/api/train/lists/clips/recording"
+    got = ok(client.get(url, params={"path": video.as_posix()}))
     assert got["frame_rate"] == pytest.approx(59.94, abs=0.01)
     text = tmp_path / "notes.txt"
     text.write_text("not a video")
-    got = ok(client.get("/api/files/frame-rate", params={"path": text.as_posix()}))
+    got = ok(client.get(url, params={"path": text.as_posix()}))
     assert got["frame_rate"] is None  # nothing stated: the field stays empty
-    gone = client.get(
-        "/api/files/frame-rate", params={"path": (tmp_path / "x.mp4").as_posix()}
-    )
+    gone = client.get(url, params={"path": (tmp_path / "x.mp4").as_posix()})
     assert gone.status_code == 404
-    relative = client.get("/api/files/frame-rate", params={"path": "x.mp4"})
-    assert relative.status_code == 400
+    assert client.get(url, params={"path": "x.mp4"}).status_code == 400
+    dotted = f"{tmp_path.as_posix()}/../{tmp_path.name}/ntsc.mp4"
+    assert client.get(url, params={"path": dotted}).status_code == 400
+    nope = "/api/train/lists/nope/recording"
+    assert client.get(nope, params={"path": video.as_posix()}).status_code == 404
+    nope = "/api/measure/sets/nope/recording"
+    assert client.get(nope, params={"path": video.as_posix()}).status_code == 404
+
+
+def touch(folder: Path, *names: str) -> Path:
+    """Empty files in *folder*: found by name only, never read."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        (folder / name).write_bytes(b"")
+    return folder
+
+
+def found(client, url: str, video: Path) -> tuple[str | None, str | None]:
+    got = ok(client.get(url, params={"path": video.as_posix()}))
+    assert got["frame_rate"] is None  # not a video: nothing stated
+    return got["timestamps"], got["thermistor"]
+
+
+LIST = "/api/train/lists/clips/recording"
+SET = "/api/measure/sets/mice/recording"
+
+
+def test_a_list_s_own_naming_finds_the_timestamps_and_the_sensor(
+    client, data, tmp_path
+):
+    rig = touch(tmp_path / "rig", "m1 day.avi", "m1 day_t.csv", "m1 day_breath.csv")
+    derive = (
+        '[derive]\npattern = "(?P<group>.+)"\n'
+        'timestamps = "{stem}_t.csv"\nthermistor = "{stem}_breath.csv"\n'
+    )
+    write_list(
+        client.zephyr.project.root / "named.toml",
+        [data / "data/video_face_1_part_1.mp4"],
+        extra=derive,
+    )
+    url = "/api/train/lists/named/recording"
+    assert found(client, url, rig / "m1 day.avi") == (
+        (rig / "m1 day_t.csv").resolve().as_posix(),
+        (rig / "m1 day_breath.csv").resolve().as_posix(),
+    )
+    # The default naming does not know these names.
+    assert found(client, LIST, rig / "m1 day.avi") == (None, None)
+
+
+def test_the_default_naming_parquet_first_then_csv(client, tmp_path):
+    rig = touch(
+        tmp_path / "rig",
+        "video_face_3_part_2.avi",
+        "video_face_3_part_2.parquet",
+        "thermistor_3_part_2.parquet",
+        "x.avi",
+        "x.csv",
+        "y.avi",
+        "y.parquet",
+        "y.csv",
+        "z.avi",
+        "z_timestamps.csv",  # a "similar" name is never guessed
+    )
+    rig = rig.resolve()
+    named = rig / "video_face_3_part_2.avi"
+    assert found(client, LIST, named) == (
+        (rig / "video_face_3_part_2.parquet").as_posix(),
+        (rig / "thermistor_3_part_2.parquet").as_posix(),
+    )
+    # A Measure set has no sensor.
+    assert found(client, SET, named) == (
+        (rig / "video_face_3_part_2.parquet").as_posix(),
+        None,
+    )
+    assert found(client, LIST, rig / "x.avi") == ((rig / "x.csv").as_posix(), None)
+    assert found(client, LIST, rig / "y.avi") == ((rig / "y.parquet").as_posix(), None)
+    assert found(client, LIST, rig / "z.avi") == (None, None)
+    assert found(client, SET, rig / "z.avi") == (None, None)
 
 
 def test_a_stated_rate_is_read_as_a_fraction():

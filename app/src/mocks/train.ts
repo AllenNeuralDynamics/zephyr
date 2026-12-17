@@ -28,7 +28,7 @@ import type {
   TrainVideoRow,
 } from "@/lib/types";
 import { changedText } from "../components/labels/logic";
-import { type MockState, png } from "./handlers";
+import { type MockState, png, recordingFiles } from "./handlers";
 import { keyOf, versionOf } from "./measure";
 import { FS, ORIGIN, recording, seedOf } from "./signal";
 
@@ -1134,6 +1134,10 @@ export function trainHandlers(state: MockState) {
         state.addLog("app", "info", `Added ${fresh.length} video(s) to ${l.name}.toml`);
         return ok({ job: job.job });
       }),
+    ),
+    http.get(
+      `${API}/train/lists/:name/recording`,
+      withList((_l, { request }) => recordingFiles(state, request, true)),
     ),
     http.post(
       `${API}/train/lists/:name/clip`,

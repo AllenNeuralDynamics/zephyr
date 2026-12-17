@@ -114,10 +114,6 @@ def api_router(state: AppState) -> APIRouter:
         folder = None if path is None else files.checked_path(path)
         return files.listing(folder)
 
-    @router.get("/files/frame-rate")
-    def get_frame_rate(path: str) -> dict:
-        return {"frame_rate": files.frame_rate(files.checked_path(path, "video"))}
-
     @router.post("/project/open")
     def open_project(body: OpenProject) -> dict:
         path = files.checked_path(body.path)
