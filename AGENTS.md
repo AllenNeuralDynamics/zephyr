@@ -16,8 +16,8 @@ models; this file only says what must not be done.
   `signal.read_table`, parquet or CSV by suffix only (no sniffing, no fallback name).
 - Code never rewrites existing checkpoints, `config.json` / `args.json`, histories or
   traces. `data/` is read-only.
-- Keep the `__path__` extension in `zephyr/__init__.py`; never add an `__init__.py` at
-  `packages/*/src/zephyr/`.
+- Keep the `__path__` extension in `src/zephyr/__init__.py`; never add an `__init__.py`
+  at `src/`.
 - Zephyr imports no Qt (PySide, PyQt, pyqtgraph) anywhere (`tests/test_boundary.py`);
   placing a crop by hand is the served app's Snout step.
 
@@ -27,10 +27,10 @@ models; this file only says what must not be done.
   `web/models.json`.
 - A change to what `zephyr predict --video` does is a change here too.
 
-## The served app (`zephyr.app`, `app/`)
+## The served app (`src/zephyr/app/`, front end `app/`)
 
-- It only runs `zephyr` commands (`app/worker.py`'s `COMMANDS`) in a local child
-  process (`app/command.py`'s `Job`). A step it needs that no command does is a new
+- It only runs `zephyr` commands (`src/zephyr/app/worker.py`'s `COMMANDS`) in a local
+  child process (`src/zephyr/app/command.py`'s `Job`). A step it needs that no command does is a new
   command first.
 - It writes only clip lists, a set's `crops.json` and new experiments, never a run
   folder outside its project. A list saved
@@ -49,7 +49,7 @@ models; this file only says what must not be done.
   is kept by the server (`/api/settings/tours`), never in the browser's storage.
 - `app/src/lib/types.ts` is the API contract: it changes with the server's routes, never
   one without the other.
-- Never commit the build output (`packages/zephyr/src/zephyr/app/static/`).
+- Never commit the build output (`src/zephyr/app/static/`).
 - Every `/api` route needs the token; never add one that skips it. Paths from the client
   go through `files.checked_path`, never straight to `Path`. A file sent to the browser
   (`media`) is found by stem through the set's list, never from a client path.

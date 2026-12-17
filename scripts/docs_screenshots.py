@@ -9,7 +9,7 @@ mapped by a ``[derive]`` table), trains a tiny network on it on the CPU, starts
 ffmpeg, the built front end (``cd app && npm ci && npm run build``) and the ``app``
 extra and ``docs`` group:
 
-    uv sync --all-packages --extra cpu --extra app --group docs
+    uv sync --extra cpu --extra app --group docs
     uv run playwright install chromium
     uv run python scripts/docs_screenshots.py [--workdir DIR] [--out DIR]
 

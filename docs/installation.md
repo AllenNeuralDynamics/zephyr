@@ -77,19 +77,19 @@ Then pick the extras you need:
 === "GPU + app (recommended)"
 
     ```bash
-    uv sync --locked --all-packages --extra gpu --extra app
+    uv sync --locked --extra gpu --extra app
     ```
 
 === "CPU + app"
 
     ```bash
-    uv sync --locked --all-packages --extra cpu --extra app
+    uv sync --locked --extra cpu --extra app
     ```
 
 === "Headless GPU (cluster)"
 
     ```bash
-    uv sync --locked --all-packages --extra gpu
+    uv sync --locked --extra gpu
     ```
 
 A clone does not hold the app's front end. Build it once, with

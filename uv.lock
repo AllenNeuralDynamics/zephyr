@@ -37,19 +37,6 @@ conflicts = [[
     { package = "zephyr", extra = "gpu" },
 ]]
 
-[manifest]
-members = [
-    "zephyr",
-]
-
-[manifest.dependency-groups]
-dev = [
-    { name = "httpx", specifier = ">=0.27" },
-    { name = "pytest", specifier = ">=8.0" },
-    { name = "ruff", specifier = ">=0.14" },
-]
-docs = [{ name = "playwright", specifier = ">=1.45" }]
-
 [[package]]
 name = "annotated-doc"
 version = "0.0.7"
@@ -2118,7 +2105,7 @@ wheels = [
 
 [[package]]
 name = "zephyr"
-source = { editable = "packages/zephyr" }
+source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or (extra == 'extra-6-zephyr-cpu' and extra == 'extra-6-zephyr-gpu')" },
@@ -2146,6 +2133,16 @@ gpu = [
     { name = "torch", version = "2.7.1+cu126", source = { registry = "https://download.pytorch.org/whl/cu126" } },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "httpx" },
+    { name = "pytest" },
+    { name = "ruff" },
+]
+docs = [
+    { name = "playwright" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "fastapi", marker = "extra == 'app'", specifier = ">=0.115" },
@@ -2163,3 +2160,11 @@ requires-dist = [
     { name = "uvicorn", marker = "extra == 'app'", specifier = ">=0.30" },
 ]
 provides-extras = ["app", "cpu", "gpu"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "pytest", specifier = ">=8.0" },
+    { name = "ruff", specifier = ">=0.14" },
+]
+docs = [{ name = "playwright", specifier = ">=1.45" }]

@@ -28,7 +28,9 @@ uv run zephyr predict --checkpoint best.pt --clips new.toml --out predictions/ \
 Beside each `<video stem>.prediction.parquet` it writes `<video stem>.qc.json`: every
 measure over the whole clip (`summary`) and per window (`windows`, 30 s), and with a
 reference each one's `percentiles`. The reference is `qc-reference.json` beside the
-checkpoint, which training writes, unless `--qc-reference` names another. The report is
+checkpoint, which training writes, unless `--qc-reference` names another.
+`predictions.json` records how the folder was measured, and a folder measured otherwise
+is refused. The report is
 made from the prediction alone, so it is the same whether or not the video has a
 thermistor.
 
@@ -101,4 +103,7 @@ uv run zephyr quality-control reference --checkpoint best.pt --clips clips.toml 
 
 The reference is tied to its checkpoint by SHA-256, and a run with another checkpoint
 refuses it. It finds the head's inhales at the checkpoint's own onset threshold, as
-every measure does. Ship it beside `best.pt`. `--max-clips` predicts fewer clips.
+every measure does (DSP peaks on the trace for a checkpoint without an onset head), and
+`predict` refuses a reference calibrated at another threshold. The calibration is a
+logistic fit of the chance that an inhale the head asserts with a given peak is real.
+Clips the checkpoint trained on are refused. Ship it beside `best.pt`. `--max-clips` predicts fewer clips.

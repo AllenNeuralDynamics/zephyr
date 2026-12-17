@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },
     build: {
-      outDir: mock ? "dist-mock" : "../packages/zephyr/src/zephyr/app/static",
+      outDir: mock ? "dist-mock" : "../src/zephyr/app/static",
       emptyOutDir: true,
     },
     server: {
