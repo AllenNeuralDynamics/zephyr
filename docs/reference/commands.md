@@ -170,7 +170,7 @@ Clips a checkpoint trained on are refused.
 ```text
 zephyr predict --checkpoint <best.pt> --clips <list.toml>... --out <dir> [options]
 zephyr predict --checkpoint <best.pt> --video <file.mp4> --out <dir>
-    [--frame-rate HZ] (--box X Y | --box-gui | --box-from <list.toml>) [--box-size S]
+    [--frame-rate HZ] (--box X Y | --box-from <list.toml>) [--box-size S]
     [options]
 ```
 
@@ -180,8 +180,7 @@ zephyr predict --checkpoint <best.pt> --video <file.mp4> --out <dir>
 | `--video` | one video instead of lists: its one-clip list is made here and kept as `<out>/<video stem>.clip.toml` |
 | `--frame-rate HZ` | with `--video`: it has no timestamps, so frame *i* is taken at *i* / HZ s (this assumes no dropped frames); default: its `{stem}.parquet` timestamps, or the rate it was predicted on before |
 | `--box X Y` | with `--video`: the crop's top-left corner, in the video's own pixels |
-| `--box-size S` | with `--box` or `--box-gui`: the crop's side, in the video's own pixels. The video is scaled so that `S` becomes the network's crop; the default is the share of the frame the network's crops covered (on a 720-pixel-wide video and a network of 96-pixel crops on 360x270 frames, 192) |
-| `--box-gui` | with `--video`: place the crop in a crop window (needs the `ui` extra and a display); prediction starts once it is closed |
+| `--box-size S` | with `--box`: the crop's side, in the video's own pixels. The video is scaled so that `S` becomes the network's crop; the default is the share of the frame the network's crops covered (on a 720-pixel-wide video and a network of 96-pixel crops on 360x270 frames, 192) |
 | `--box-from LIST` | with `--video`: the crop (and frame) of a list of one clip, such as another video's `<stem>.clip.toml` |
 | `--out` | the folder for `<video stem>.prediction.parquet` files; one checkpoint per folder |
 | `--cache` | keep the preprocessed frames here and reuse them (default: a temporary folder, removed) |

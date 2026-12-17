@@ -88,11 +88,11 @@ and `predict` refuses any other. See [Quality control](quality-control.md) to ju
 predictions.
 
 One video needs only one command. `--frame-rate` stands in for timestamps, and the crop
-is given in the video's own pixels (or placed in a crop window with `--box-gui`, which needs the `ui` extra):
+is given in the video's own pixels (to place it on a frame, use the app's Snout step):
 
 ```bash
 uv run zephyr predict --checkpoint best.pt --video session.mp4 --frame-rate 240 \
-    --box-gui --out predictions/session
+    --box 410 120 --out predictions/session
 ```
 
 It writes `predictions/session/session.clip.toml`, the list it predicted from. A video

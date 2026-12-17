@@ -39,7 +39,7 @@ To run the app on another machine and use it from yours, see
   for. It installs Python 3.11 or newer if you have none.
 - **`ffmpeg` and `ffprobe`** on your `PATH`. Zephyr decodes video with them.
 - **No display.** Training, prediction, scoring and the app (`zephyr app`, used from a
-  browser) run headless. Only `zephyr predict --video --box-gui` opens a window.
+  browser) all run headless.
 
 ??? tip "Installing ffmpeg"
 
@@ -104,7 +104,6 @@ cd app && npm ci && npm run build
 | `gpu` | PyTorch built for CUDA 12.6 | training and prediction on an NVIDIA GPU |
 | `cpu` | PyTorch for CPU | machines without a GPU (`gpu` and `cpu` exclude each other) |
 | `app` | FastAPI and uvicorn | the app (`zephyr app`), used in a browser; needs no display |
-| `ui` | PySide6 and pyqtgraph | only the crop window of `zephyr predict --video --box-gui` |
 
 Check the install:
 
