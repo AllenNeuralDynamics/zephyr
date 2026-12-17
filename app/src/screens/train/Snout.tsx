@@ -2,7 +2,8 @@
 // a list made without a network, so its crop size and frame are free, with per-recording
 // tools (exclude, copy previous, parts and their own crop, input scale). Every change is saved to the list at once.
 import { Copy, Crosshair, Ban } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSize } from "@/lib/useSize";
 import { agreeToChange, type Change } from "@/components/train-lists/askFirst";
 import { centreBox, partOf, placed as placedRow, withRow } from "@/components/train-lists/boxes";
 import { CropSize, FrameMenu, nativeText } from "@/components/train-lists/CropControls";
@@ -66,7 +67,6 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
   const [part, setPart] = useState(0);
   const [busy, setBusy] = useState<null | "auto" | "prepare" | "change">(null);
   const [panel, setPanel] = useState(false);
-  const [stage, setStage] = useState({ w: 0, h: 0 });
   const [local, setLocal] = useState<BoxSet | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -145,15 +145,7 @@ function ListSnout({ name, listPath }: { name: string; listPath: string }) {
       ]);
   }, [shown, p?.box, row?.placed]);
 
-  useLayoutEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const measure = () => setStage({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [failed, set === null]);
+  const stage = useSize(stageRef, [failed, set === null]);
 
   useEffect(() => {
     stripRef.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });

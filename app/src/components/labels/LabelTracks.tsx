@@ -5,7 +5,8 @@
 // Breathing screen's tracks (Tracks.tsx): one uPlot per track on the shared TraceModel,
 // redrawn together once per animation frame, the visible span fetched after the view has
 // been still for a moment. React never renders while panning or zooming.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useSize } from "@/lib/useSize";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { getLabelTrace } from "@/lib/api/labels";
@@ -738,17 +739,8 @@ export function LabelTracks(props: LabelTracksProps) {
   const live = useRef<Live>({ band, spans, limits, pending });
   const handlers = useRef(props);
   handlers.current = props;
-  const [size, setSize] = useState({ w: 0, h: 0 });
 
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setSize((s) => (s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const size = useSize(box);
 
   const plotsH = Math.max(0, size.h - AXIS);
   const slots = layoutLabelTracks(plotsH);

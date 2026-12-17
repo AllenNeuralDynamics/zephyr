@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSize } from "@/lib/useSize";
 import { confirm } from "@/components/ConfirmDialog";
 import { PredictAdvanced } from "@/components/PredictAdvanced";
 import { SidePanel } from "@/components/shell/SidePanel";
@@ -62,7 +63,6 @@ export function Snout() {
   const [failed, setFailed] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState<null | "auto" | "predict">(null);
-  const [stage, setStage] = useState({ w: 0, h: 0 });
   const [panel, setPanel] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -120,15 +120,7 @@ export function Snout() {
     useApp.getState().setHints([`${placed} of ${total} placed`, "Click to place, arrows to nudge, N for the next video"]);
   }, [set, placed, total]);
 
-  useLayoutEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const measure = () => setStage({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [setName, failed]);
+  const stage = useSize(stageRef, [setName, failed]);
 
   useEffect(() => {
     stripRef.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });

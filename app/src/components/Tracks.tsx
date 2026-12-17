@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useSize } from "@/lib/useSize";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { getTrace } from "@/lib/api";
@@ -585,17 +586,8 @@ export function Tracks(props: TracksProps) {
   const band = useRef<HTMLDivElement>(null);
   const stack = useRef<TrackStack | null>(null);
   const live = useRef<Live>({ marks, windows });
-  const [size, setSize] = useState({ w: 0, h: 0 });
 
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setSize((s) => (s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const size = useSize(box);
 
   const slots = layoutTracks(Math.max(0, size.h - AXIS), shown);
 

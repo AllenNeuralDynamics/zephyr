@@ -1,7 +1,8 @@
 // A Train list's videos as thumbnails or as a list (the Measure Videos step's two views),
 // with what training needs at a glance: the sensor file, the crop, and Check files' result.
 import { MoreHorizontal } from "lucide-react";
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
+import { useSize } from "@/lib/useSize";
 import { Name } from "@/components/Name";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -50,18 +51,9 @@ type ViewProps = {
 /** The list's videos as cards, only the rows on screen drawn. */
 export function TrainVideoGrid({ set, checks, selected, onPick, onOpen, onRemove }: ViewProps) {
   const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
   const [top, setTop] = useState(0);
   const [menu, setMenu] = useState<string | null>(null);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const size = useSize(box);
 
   const g = gridLayout(size.w, set.videos.length, set.frame[0] / Math.max(1, set.frame[1]));
   const [r0, r1] = visibleRows(g, top, size.h);
@@ -234,17 +226,8 @@ const COLUMNS = "grid-cols-[minmax(150px,1.3fr)_minmax(64px,0.5fr)_minmax(0,1.4f
 /** The list's videos as rows: name, session, path, length, timestamps, sensor, snout, check. */
 export function TrainVideoTable({ set, checks, selected, onPick, onOpen }: Omit<ViewProps, "onRemove">) {
   const box = useRef<HTMLDivElement>(null);
-  const [h, setH] = useState(0);
   const [top, setTop] = useState(0);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setH(el.clientHeight);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const { h } = useSize(box);
   const a = Math.max(0, Math.floor(top / ROW) - 5);
   const b = Math.min(set.videos.length, Math.ceil((top + h) / ROW) + 5);
   const head = "px-2 text-[11.5px] text-faint";

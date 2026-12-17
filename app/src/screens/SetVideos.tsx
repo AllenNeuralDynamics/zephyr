@@ -1,5 +1,6 @@
 import { LayoutGrid, List as ListIcon, MoreHorizontal } from "lucide-react";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSize } from "@/lib/useSize";
 import { AddVideosDialog } from "@/components/AddVideos";
 import { confirm } from "@/components/ConfirmDialog";
 import { ListEditor } from "@/components/ListEditor";
@@ -284,19 +285,10 @@ function VideoGrid({
   onPick: (key: string, mods: Mods) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
   const [top, setTop] = useState(0);
   const [menu, setMenu] = useState<string | null>(null);
 
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const size = useSize(box);
 
   const aspect = set.frame[0] / Math.max(1, set.frame[1]);
   const g = gridLayout(size.w, set.videos.length, aspect);
