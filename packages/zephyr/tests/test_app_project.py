@@ -15,9 +15,8 @@ import pandas as pd
 from _clipfiles import touch_clip, write_list
 from _synthetic import HAS_FFMPEG, make_dataset, write_experiment
 
-from zephyr.config import Derive, Experiment, PreprocessParams, load
-from zephyr.gui.jobs import Job
-from zephyr.gui.project import (
+from zephyr.app.command import Job
+from zephyr.app.project import (
     CACHE_BYTES_PER_FRAME,
     DONE,
     FOLDERS,
@@ -33,6 +32,7 @@ from zephyr.gui.project import (
     run_status,
     split_groups,
 )
+from zephyr.config import Derive, Experiment, PreprocessParams, load
 from zephyr.preprocess import select_anchor_indices
 
 
@@ -361,7 +361,7 @@ class WithoutTheUiExtraTests(unittest.TestCase):
         code = (
             "import sys; sys.modules['PySide6'] = sys.modules['pyqtgraph'] = None; "
             "import zephyr.annotate, zephyr.annotate_events, zephyr.predict; "
-            "import zephyr.gui.project, zephyr.gui.jobs, zephyr.gui.worker; "
+            "import zephyr.app.project, zephyr.app.command, zephyr.app.worker; "
             "import zephyr.gui; zephyr.gui.main([])"
         )
         result = subprocess.run(

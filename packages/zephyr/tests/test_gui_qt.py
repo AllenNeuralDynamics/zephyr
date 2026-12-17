@@ -22,10 +22,10 @@ if HAS_UI:
     from PySide6.QtTest import QTest
 
     from zephyr.annotate import frame_path, open_state
+    from zephyr.app.command import Job
+    from zephyr.app.project import Project
     from zephyr.gui.app import ICON, MainWindow, place
     from zephyr.gui.boxes import BoxWindow
-    from zephyr.gui.jobs import Job
-    from zephyr.gui.project import Project
     from zephyr.gui.training import _checked
     from zephyr.gui.widgets import HistoryPlot, JobPanel, SnippetGallery, TraceView
 

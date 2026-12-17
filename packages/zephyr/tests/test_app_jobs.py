@@ -11,8 +11,8 @@ import time
 
 import pytest
 
+from zephyr.app.command import Job
 from zephyr.app.jobs import JobManager, parse_progress
-from zephyr.gui.jobs import Job
 from zephyr.progress import Progress
 
 

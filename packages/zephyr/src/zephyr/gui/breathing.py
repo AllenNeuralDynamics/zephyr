@@ -25,8 +25,7 @@ from ..annotate_events import (
     mean_metrics,
     parallel_map,
 )
-from ..clips import SCAN_EVENTS
-from .labels import (
+from ..app.label_view import (
     HIST_MAX_HZ,
     MARKER_MAX_WINDOW_S,
     MIN_WINDOW_S,
@@ -41,6 +40,7 @@ from .labels import (
     rate_track,
     raw_of,
 )
+from ..clips import SCAN_EVENTS
 from .theme import THEME
 
 SYMBOLS = {"inhale": "t1", "exhale": "t"}

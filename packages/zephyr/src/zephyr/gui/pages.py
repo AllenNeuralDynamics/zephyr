@@ -12,12 +12,12 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import features
 from ..annotate import frame_path, missing_frames, open_state
 from ..annotate_events import TuneState
+from ..app.command import Job
+from ..app.project import Project, preview_scan
 from ..config import Derive
 from ..video import probe_size
 from .boxes import BoxWindow
 from .breathing import EditorWindow
-from .jobs import Job
-from .project import Project, preview_scan
 from .widgets import JobPanel, accent, heading, note
 
 FRAME_DIVISORS = (("native", 1), ("1/2", 2), ("1/3", 3), ("1/4", 4))

@@ -28,9 +28,8 @@ from ..annotate import (
     recordings_of,
 )
 from ..config import ClipList, Derive, canonical
-from ..gui.jobs import Job
-from ..gui.project import Project, preview_scan
 from ..signal import TIME_COLUMN
+from .command import Job
 from .files import checked_path
 from .measure import (
     NAME,
@@ -41,6 +40,7 @@ from .measure import (
     list_version,
     recording_of,
 )
+from .project import Project, preview_scan
 from .state import ApiError, AppState, posix
 
 STEP = 8

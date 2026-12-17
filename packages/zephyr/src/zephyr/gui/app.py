@@ -7,9 +7,9 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..app.project import DONE, PARTLY, TODO, Project
 from .pages import BoxesPage, BreathingPage, ClipsPage, ProjectPage
 from .predicting import PredictPage
-from .project import DONE, PARTLY, TODO, Project
 from .theme import STYLE, THEME
 from .training import ResultsPage, TrainPage
 from .widgets import ElidedLabel, find_data

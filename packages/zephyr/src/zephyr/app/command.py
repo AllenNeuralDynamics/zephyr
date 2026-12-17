@@ -58,7 +58,7 @@ class Job:
         else:
             options["start_new_session"] = True
         self.process = subprocess.Popen(
-            [sys.executable, "-u", "-m", "zephyr.gui.worker", json.dumps(spec)],
+            [sys.executable, "-u", "-m", "zephyr.app.worker", json.dumps(spec)],
             cwd=self.cwd,
             env=env,
             stdout=subprocess.PIPE,

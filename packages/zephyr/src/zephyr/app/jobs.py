@@ -1,4 +1,4 @@
-"""The server's jobs: chains of :class:`zephyr.gui.jobs.Job` run one after another.
+"""The server's jobs: chains of :class:`zephyr.app.command.Job` run one after another.
 
 A :class:`JobRecord` is one chain under one label, run in order and stopped at the
 first failure; records run one at a time, oldest first. A thread polls the running
@@ -17,7 +17,7 @@ import threading
 import time
 from collections import deque
 
-from ..gui.jobs import Job
+from .command import Job
 from .log import ActivityLog, level_of
 
 QUEUED, RUNNING, DONE, FAILED, CANCELLED = (

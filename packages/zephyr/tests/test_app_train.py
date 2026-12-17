@@ -20,8 +20,8 @@ from _app import make_client
 from _synthetic import HAS_FFMPEG, TINY_TRAINING, make_clip
 
 from zephyr.app.measure import key_of
+from zephyr.app.project import Project
 from zephyr.app.state import AppState, posix
-from zephyr.gui.project import Project
 
 pytestmark = pytest.mark.skipif(not HAS_FFMPEG, reason="needs ffmpeg")
 GROUPS = (1, 2, 3)

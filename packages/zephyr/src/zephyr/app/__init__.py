@@ -135,7 +135,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
     need_app()
-    from ..gui.project import Project
+    from .project import Project
     from .server import create_app
     from .state import AppState
 

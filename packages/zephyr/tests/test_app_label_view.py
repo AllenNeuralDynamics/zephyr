@@ -1,10 +1,10 @@
-"""The label editor's headless numbers (``zephyr.gui.labels``), shared by the Qt
+"""The label editor's headless numbers (``zephyr.app.label_view``), shared by the Qt
 Breathing page and the browser app's Labels step."""
 
 import numpy as np
 import pandas as pd
 
-from zephyr.gui.labels import (
+from zephyr.app.label_view import (
     HIST_MAX_HZ,
     bin_width,
     event_table,

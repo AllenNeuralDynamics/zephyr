@@ -11,9 +11,9 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient
 
+from zephyr.app.project import Project
 from zephyr.app.server import create_app
 from zephyr.app.state import AppState
-from zephyr.gui.project import Project
 
 TOKEN = "test-token"
 

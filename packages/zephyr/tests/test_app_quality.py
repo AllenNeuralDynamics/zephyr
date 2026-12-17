@@ -8,8 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
+from zephyr.app.quality import GOOD_F1, QualityState
 from zephyr.config import QualityParams
-from zephyr.gui.quality import GOOD_F1, QualityState
 from zephyr.predict import SETTINGS
 from zephyr.quality_control.metrics import Video, find_events
 from zephyr.quality_control.report import REFERENCE, quality_report, write_report

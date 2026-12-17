@@ -15,15 +15,15 @@ from PySide6 import QtCore, QtWidgets
 
 from .. import features
 from ..annotate import open_state
+from ..app.command import Job
+from ..app.project import Project, is_smoke, run_label, run_status
+from ..app.quality import GOOD_F1, SHOWN, QualityState
 from ..clips import update_clip_list
 from ..config import Derive
 from ..predict import SETTINGS, SUFFIX
 from ..quality_control.metrics import MEASURES
 from .boxes import BoxWindow
-from .jobs import Job
 from .pages import Page
-from .project import Project, is_smoke, run_label, run_status
-from .quality import GOOD_F1, SHOWN, QualityState
 from .widgets import (
     JobPanel,
     TraceView,

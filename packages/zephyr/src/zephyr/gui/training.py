@@ -9,10 +9,8 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from ..config import Experiment, load
-from .jobs import Job
-from .pages import Page, _fill, _table
-from .project import (
+from ..app.command import Job
+from ..app.project import (
     Project,
     experiment_lists,
     is_smoke,
@@ -21,6 +19,8 @@ from .project import (
     run_status,
     split_groups,
 )
+from ..config import Experiment, load
+from .pages import Page, _fill, _table
 from .theme import THEME
 from .widgets import (
     HistoryPlot,

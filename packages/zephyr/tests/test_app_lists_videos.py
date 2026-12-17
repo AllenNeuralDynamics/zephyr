@@ -12,7 +12,7 @@ pytest.importorskip("httpx")
 from _app import make_client
 from _synthetic import HAS_FFMPEG, make_clip
 
-from zephyr.gui.project import Project
+from zephyr.app.project import Project
 
 pytestmark = pytest.mark.skipif(not HAS_FFMPEG, reason="needs ffmpeg")
 

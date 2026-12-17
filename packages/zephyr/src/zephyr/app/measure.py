@@ -45,12 +45,12 @@ from ..annotate import (
 )
 from ..clips import EACH_VIDEO, checkpoint_recipe, update_clip_list
 from ..config import ClipList, Derive, canonical
-from ..gui.jobs import Job
-from ..gui.project import Project, cache_need, preview_scan
 from ..signal import TIME_COLUMN, trace_events
+from .command import Job
 from .decimate import envelope, rate_bins
 from .files import checked_path
 from .mp4 import fragments
+from .project import Project, cache_need, preview_scan
 from .state import PREDICTION_SUFFIX, VIDEO_LIST, ApiError, AppState, posix
 
 NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$")
@@ -65,7 +65,7 @@ QC_SUFFIX = ".qc.json"
 SETTINGS = "predictions.json"
 """A predictions folder's record (``zephyr.predict.SETTINGS``)."""
 GOOD_F1 = 0.9
-"""The default split of the reference's windows (``gui.quality.GOOD_F1``)."""
+"""The default split of the reference's windows (``quality.GOOD_F1``)."""
 DEFAULT_GLOB = "*.mp4"
 DEFAULT_PX = 1200
 MAX_PX = 20_000
@@ -695,10 +695,10 @@ class Sets:
         return self._remember(self._fragments, key, found)
 
     def quality(self, files: SetFiles, good_f1: float):
-        """The set's :class:`~zephyr.gui.quality.QualityState` (every report read
+        """The set's :class:`~zephyr.app.quality.QualityState` (every report read
         once, then kept while no report or the predictions' record changes: the list
         asks for every video's windows)."""
-        from ..gui.quality import QualityState
+        from .quality import QualityState
 
         reports = sorted(files.folder.glob(f"*{QC_SUFFIX}"))
         stamp = (

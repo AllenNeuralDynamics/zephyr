@@ -13,9 +13,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ..config import ClipList, load
-from ..gui.project import Project, run_label
 from .jobs import JobManager
 from .log import ActivityLog
+from .project import Project, run_label
 
 VIDEO_LIST = "videos.toml"
 """A Measure set's clip list in its ``predictions/<name>/`` folder (as

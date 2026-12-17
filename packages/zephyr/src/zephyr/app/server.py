@@ -26,11 +26,11 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel
 
-from ..gui.project import Project
 from . import files
 from .labels import labels_router
 from .lists import Lists, lists_router
 from .measure import measure_router
+from .project import Project
 from .state import ApiError, AppState, project_info
 from .train import train_router
 

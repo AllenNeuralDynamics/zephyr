@@ -15,13 +15,13 @@ from _clipfiles import touch_clip, write_list
 
 from zephyr.app import main as app_main
 from zephyr.app import need_app
+from zephyr.app.project import Project
 from zephyr.app.state import (
     PREDICTION_SUFFIX,
     VIDEO_LIST,
     AppState,
     config_path,
 )
-from zephyr.gui.project import Project
 
 
 def test_every_api_route_needs_the_token(client):

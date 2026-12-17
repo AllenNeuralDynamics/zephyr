@@ -9,9 +9,13 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .. import features
+from ..app.command import Job
+from ..app.project import (  # noqa: F401 - re-exported
+    cache_need,
+    human_bytes,
+    read_history,
+)
 from ..features import ClipEntry
-from .jobs import Job
-from .project import cache_need, human_bytes, read_history  # noqa: F401 - re-exported
 from .theme import SERIES, THEME
 
 pg.setConfigOptions(antialias=True, background=THEME["card"], foreground=THEME["ink"])

@@ -6,7 +6,7 @@ Qt page keeps it; nothing is written until ``save``, which writes exactly what t
 Qt page's Save writes (:meth:`TuneState.save`). A draft without unsaved changes is
 read again when its list changes on disk; one with them is ``stale`` and saving it
 over the change asks first (``409 list_changed``). The numbers drawn come from
-:mod:`zephyr.gui.labels`, as the Qt page's do. Times sent are seconds from the clip's
+:mod:`zephyr.app.label_view`, as the Qt page's do. Times sent are seconds from the clip's
 first sensor sample (``origin``); spans are given and taken the same way.
 """
 
@@ -31,7 +31,9 @@ from ..annotate_events import (
     parallel_map,
 )
 from ..clips import SCAN_EVENTS
-from ..gui.labels import (
+from .decimate import envelope
+from .files import checked_path
+from .label_view import (
     MARKER_MAX_WINDOW_S,
     amplitude_series,
     amplitude_track,
@@ -43,8 +45,6 @@ from ..gui.labels import (
     rate_track,
     raw_of,
 )
-from .decimate import envelope
-from .files import checked_path
 from .lists import Lists
 from .measure import DEFAULT_PX, MAX_PX, _stamp, key_of
 from .state import ApiError, AppState, posix

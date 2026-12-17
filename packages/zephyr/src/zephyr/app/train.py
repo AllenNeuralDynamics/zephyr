@@ -24,8 +24,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from ..config import FOLD_NAME, Experiment, TrainParams, load
-from ..gui.jobs import Job
-from ..gui.project import (
+from .command import Job
+from .decimate import envelope
+from .files import checked_path
+from .jobs import FINAL, RUNNING
+from .lists import Lists, list_name
+from .measure import DEVICE, _free_bytes, key_of, list_version, recording_of
+from .project import (
     RUN_FILES,
     Project,
     cache_need,
@@ -36,11 +41,6 @@ from ..gui.project import (
     run_status,
     split_groups,
 )
-from .decimate import envelope
-from .files import checked_path
-from .jobs import FINAL, RUNNING
-from .lists import Lists, list_name
-from .measure import DEVICE, _free_bytes, key_of, list_version, recording_of
 from .state import ApiError, AppState, posix
 
 RUN_LINE = re.compile(r"^=== (\S+)\s+seed (\S+)\s+-> (.+)$")

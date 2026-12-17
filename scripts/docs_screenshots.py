@@ -68,8 +68,8 @@ os.environ.setdefault("QT_SCALE_FACTOR", "1.5")
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from zephyr.app.project import Project
 from zephyr.gui.app import ICON, MainWindow
-from zephyr.gui.project import Project
 from zephyr.gui.theme import STYLE
 
 ROOT = args.workdir / "mouse-breathing"

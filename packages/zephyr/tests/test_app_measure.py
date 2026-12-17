@@ -82,7 +82,7 @@ def png(response) -> np.ndarray:
 
 
 def test_the_constants_match_the_modules_that_import_torch():
-    from zephyr.gui.quality import GOOD_F1
+    from zephyr.app.quality import GOOD_F1
     from zephyr.predict import SETTINGS
     from zephyr.quality_control.report import REPORT
 
