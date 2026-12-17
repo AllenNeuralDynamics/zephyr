@@ -117,6 +117,10 @@ class JobRecord:
         """The running job, or the one the chain stopped at."""
         return self.jobs[self.current]
 
+    def states(self) -> list[str]:
+        """Each job's state, in order."""
+        return list(self._states)
+
     def to_json(self) -> dict:
         """The contract's ``Job``."""
         return {
