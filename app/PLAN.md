@@ -704,7 +704,7 @@ Measure details:
 | `POST /train/lists/{name}/boxes/{key}/own {value, part}` | `O`: that part's own crop; `BoxSet` |
 | `POST /train/lists/{name}/boxes/auto` | `A`; none placed by hand: `400`; `BoxSet` |
 | `POST /train/lists/{name}/boxes/size {box_size \| delta}` | `[ ]`, -/+: every crop, clamped to 16..the frame; `BoxSet` |
-| `POST /train/lists/{name}/boxes/target {size \| divisor}` | "Downsample to": the list's frame, crops rescaled; `BoxSet` |
+| `POST /train/lists/{name}/boxes/target {size \| divisor}` | "Downsample to": the list's frame, crops rescaled from where they were put (a frame smaller than the crop size cuts it to fit; a larger one again gives the size back, and a crop pushed in from an edge returns: kept by this server's session, not in the list); `BoxSet` |
 | `POST /train/lists/{name}/videos/settings {keys, input_scale?, frame_rate?, part?}` | as Measure's; `BoxSet` |
 
 Every crop change saves the list at once and logs a line.

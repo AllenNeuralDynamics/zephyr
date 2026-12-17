@@ -173,6 +173,56 @@ class AnnotateStateTests(_Tmp):
         state.nudge(1, 0)  # moved by hand: no longer a match
         self.assertEqual(state.matched, {})
 
+    def _native(self) -> BoxState:
+        """Two recordings on a 640x480 frame at native size, 128 px boxes: one in the
+        bottom-right corner, one in the middle."""
+        videos = [touch_clip(self.root / "n", g, 1) for g in (1, 2)]
+        path = write_list(self.root / "n.toml", videos)
+        path.write_text(path.read_text().replace("box = [10, 10, 32, 32]\n", ""))
+        clips = load(ClipList, path).resolve()
+        state = initial_state(clips, (640, 480), (640, 480), 128)
+        state.place(576, 416)
+        state.advance(1)
+        state.place(300, 200)
+        return state
+
+    def test_shrinking_and_restoring_the_frame_returns_the_same_boxes(self):
+        state = self._native()
+        before = dict(state.boxes)
+        self.assertEqual(before[state.recordings[0].key], (512, 352, 128, 128))
+        state.set_target(320, 240)  # the corner box is pushed in from the edges
+        self.assertEqual(state.boxes[state.recordings[0].key], (192, 112, 128, 128))
+        state.set_target(640, 480)
+        self.assertEqual(state.boxes, before)
+        state.set_target(100, 80)  # too small for 128: the box shrinks to fit
+        self.assertEqual(state.box_size, 80)
+        state.set_target(640, 480)  # and the size asked for comes back
+        self.assertEqual((state.box_size, state.boxes), (128, before))
+
+    def test_a_box_moved_on_the_smaller_frame_is_carried_from_where_it_was_put(self):
+        state = self._native()
+        state.set_target(320, 240)
+        state.select(state.recordings[0].key)
+        state.place(100, 100)
+        state.set_target(640, 480)
+        self.assertEqual(state.boxes[state.recordings[0].key], (136, 136, 128, 128))
+
+    def test_a_larger_box_near_an_edge_and_back_returns_the_same_box(self):
+        state = self._native()
+        before = dict(state.boxes)
+        state.resize(64)
+        self.assertEqual(state.boxes[state.recordings[0].key], (448, 288, 192, 192))
+        state.resize(-64)
+        self.assertEqual((state.box_size, state.boxes), (128, before))
+
+    def test_a_locked_state_keeps_its_frame_and_boxes(self):
+        state = self._native()
+        state.locked = True  # a network's frame and box size
+        before = (state.target_size, state.box_size, dict(state.boxes))
+        state.set_target(320, 240)
+        state.resize(32)
+        self.assertEqual((state.target_size, state.box_size, state.boxes), before)
+
     def test_recordings_group_by_folder_and_group(self):
         a = touch_clip(self.root / "x", 1, 1)
         b = touch_clip(self.root / "y", 1, 1)

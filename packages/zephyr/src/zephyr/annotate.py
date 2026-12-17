@@ -121,8 +121,16 @@ class BoxState:
     """Box and frame size are a network's (``--checkpoint``): only the place moves."""
     frames: dict[Path, tuple[int, int]] = field(default_factory=dict)
     """Clips on a frame of their own (not *target_size*); each has its own box."""
+    requested_size: int = field(default=0, init=False, repr=False, compare=False)
+    """The box size asked for: *box_size* is it, made to fit the frame, so a frame made
+    smaller and then larger again gets it back. In memory only."""
+    _aims: dict = field(default_factory=dict, init=False, repr=False, compare=False)
+    """Where each box (a recording's key, or an override's video) is meant to be
+    centred, as a fraction of its frame, with the box it gave: a box pushed in from an
+    edge by a smaller frame or a larger size returns when they do. In memory only."""
 
     def __post_init__(self) -> None:
+        self.requested_size = self.box_size
         self.box_size = min(self.box_size, *self.target_size)
         centre = (self.target_size[0] / 2, self.target_size[1] / 2)
         for recording in self.recordings:
@@ -146,6 +154,30 @@ class BoxState:
             self.overrides[video] = centre_box(
                 *box_centre(box), self.box_size, self.frame_of(video)
             )
+
+    def _centre(
+        self, key: str | Path, box: Box, frame: tuple[int, int]
+    ) -> tuple[float, float]:
+        """Where *key*'s box on *frame* is meant to be centred: its aim while the box
+        is still the one the aim gave (nothing moved it since), else its centre."""
+        aim = self._aims.get(key)
+        if aim is not None and aim[1] == tuple(box):
+            return aim[0][0] * frame[0], aim[0][1] * frame[1]
+        return box_centre(box)
+
+    def _put(
+        self,
+        table: dict,
+        key: str | Path,
+        centre: tuple[float, float],
+        frame: tuple[int, int],
+    ) -> Box:
+        """Set *table*'s box for *key* centred on *centre* (kept in *frame*), and
+        remember *centre* as where it is meant to be."""
+        box = centre_box(*centre, self.box_size, frame)
+        table[key] = box
+        self._aims[key] = ((centre[0] / frame[0], centre[1] / frame[1]), tuple(box))
+        return box
 
     def frame_of(self, video: Path) -> tuple[int, int]:
         """The frame *video*'s box is placed on: its own, else the list's."""
@@ -202,11 +234,11 @@ class BoxState:
         self.part_index = 0
 
     def place(self, centre_x: float, centre_y: float) -> None:
-        box = centre_box(centre_x, centre_y, self.box_size, self.frame)
         if self.has_override:
-            self.overrides[self.clip.video] = box
+            table, key = self.overrides, self.clip.video
         else:
-            self.boxes[self.key] = box
+            table, key = self.boxes, self.key
+        self._put(table, key, (centre_x, centre_y), self.frame)
         self.placed.add(self.key)
         self.matched.pop(self.key, None)
         if self.key in self.excluded:
@@ -247,8 +279,11 @@ class BoxState:
             y, x = np.unravel_index(np.argmax(score), score.shape)
             scores[recording.key] = float(score[y, x])
             if scores[recording.key] >= min_score:
-                self.boxes[recording.key] = centre_box(
-                    x + size / 2, y + size / 2, self.box_size, self.target_size
+                self._put(
+                    self.boxes,
+                    recording.key,
+                    (x + size / 2, y + size / 2),
+                    self.target_size,
                 )
                 self.placed.add(recording.key)
                 self.matched[recording.key] = scores[recording.key]
@@ -268,18 +303,14 @@ class BoxState:
         self.place(cx + dx, cy + dy)
 
     def resize(self, delta: int) -> None:
-        """Change the box size for *every* clip -- one input shape for the model."""
+        """Change the box size for *every* clip -- one input shape for the model.
+        Each box keeps the centre it is meant to have, pushed in from an edge only
+        as far as the new size needs."""
         if self.locked:
             return
         self.box_size = int(np.clip(self.box_size + delta, 16, min(self.target_size)))
-        for key, box in self.boxes.items():
-            self.boxes[key] = centre_box(
-                *box_centre(box), self.box_size, self.target_size
-            )
-        for video, box in self.overrides.items():
-            self.overrides[video] = centre_box(
-                *box_centre(box), self.box_size, self.frame_of(video)
-            )
+        self.requested_size = self.box_size
+        self._rebuild(self.target_size, (1.0, 1.0))
 
     def set_target(self, width: int, height: int) -> None:
         """Change the downsample target, carrying every box across proportionally.
@@ -287,23 +318,31 @@ class BoxState:
         Box *size* is deliberately left alone: it is the model's input shape, so
         the annotator picks it directly.  Changing the target therefore changes
         how much of the frame that shape covers, which is the actual trade-off.
+        A frame too small for it shrinks the box to fit, and a larger one gives the
+        size asked for back; every box is rebuilt from where it is meant to be, so
+        shrinking and restoring the frame returns the same boxes.
         """
         if self.locked:
             return
         width = int(np.clip(width, 16, self.native_size[0]))
         height = int(np.clip(height, 16, self.native_size[1]))
-        ratio_x = width / self.target_size[0]
-        ratio_y = height / self.target_size[1]
+        old = self.target_size
         self.target_size = (width, height)
-        self.box_size = min(self.box_size, width, height)
+        self.box_size = min(self.requested_size, width, height)
+        self._rebuild(old, (width / old[0], height / old[1]))
+
+    def _rebuild(self, old: tuple[int, int], ratio: tuple[float, float]) -> None:
+        """Every box at *box_size* from where it is meant to be centred: on the list's
+        frame (*old* before, scaled by *ratio*), or on a clip's own frame (which
+        stays)."""
         for table in (self.boxes, self.overrides):
-            for key, box in table.items():
-                if key in self.frames:  # on a frame of its own, which stays
+            for key, box in list(table.items()):
+                own = self.frames.get(key) if isinstance(key, Path) else None
+                if own is not None:
+                    self._put(table, key, self._centre(key, box, own), own)
                     continue
-                cx, cy = box_centre(box)
-                table[key] = centre_box(
-                    cx * ratio_x, cy * ratio_y, self.box_size, self.target_size
-                )
+                cx, cy = self._centre(key, box, old)
+                self._put(table, key, (cx * ratio[0], cy * ratio[1]), self.target_size)
 
     def set_input_scale(self, scale: float) -> None:
         """Put the displayed clip on *scale* times the list's frame (1: the list's
@@ -319,23 +358,21 @@ class BoxState:
             self.frames.pop(video, None)
         else:
             self.frames[video] = new
-        self.overrides[video] = centre_box(*box_centre(moved), self.box_size, new)
+        self._put(self.overrides, video, box_centre(moved), new)
         self.placed.add(self.key)
 
     def reset(self) -> None:
         """Return this recording's box to the frame centre, unplaced."""
         self.overrides.pop(self.clip.video, None)
-        self.boxes[self.key] = centre_box(
-            self.target_size[0] / 2,
-            self.target_size[1] / 2,
-            self.box_size,
+        self._put(
+            self.boxes,
+            self.key,
+            (self.target_size[0] / 2, self.target_size[1] / 2),
             self.target_size,
         )
         own = self.frames.get(self.clip.video)
         if own is not None:  # a frame of its own keeps a box of its own
-            self.overrides[self.clip.video] = centre_box(
-                own[0] / 2, own[1] / 2, self.box_size, own
-            )
+            self._put(self.overrides, self.clip.video, (own[0] / 2, own[1] / 2), own)
         self.placed.discard(self.key)
         self.matched.pop(self.key, None)
 
@@ -354,7 +391,8 @@ class BoxState:
 
     def copy_previous(self) -> None:
         if self.index > 0:
-            self.place(*box_centre(self.boxes[self.recordings[self.index - 1].key]))
+            key = self.recordings[self.index - 1].key
+            self.place(*self._centre(key, self.boxes[key], self.target_size))
 
     def toggle_override(self) -> None:
         """Give the displayed clip a box of its own (from its recording's), or drop it;
@@ -366,6 +404,8 @@ class BoxState:
             del self.overrides[video]
         else:
             self.overrides[video] = self.boxes[self.key]
+            if self.key in self._aims:  # meant to be where the recording's is
+                self._aims[video] = self._aims[self.key]
             self.placed.add(self.key)
 
     def set_part(self, part_index: int) -> None:

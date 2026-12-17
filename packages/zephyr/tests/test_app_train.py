@@ -122,8 +122,7 @@ def test_crops_are_free_on_a_list_without_a_network(client, data):
     boxes = ok(
         client.post("/api/train/lists/clips/boxes/target", json={"size": [64, 48]})
     )
-    assert boxes["frame"] == [64, 48]
-    boxes = ok(client.post("/api/train/lists/clips/boxes/size", json={"box_size": 32}))
+    assert boxes["frame"] == [64, 48] and boxes["box_size"] == 32  # asked for: back
 
     placed = ok(
         client.put(
