@@ -1,5 +1,5 @@
-"""The Boxes page (``zephyr gui <list> --page boxes``): one crop box per recording, on the downsampled
-frame.
+"""The crop window of ``zephyr predict --video --box-gui``: one crop box per recording, on
+the downsampled frame. Needs PySide6 and pyqtgraph (the ``ui`` extra) and a display.
 
 Recordings on the left, the frame with its box on the right; every change is saved to
 the clip list at once (only ``box``, ``frame`` and ``target_size``). Input scale puts the
@@ -16,14 +16,37 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from ..annotate import (
+from .annotate import (
     BoxState,
     box_centre,
     downsample,
     load_recording_frames,
     save_boxes,
 )
-from .theme import THEME
+
+THEME = {
+    "bg": "#f3f4f7",
+    "card": "#ffffff",
+    "ink": "#1f2933",
+    "muted": "#7b8794",
+    "line": "#e1e5ea",
+    "accent": "#3b6fd4",
+    "bad": "#d9534f",
+    "placed": "#0a7a28",
+    "auto": "#999999",
+}
+STYLE = f"""
+QWidget {{ background: {THEME["bg"]}; color: {THEME["ink"]}; font-family: "Segoe UI"; font-size: 13px; }}
+QLabel#sub {{ color: {THEME["muted"]}; font-size: 10px; }}
+QLabel#heading {{ font-size: 17px; font-weight: 600; }}
+QTreeView, QLineEdit, QComboBox, QSpinBox {{
+    background: {THEME["card"]}; border: 1px solid {THEME["line"]}; border-radius: 4px; }}
+QTreeView {{ font-size: 12px; }}
+QTreeView::item:selected {{ background: {THEME["accent"]}; color: white; }}
+QPushButton {{ background: {THEME["line"]}; border: none; border-radius: 4px; padding: 6px 14px; }}
+QPushButton:hover {{ background: #d3d9e0; }}
+QSplitter::handle {{ background: {THEME["line"]}; }}
+"""
 
 STEP = 8
 """Pixels a box grows or shrinks by ([ ] and the -/+ buttons)."""
@@ -483,9 +506,8 @@ def place_crop(path: Path, checkpoint: Path) -> None:  # pragma: no cover
     once it is closed, every change saved to *path*."""
     import tempfile
 
-    from ..annotate import open_state, prepare_frames
-    from ..config import ClipList, load
-    from .theme import STYLE
+    from .annotate import open_state, prepare_frames
+    from .config import ClipList, load
 
     with tempfile.TemporaryDirectory(prefix="zephyr-crop-") as scratch:
         frame_dir = Path(scratch)

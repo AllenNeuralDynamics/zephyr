@@ -64,6 +64,10 @@ RECORD = ".clip.toml"
 """Suffix of the one-clip list ``--video`` writes into ``--out``: what was predicted."""
 SETTINGS = "predictions.json"
 """The checkpoint a folder's predictions came from, written once into it."""
+BOX_GUI_HINT = (
+    "--box-gui needs the `ui` extra (PySide6, pyqtgraph): `uv sync --extra ui` in a "
+    "clone, or `pip install 'zephyr[ui]'`"
+)
 AMP = {"bf16": torch.bfloat16, "fp16": torch.float16, "off": None}
 
 
@@ -475,10 +479,11 @@ def video_list(args) -> Path:
             box_size=args.box_size,
         )
     if args.box_gui:
-        from .gui import need_ui
+        from importlib.util import find_spec
 
-        need_ui()
-        from .gui.boxes import place_crop
+        if find_spec("PySide6") is None or find_spec("pyqtgraph") is None:
+            raise SystemExit(BOX_GUI_HINT)
+        from .crop_window import place_crop
 
         place_crop(path, args.checkpoint)
     return path

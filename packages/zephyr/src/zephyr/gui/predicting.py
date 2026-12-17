@@ -20,9 +20,9 @@ from ..app.project import Project, is_smoke, run_label, run_status
 from ..app.quality import GOOD_F1, SHOWN, QualityState
 from ..clips import update_clip_list
 from ..config import Derive
+from ..crop_window import BoxWindow
 from ..predict import SETTINGS, SUFFIX
 from ..quality_control.metrics import MEASURES
-from .boxes import BoxWindow
 from .pages import Page
 from .widgets import (
     JobPanel,

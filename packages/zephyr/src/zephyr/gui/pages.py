@@ -15,8 +15,8 @@ from ..annotate_events import TuneState
 from ..app.command import Job
 from ..app.project import Project, preview_scan
 from ..config import Derive
+from ..crop_window import BoxWindow
 from ..video import probe_size
-from .boxes import BoxWindow
 from .breathing import EditorWindow
 from .widgets import JobPanel, accent, heading, note
 
