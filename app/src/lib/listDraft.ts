@@ -25,7 +25,7 @@ export const useListEditor = create<ListEditor>()(() => ({ open: false, drafts: 
 
 export const isDirty = (d: Draft | undefined | null): boolean => !!d && d.text !== d.base;
 
-export function anyDirty(): boolean {
+function anyDirty(): boolean {
   return Object.values(useListEditor.getState().drafts).some(isDirty);
 }
 

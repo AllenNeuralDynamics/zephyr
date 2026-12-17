@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import { Tooltip } from "./ui/tooltip";
 
-export type Chip = {
+type Chip = {
   id: string;
   label: string;
   on: boolean;

@@ -42,8 +42,6 @@ export function store(key: string, value: string) {
   }
 }
 
-export { FOLDER_KEY };
-
 /**
  * The Videos step: the current set's videos, or (for a project without a set, or after
  * "New set of videos…") the folder of videos and the network to make a set of.

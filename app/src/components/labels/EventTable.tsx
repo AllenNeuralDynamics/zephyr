@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 const ROW = 19;
 
-export type Filters = { inhale: boolean; exhale: boolean; violations: boolean };
+type Filters = { inhale: boolean; exhale: boolean; violations: boolean };
 
 /** The events the filters keep, as `[time, kind, rate, flagged]`. */
 export function shownEvents(events: LabelAnalysis["events"] | undefined, f: Filters) {

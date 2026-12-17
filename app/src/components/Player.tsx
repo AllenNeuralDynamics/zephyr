@@ -29,7 +29,7 @@ type FrameVideo = HTMLVideoElement & {
   cancelVideoFrameCallback?: (id: number) => void;
 };
 
-export type PlayerProps = {
+type PlayerProps = {
   model: TraceModel;
   setName: string;
   video: VideoRow;

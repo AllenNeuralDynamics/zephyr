@@ -10,7 +10,7 @@ import { sizeText } from "./naming";
 export type Change = { kind: "size"; box: number } | { kind: "frame"; frame: [number, number] };
 
 /** What a change of the crops undoes, in a line: what is cut again, what is trained already. */
-export function invalidates(set: BoxSet, change: Change, listPath: string | null): { title: string; detail: string } {
+function invalidates(set: BoxSet, change: Change, listPath: string | null): { title: string; detail: string } {
   const placed = set.videos.filter((v) => v.placed && !v.excluded).length;
   const crops = `${placed} placed ${placed === 1 ? "crop" : "crops"}`;
   const experiments = listPath ? (useTrain.getState().experiments ?? []).filter((e) => e.lists.includes(listPath)) : [];

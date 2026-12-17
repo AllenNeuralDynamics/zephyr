@@ -16,23 +16,6 @@
   --warn: #f2b950;
   --stage: #08090a;
 
-  /* shadcn/ui names, mapped onto the tokens */
-  --background: var(--bg);
-  --foreground: var(--text);
-  --card: var(--panel);
-  --card-foreground: var(--text);
-  --popover: var(--panel);
-  --popover-foreground: var(--text);
-  --primary: var(--accent);
-  --primary-foreground: var(--on-accent);
-  --secondary: var(--raise);
-  --secondary-foreground: var(--text);
-  --muted: var(--raise);
-  --muted-foreground: var(--dim);
-  --destructive: var(--poor);
-  --border: var(--line);
-  --input: var(--line);
-  --ring: var(--accent);
   --radius: 6px;
 
   color-scheme: dark;
@@ -52,16 +35,6 @@
   --color-poor: var(--poor);
   --color-warn: var(--warn);
   --color-stage: var(--stage);
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-ring: var(--ring);
 
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;

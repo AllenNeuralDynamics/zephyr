@@ -5,7 +5,7 @@ import type { TrainPreview } from "@/lib/types";
 import { DEFAULT_GLOB } from "@/lib/usePreview";
 
 export type NamingText = { pattern: string; timestamps: string; thermistor: string };
-export const NO_NAMING: NamingText = { pattern: "", timestamps: "", thermistor: "" };
+const NO_NAMING: NamingText = { pattern: "", timestamps: "", thermistor: "" };
 
 /** The naming fields filled in (empty ones are the server's defaults). */
 export function namingBody(n: NamingText): Naming {

@@ -7,7 +7,7 @@ import type { DetectorSchema, LabelTrace, LabelVideo, Selection } from "@/lib/ty
 
 /** The marks in the order Ctrl+E cycles them (the Qt page's `TuneState.SELECTIONS`). */
 export const SELECTIONS: Selection[] = [null, "include", "exclude"];
-export const SELECTION_LABEL = { null: "unset", include: "include", exclude: "exclude" } as const;
+const SELECTION_LABEL = { null: "unset", include: "include", exclude: "exclude" } as const;
 export const selectionLabel = (s: Selection) => SELECTION_LABEL[s ?? "null"];
 
 /** The mark after `s` in the cycle unset, include, exclude. */
@@ -21,8 +21,6 @@ export const RATE_BAND: [number, number] = [2, 15];
 export const HIST_MAX_HZ = 20;
 /** Markers are drawn (and sent) only for windows up to this long (s). */
 export const MARKER_MAX_WINDOW_S = 60;
-/** The shortest window the view zooms to (s). */
-export const MIN_WINDOW_S = 0.5;
 
 /**
  * The rate of a `LabelTrace` as square bins: binned, one bar `width` wide about each
@@ -46,7 +44,7 @@ export function rateBinsOf(rate: LabelTrace["rate"] | undefined): Bin[] {
 }
 
 /** The most buckets one `/trace` request may ask for (the server's `MAX_PX`). */
-export const MAX_PX = 20000;
+const MAX_PX = 20000;
 
 /**
  * The span (and bucket count) to fetch for a view: the view and up to one view's width

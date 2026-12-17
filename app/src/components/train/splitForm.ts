@@ -4,10 +4,10 @@ import type { NewExperiment } from "@/lib/api/train";
 import type { Side, SplitForm } from "@/stores/train";
 
 /** An experiment's (and its fold's) name: `config.FOLD_NAME`. */
-export const EXPERIMENT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const EXPERIMENT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 /** `TrainParams`' defaults (the server leaves them out of the file). */
-export const DEFAULT_EPOCHS = 200;
-export const DEFAULT_STEPS = 200;
+const DEFAULT_EPOCHS = 200;
+const DEFAULT_STEPS = 200;
 export const BOUNDS = {
   epochs: [1, 10000],
   steps: [1, 100000],
@@ -62,7 +62,7 @@ export function sideOf(form: SplitForm, side: Side): string[] {
   return Object.keys(form.sides).filter((g) => form.sides[g] === side);
 }
 
-export type FormProblems = Partial<Record<"name" | "sides" | "seeds" | "epochs" | "steps" | "workers" | "shares" | "draw", string>>;
+type FormProblems = Partial<Record<"name" | "sides" | "seeds" | "epochs" | "steps" | "workers" | "shares" | "draw", string>>;
 
 /** What stops Write experiment, by field; empty when it may be sent. */
 export function formProblems(form: SplitForm, taken: readonly string[]): FormProblems {

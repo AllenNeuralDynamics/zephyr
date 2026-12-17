@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Input } from "./ui/input";
 
-export type BrowseMode = "folder" | "checkpoint";
+type BrowseMode = "folder" | "checkpoint";
 
 const ICONS = { dir: Folder, video: FileVideo, checkpoint: Box, file: File } as const;
 
@@ -21,7 +21,7 @@ function pickable(entry: FileEntry, mode: BrowseMode) {
   return entry.kind === "dir" || (mode === "checkpoint" && entry.kind === "checkpoint");
 }
 
-export type FolderViewProps = {
+type FolderViewProps = {
   mode: BrowseMode;
   /** The folder to show first; `undefined` is the server user's home. */
   start?: string;
@@ -279,7 +279,7 @@ export function FolderView({
   );
 }
 
-export type FileBrowserProps = {
+type FileBrowserProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: BrowseMode;

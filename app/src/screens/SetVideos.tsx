@@ -33,14 +33,14 @@ export function stepFor(v: VideoRow): Step {
 }
 
 /** "6 videos, 5 with a crop, 4 predicted" */
-export function setLine(set: MeasureSet): string {
+function setLine(set: MeasureSet): string {
   const n = set.videos.length;
   const placed = set.videos.filter((v) => v.placed).length;
   const predicted = set.videos.filter((v) => v.predicted).length;
   return `${formatCount(n)} ${n === 1 ? "video" : "videos"}, ${formatCount(placed)} with a crop, ${formatCount(predicted)} predicted`;
 }
 
-export type GridLayout = { cols: number; cardW: number; imgH: number; rowH: number; rows: number; height: number };
+type GridLayout = { cols: number; cardW: number; imgH: number; rowH: number; rows: number; height: number };
 
 /** The grid's columns and row height for a width, as `repeat(auto-fill, minmax(170px, 1fr))` would lay it out. */
 export function gridLayout(width: number, count: number, aspect: number): GridLayout {

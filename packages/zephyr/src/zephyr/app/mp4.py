@@ -13,8 +13,6 @@ own decode times in the track's timescale.
 import struct
 from pathlib import Path
 
-CONTAINERS = {b"moov", b"trak", b"mdia", b"minf", b"stbl", b"mvex", b"moof", b"traf"}
-"""Boxes made only of boxes."""
 MAX_MOOF = 1 << 24
 """A ``moof`` larger than this is not read (it is not a recording's)."""
 

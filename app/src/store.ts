@@ -91,7 +91,7 @@ function rememberSet(project: ProjectInfo | null, name: string | null) {
   }
 }
 
-export type AppState = {
+type AppState = {
   session: Session | null;
   /** "token": the server refused the token (or there is none); "offline": no answer. */
   boot: "loading" | "ready" | "token" | "offline";

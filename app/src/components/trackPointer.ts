@@ -15,7 +15,7 @@ export function timeAt(el: HTMLElement, clientX: number, t0: number, t1: number)
   return t0 + ((clientX - r.left - PAD_X) / w) * (t1 - t0);
 }
 
-export type TrackPointerParts = {
+type TrackPointerParts = {
   /** The cursor line, and its time label. */
   hover: HTMLElement | null;
   hoverTime: HTMLElement | null;

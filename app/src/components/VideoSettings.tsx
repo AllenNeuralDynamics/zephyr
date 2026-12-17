@@ -10,7 +10,7 @@ export const SCALE_MIN = 0.05;
 export const SCALE_MAX = 16;
 
 /** The keys a change on *row* applies to: the Videos step's selection when it holds *row* and more. */
-export function settingsTargets(set: MeasureSet, row: VideoRow): string[] {
+function settingsTargets(set: MeasureSet, row: VideoRow): string[] {
   const chosen = selectedIn(
     useSelection.getState(),
     set.name,

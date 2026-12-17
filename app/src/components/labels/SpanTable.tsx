@@ -9,9 +9,9 @@ import { COLOURS } from "./LabelTracks";
 import { parseSeconds, pickRows } from "./logic";
 
 type Kind = "exclude" | "include";
-export type SpanRow = { id: string; kind: Kind; index: number; start: number; end: number };
+type SpanRow = { id: string; kind: Kind; index: number; start: number; end: number };
 
-export function spanRows(spans: Spans | undefined): SpanRow[] {
+function spanRows(spans: Spans | undefined): SpanRow[] {
   if (!spans) return [];
   return (["exclude", "include"] as const).flatMap((kind) =>
     spans[kind].map(([start, end], index) => ({ id: `${kind}:${index}`, kind, index, start, end })),

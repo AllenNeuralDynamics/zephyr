@@ -84,7 +84,6 @@ class JobRecord:
         """Cancel was asked: no later step starts (set under the manager's lock)."""
         self.snippets: deque[dict] = deque(maxlen=SNIPPETS_KEPT)
         """The last validation snippets a ``run`` printed (never saved anywhere)."""
-        self.created = time.time()
         self.started: float | None = None
         """When its first step started (``time.monotonic``)."""
         self._states = [QUEUED] * len(self.jobs)
@@ -117,10 +116,6 @@ class JobRecord:
     def job(self) -> Job:
         """The running job, or the one the chain stopped at."""
         return self.jobs[self.current]
-
-    def states(self) -> list[str]:
-        """Each job's state, in order."""
-        return list(self._states)
 
     def to_json(self) -> dict:
         """The contract's ``Job``."""

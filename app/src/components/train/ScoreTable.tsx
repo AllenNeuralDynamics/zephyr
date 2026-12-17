@@ -7,7 +7,7 @@ import { distinctKeep, formatValue } from "@/lib/format";
 import type { RunScores } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export type ScoreRow = { key: string; text: Record<string, string | number | null>; values: Record<string, number | null> };
+type ScoreRow = { key: string; text: Record<string, string | number | null>; values: Record<string, number | null> };
 type Column = { id: string; label: string; numeric: boolean; text?: boolean };
 
 /** Rows sorted by *column* (text or value), missing values last either way. */

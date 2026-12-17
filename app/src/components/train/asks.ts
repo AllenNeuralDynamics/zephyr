@@ -27,7 +27,7 @@ function cacheExtra(need: CacheSpaceAsk): string {
 }
 
 /** Fill the cache? (`409 cache_space`) */
-export async function askCache(body: Partial<CacheSpaceAsk>): Promise<boolean> {
+async function askCache(body: Partial<CacheSpaceAsk>): Promise<boolean> {
   const need = body as CacheSpaceAsk;
   const answer = await confirm({
     title: `Cutting the frames takes ${formatBytes(Number(need.need_bytes))}; ${formatBytes(Number(need.free_bytes))} free`,

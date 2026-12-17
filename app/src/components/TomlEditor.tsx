@@ -99,7 +99,7 @@ const errorField = StateField.define<{ at: number | null; deco: DecorationSet }>
   ],
 });
 
-export type TomlEditorProps = {
+type TomlEditorProps = {
   value: string;
   onChange: (text: string) => void;
   /** Ctrl+S (Cmd+S). */

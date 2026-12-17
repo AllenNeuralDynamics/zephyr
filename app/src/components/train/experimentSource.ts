@@ -6,7 +6,7 @@ import { readExperiment, saveExperiment } from "@/lib/api/train";
 import type { ExperimentExistsAsk, ExperimentSaved } from "@/lib/types";
 
 /** "2 runs trained from it", or null. */
-export function runsNote(runs: number): string | null {
+function runsNote(runs: number): string | null {
   return runs > 0 ? `${runs} ${runs === 1 ? "run" : "runs"} trained from it` : null;
 }
 

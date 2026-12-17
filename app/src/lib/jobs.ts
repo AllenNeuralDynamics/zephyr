@@ -86,7 +86,7 @@ function recover(id: string, attempt = 0): void {
 }
 
 /** Resolves with the job once it is done, failed or cancelled. */
-export function waitForJob(job: Job): Promise<Job> {
+function waitForJob(job: Job): Promise<Job> {
   const known = useApp.getState().jobs.find((j) => j.id === job.id) ?? job;
   if (isFinished(known)) return Promise.resolve(known);
   return new Promise((resolve) => {

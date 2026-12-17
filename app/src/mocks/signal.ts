@@ -26,7 +26,7 @@ function rng(seed: number) {
 
 export const seedOf = (stem: string) => [...stem].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-export type Recording = {
+type Recording = {
   duration: number;
   y: Float32Array;
   onset: Float32Array;
@@ -182,7 +182,7 @@ const RATE_STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60];
 const RATE_BIN_PX = 16;
 
 /** The rate over `[t0, t1]` as the server bins it (`decimate.rate_bins`): each breath, or zoomed out the mean per fixed-width bin. */
-export function rateOf(rec: Pick<Recording, "breaths">, t0: number, t1: number, px: number): Trace["rate"] {
+function rateOf(rec: Pick<Recording, "breaths">, t0: number, t1: number, px: number): Trace["rate"] {
   const out: Trace["rate"] = { start: [], end: [], hz: [] };
   if (!(t1 > t0) || px < 1) return out;
   const breaths = rec.breaths.filter((b) => b.end - b.start > 0 && b.end - b.start <= MAX_BREATH && b.end > t0 && b.start < t1);

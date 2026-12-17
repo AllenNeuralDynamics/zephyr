@@ -37,7 +37,7 @@ export function initToken(): string | null {
   return token;
 }
 
-export function getToken(): string | null {
+function getToken(): string | null {
   if (token === undefined) initToken();
   return token ?? null;
 }
@@ -65,7 +65,7 @@ export class ApiError extends Error {
   }
 }
 
-export type Query = Record<string, string | number | boolean | null | undefined>;
+type Query = Record<string, string | number | boolean | null | undefined>;
 
 function query(params: Query | undefined): string {
   const q = new URLSearchParams();
@@ -136,7 +136,7 @@ export const jobLog = (id: string, start = 0) =>
 
 export const cancelJob = (id: string) => request<Job>("POST", `/jobs/${enc(id)}/cancel`);
 
-export type JobEventHandlers = {
+type JobEventHandlers = {
   log?: (line: string) => void;
   progress?: (progress: number | null) => void;
   state?: (job: Job) => void;
@@ -307,7 +307,7 @@ export const setVideoSettings = (name: string, body: VideoSettings) =>
 /** The set's clip list as text, and the version a save names. */
 export const readList = (name: string) => request<ListText>("GET", `${setPath(name)}/list`);
 
-export type SaveList = { text: string; version: string; overwrite?: boolean };
+type SaveList = { text: string; version: string; overwrite?: boolean };
 /** Save the set's clip list: `400 invalid_list` with the loader's message, `409 list_changed` when the file changed since read. */
 export const saveList = (name: string, body: SaveList) =>
   request<ListSaved>("PUT", `${setPath(name)}/list`, { body });

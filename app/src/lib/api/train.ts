@@ -52,7 +52,7 @@ export const readExperiment = (name: string) => request<ExperimentText>("GET", `
 /** What preprocessing the experiment's lists would add to its cache; nothing written. */
 export const getCacheNeed = (name: string) => request<CacheNeed>("GET", `${experimentPath(name)}/cache`);
 
-export type SaveExperiment = { text: string; version: string | null; overwrite?: boolean; replace?: boolean };
+type SaveExperiment = { text: string; version: string | null; overwrite?: boolean; replace?: boolean };
 /**
  * Save the experiment's text (`version: null` makes a new one). In this order:
  * `400 invalid_experiment`, `409 experiment_changed` (`overwrite`), `409 experiment_exists`

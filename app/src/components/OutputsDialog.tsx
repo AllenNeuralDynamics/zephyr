@@ -9,7 +9,7 @@ import { Name } from "./Name";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 
-export type OutputsDialogProps = {
+type OutputsDialogProps = {
   setName: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;

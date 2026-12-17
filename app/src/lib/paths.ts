@@ -1,6 +1,6 @@
 // Server paths are absolute strings with forward slashes ("/home/a" or "C:/Users/a").
 
-export type Crumb = { label: string; path: string };
+type Crumb = { label: string; path: string };
 
 /** The breadcrumb of a server path: its root, then each folder. */
 export function crumbs(path: string): Crumb[] {

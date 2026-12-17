@@ -23,10 +23,10 @@ export function outdatedNotice(stems: string[]): string | null {
 }
 
 /** A file's text and the version a save names. */
-export type EditorText = { text: string; version: string };
+type EditorText = { text: string; version: string };
 /** What a save answers: the text and version saved, and anything else the route gives. */
-export type EditorSaved = EditorText & { outdated?: string[]; job?: Job | null };
-export type EditorSave = { text: string; version: string; overwrite?: boolean; replace?: boolean };
+type EditorSaved = EditorText & { outdated?: string[]; job?: Job | null };
+type EditorSave = { text: string; version: string; overwrite?: boolean; replace?: boolean };
 
 /**
  * What the text editor edits: a set's list, a Train clip list, an experiment. It loads,
@@ -61,7 +61,7 @@ export type EditorSource = {
 };
 
 /** A set's clip list (`predictions/<name>/videos.toml`), as the Measure path edits it. */
-export function setListSource(setName: string, onSaved: (saved: ListSaved) => void | Promise<void>): EditorSource {
+function setListSource(setName: string, onSaved: (saved: ListSaved) => void | Promise<void>): EditorSource {
   return {
     key: setName,
     title: "Edit the list",
@@ -97,7 +97,7 @@ export function trainListSource(
   };
 }
 
-export type ListEditorProps =
+type ListEditorProps =
   | {
       setName: string;
       /** The list on the server changed (saved here): read the set again. */

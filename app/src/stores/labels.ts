@@ -52,9 +52,9 @@ export const OVERVIEW_PX = 1600;
 /** Quiet time after the last parameter typed before the detector runs (ms). */
 export const DETECTOR_DEBOUNCE = 250;
 /** How often a bulk step's progress is read while it runs (ms). */
-export const WORK_POLL = 300;
+const WORK_POLL = 300;
 
-export type LabelsState = {
+type LabelsState = {
   /** The list the data below belong to. */
   name: string | null;
   labels: Labels | null;
@@ -130,7 +130,7 @@ const set = useLabels.setState;
 const get = useLabels.getState;
 
 /** The band as the routes take it. */
-export const bandQuery = (band = get().band): Band => ({ band_lo: band[0], band_hi: band[1] });
+const bandQuery = (band = get().band): Band => ({ band_lo: band[0], band_hi: band[1] });
 
 function problem(e: unknown, fallback: string): string {
   return e instanceof ApiError ? e.detail : fallback;
@@ -227,7 +227,7 @@ export async function openVideo(key: string | null, { force = false } = {}): Pro
   await Promise.all([loadAnalysis(), loadOverview()]);
 }
 
-export async function loadAnalysis(): Promise<void> {
+async function loadAnalysis(): Promise<void> {
   const { name, videoKey, band } = get();
   if (!name || !videoKey) return;
   const n = ++analysisSeq;
@@ -241,7 +241,7 @@ export async function loadAnalysis(): Promise<void> {
   }
 }
 
-export async function loadOverview(): Promise<void> {
+async function loadOverview(): Promise<void> {
   const { name, videoKey, band } = get();
   if (!name || !videoKey) return;
   const n = ++overviewSeq;
@@ -255,7 +255,7 @@ export async function loadOverview(): Promise<void> {
 }
 
 /** The detector card shows the video's detector as it is now. */
-export function syncCard() {
+function syncCard() {
   const a = get().analysis;
   if (!a) return;
   set({ card: { method: a.detector.method, params: Object.fromEntries(Object.entries(a.detector.params).map(([k, v]) => [k, String(v)])) } });
@@ -339,7 +339,7 @@ async function afterBulk(labels: Labels) {
 }
 
 /** Read the open tab's table again (the Methods metrics, the Selection suggestions' marks). */
-export function refreshTab() {
+function refreshTab() {
   const tab = get().tab;
   if (tab === "methods") void loadMetrics();
   else if (tab === "selection" && get().suggestions) void loadSuggestions({ run: false });
@@ -348,7 +348,7 @@ export function refreshTab() {
 // ---- marks ----------------------------------------------------------------------------
 
 /** The videos a command acts on: the open table's picked rows, else the video shown. */
-export function targets(s: LabelsState = get()): string[] {
+function targets(s: LabelsState = get()): string[] {
   if (s.tab === "methods") return s.methodsPicked;
   if (s.tab === "selection") return s.selectionPicked;
   return s.videoKey ? [s.videoKey] : [];
@@ -402,7 +402,7 @@ let detectorTimer: ReturnType<typeof setTimeout> | undefined;
 let detectorBusy = false;
 let detectorNext: { key: string; detector: Detector } | null = null;
 /** How long the last recompute took on the server (ms), as `took_ms` says. */
-export const detectorStats = { requests: 0, tookMs: null as number | null };
+const detectorStats = { requests: 0, tookMs: null as number | null };
 
 /** Run the detector on the shown video at once (Apply to this clip, Ctrl+Return). */
 export function applyToClip(detector: Detector) {
@@ -568,7 +568,7 @@ export async function clearSpans(scope: "picked" | "unreviewed"): Promise<void> 
 
 let metricsSeq = 0;
 
-export async function loadMetrics(): Promise<void> {
+async function loadMetrics(): Promise<void> {
   const name = get().name;
   if (!name) return;
   const n = ++metricsSeq;
@@ -581,7 +581,7 @@ export async function loadMetrics(): Promise<void> {
 }
 
 /** The thresholds typed, as numbers (the empty ones left to their defaults); null when one is not a number. */
-export function thresholdValues(s: LabelsState = get()): Record<string, number> | null {
+function thresholdValues(s: LabelsState = get()): Record<string, number> | null {
   const out: Record<string, number> = {};
   for (const [k, text] of Object.entries(s.thresholds)) {
     if (!text.trim()) continue;
@@ -593,7 +593,7 @@ export function thresholdValues(s: LabelsState = get()): Record<string, number> 
 }
 
 /** The last suggestions; with `run`, run them when there are none (as the Qt page does on opening). */
-export async function loadSuggestions({ run = true } = {}): Promise<void> {
+async function loadSuggestions({ run = true } = {}): Promise<void> {
   const name = get().name;
   if (!name) return;
   try {

@@ -18,7 +18,7 @@ export type Series = {
   lows?: (number | null | undefined)[];
 };
 
-export type LineChartProps = {
+type LineChartProps = {
   /** The x of each point (epochs, seconds). */
   x: number[];
   series: Series[];
@@ -67,7 +67,7 @@ export function tickText(v: number, ticks: number[]): string {
 }
 
 /** The data's y range, padded by 6%, or [0, 1] without data. */
-export function yExtent(series: Series[]): [number, number] {
+function yExtent(series: Series[]): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
   for (const s of series)

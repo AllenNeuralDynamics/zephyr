@@ -10,7 +10,7 @@ import { CHECKPOINT_KEY, store } from "@/screens/Videos";
 import { resumeStep, useApp } from "@/store";
 
 /** A new set of videos measured with *checkpoint*: the Videos step, the network chosen. */
-export function measureWith(checkpoint: string): void {
+function measureWith(checkpoint: string): void {
   const project = useApp.getState().project;
   if (!project) return;
   store(CHECKPOINT_KEY + project.root, checkpoint);
@@ -18,7 +18,7 @@ export function measureWith(checkpoint: string): void {
 }
 
 /** Change network of *set* to *checkpoint*: that set's step, the dialog open with it chosen. */
-export function changeSetNetwork(set: string, checkpoint: string): void {
+function changeSetNetwork(set: string, checkpoint: string): void {
   const app = useApp.getState();
   const summary = app.project?.sets.find((s) => s.name === set);
   if (!summary) return;

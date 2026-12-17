@@ -11,7 +11,7 @@ import { selectionKey } from "@/stores/lists";
 import { sizeText } from "./naming";
 
 /** The keys a change on *row* applies to: the Videos step's selection when it holds *row* and more. */
-export function trainTargets(set: BoxSet, row: TrainVideoRow): string[] {
+function trainTargets(set: BoxSet, row: TrainVideoRow): string[] {
   const chosen = selectedIn(
     useSelection.getState(),
     selectionKey(set.name),

@@ -27,8 +27,6 @@ SERIES_BINS = 120
 """Bins across the window for the rate and amplitude lines (coarser when zoomed out)."""
 MARKER_MAX_WINDOW_S = 60.0
 """Beyond this window the event markers are hidden: there would be thousands."""
-MIN_WINDOW_S = 0.5
-"""The narrowest window the traces zoom to."""
 
 
 def binned(t, y, t0: float, width: float, median: bool = False):

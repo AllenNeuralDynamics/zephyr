@@ -7,12 +7,12 @@ import { parentFolder, relativeDay } from "@/lib/when";
 import { currentSet, resumeStep, useApp } from "@/store";
 
 /** Recent projects listed under "Resume a project". */
-export const RECENT_SHOWN = 5;
+const RECENT_SHOWN = 5;
 
 const ENTRY = "[data-entry]";
 
 /** Below this canvas height (a short window with the log open) entries drop their second line. */
-export const COMPACT_BELOW = 480;
+const COMPACT_BELOW = 480;
 const Compact = createContext(false);
 
 function Icon({ d, stroke = "var(--accent)" }: { d: string; stroke?: string }) {
@@ -74,7 +74,7 @@ function RecentRow({ recent }: { recent: Recent }) {
   );
 }
 
-export type WelcomeProps = {
+type WelcomeProps = {
   /** Open the folder browser to choose or create a project folder; "train": then enter the Train path. */
   onChooseProject: (intent?: "measure" | "train") => void;
   /** Open the folder browser for a new inference project (then its network, then videos). */

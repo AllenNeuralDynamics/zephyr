@@ -5,7 +5,7 @@ import type { PredictOptions } from "./api";
 
 export type Device = "" | "cpu" | "cuda";
 
-export type PredictSettings = {
+type PredictSettings = {
   /** `--head-threshold` as typed; empty: the network's own. */
   threshold: string;
   /** `--device`; empty: the command's default (the GPU when the server has one). */

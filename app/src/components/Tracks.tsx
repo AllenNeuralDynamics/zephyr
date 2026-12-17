@@ -5,8 +5,6 @@ import "uplot/dist/uPlot.min.css";
 import { getTrace } from "@/lib/api";
 import { type Bin, binAt, binRects, binSpan, rateBins } from "@/lib/bins";
 import { formatHz, formatTick, formatValue } from "@/lib/format";
-
-export { PAD_X } from "./trackPointer";
 import {
   covers,
   envelopePath,
@@ -552,7 +550,7 @@ function rateTicks([lo, hi]: [number, number]): number[] {
   return out;
 }
 
-export type TracksProps = {
+type TracksProps = {
   model: TraceModel;
   setName: string;
   stem: string;

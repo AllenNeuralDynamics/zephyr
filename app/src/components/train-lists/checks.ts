@@ -5,7 +5,7 @@
 import { jobLog } from "@/lib/api";
 import type { TrainVideoRow } from "@/lib/types";
 
-export type ClipCheck = { name: string; group: string; ok: boolean; problems: string[]; facts: string };
+type ClipCheck = { name: string; group: string; ok: boolean; problems: string[]; facts: string };
 export type CheckResult = { clips: ClipCheck[]; summary: string | null; at: number };
 
 /** What the check said of one recording (all its parts). */

@@ -45,7 +45,7 @@ function globTest(glob = "*.mp4"): (name: string) => boolean {
 /** The labelled list's sessions: four with a sensor, one without (it is not labelled). */
 export const TRAIN_STEMS = ["806527_2024-05-14", "806527_2024-05-15", "808728_2024-05-14", "808728_2024-05-16", "811302_2024-05-15"];
 const NO_SENSOR = "811302_2024-05-15";
-export const TRAIN_FOLDER = "/home/ana/videos/2024-05-sessions";
+const TRAIN_FOLDER = "/home/ana/videos/2024-05-sessions";
 export const TRAIN_LIST = "sessions-2024-05";
 export const TRAIN_EXPERIMENT = "held-out-808728";
 const NATIVE: [number, number] = [640, 480];
@@ -55,7 +55,7 @@ const MIN_BOX = 16;
 const BAND: [number, number] = [2, 15];
 const MARKER_MAX_WINDOW_S = 60;
 
-export const DETECTORS: DetectorSchema[] = [
+const DETECTORS: DetectorSchema[] = [
   {
     name: "adaptive_prominence",
     doc: "Peaks of the high-passed trace whose prominence is a fraction of the local range, in a sliding window.",
@@ -90,7 +90,7 @@ const DEFAULT_DETECTOR: Detector = {
   method: "adaptive_prominence",
   params: { highpass_hz: 1, distance_s: 0.05, prominence_frac: 0.2, window_s: 1.5 },
 };
-export const THRESHOLDS: ThresholdSchema[] = [
+const THRESHOLDS: ThresholdSchema[] = [
   { name: "window_s", label: "window (s)", default: 10 },
   { name: "min_span_s", label: "min include span (s)", default: 30 },
   { name: "max_outside", label: "max out-of-band frac", default: 0.2 },

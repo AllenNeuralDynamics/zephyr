@@ -26,7 +26,7 @@ import { refreshSoon, useBoxSet } from "./useBoxSet";
 const FOLDER_KEY = "zephyr.train-videos:";
 
 /** "12 videos, 10 with a sensor, 4 sessions" (recordings in use; excluded ones said apart). */
-export function listLine(set: BoxSet): string {
+function listLine(set: BoxSet): string {
   const used = set.videos.filter((v) => !v.excluded);
   const sensed = used.filter((v) => v.sensor).length;
   const sessions = new Set(used.map((v) => v.group)).size;
@@ -39,7 +39,7 @@ export function listLine(set: BoxSet): string {
 }
 
 /** Run Check files on a list and keep each clip's result; true when it ran to the end. */
-export async function runCheck(name: string): Promise<boolean> {
+async function runCheck(name: string): Promise<boolean> {
   const started = await checkList(name);
   return keepCheck(name, started.job);
 }

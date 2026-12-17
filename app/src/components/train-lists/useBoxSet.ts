@@ -15,7 +15,7 @@ export function refreshSoon(ms = 600): void {
   timer = setTimeout(() => void refreshProject(), ms);
 }
 
-export type BoxSetLoad = {
+type BoxSetLoad = {
   set: BoxSet | null;
   /** Why it could not be read, and the server's reason (`not_prepared`, `invalid_list`). */
   failed: { detail: string; reason?: string } | null;

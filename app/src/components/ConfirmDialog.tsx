@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "./ui/dialog";
 
-export type ConfirmChoice = "confirm" | "alternative" | null;
+type ConfirmChoice = "confirm" | "alternative" | null;
 
 export type ConfirmOptions = {
   title: string;
@@ -16,7 +16,7 @@ export type ConfirmOptions = {
   danger?: boolean;
 };
 
-export type ConfirmDialogProps = ConfirmOptions & {
+type ConfirmDialogProps = ConfirmOptions & {
   open: boolean;
   onChoose: (choice: ConfirmChoice) => void;
 };

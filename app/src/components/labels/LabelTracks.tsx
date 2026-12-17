@@ -60,7 +60,7 @@ type Ease = { cur: [number, number]; from: [number, number]; to: [number, number
 type Drag = { kind: Kind; index: number; side: 0 | 1; span: [number, number]; id: number; moved: boolean };
 
 /** Requests made and frames drawn, for measuring (read in the browser as `window.zephyrLabels`). */
-export const trackStats = { fetches: 0, frames: 0 };
+const trackStats = { fetches: 0, frames: 0 };
 declare global {
   interface Window {
     zephyrLabels?: typeof trackStats;
@@ -704,7 +704,7 @@ class LabelStack {
   }
 }
 
-export type LabelTracksProps = Live & {
+type LabelTracksProps = Live & {
   model: TraceModel;
   list: string;
   videoKey: string;

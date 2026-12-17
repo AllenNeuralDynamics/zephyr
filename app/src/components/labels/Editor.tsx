@@ -38,7 +38,7 @@ import { VideoList } from "./VideoList";
 /** Where each video opens: the last window's length when markers show at it, else 10 s. */
 const lastSpan = { s: 10 };
 
-export function useVideoModel(overview: LabelTrace | null, key: string | null) {
+function useVideoModel(overview: LabelTrace | null, key: string | null) {
   const duration = overview && overview.key === key ? overview.duration : null;
   return useMemo(() => {
     if (duration === null) return null;

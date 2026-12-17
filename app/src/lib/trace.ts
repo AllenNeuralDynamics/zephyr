@@ -5,7 +5,7 @@
 export type View = { t0: number; t1: number };
 
 /** The shortest span the view zooms to, in seconds. */
-export const MIN_SPAN = 0.5;
+const MIN_SPAN = 0.5;
 
 /** Keep a view inside `[0, duration]`, at least `minSpan` long (or the whole video when shorter). */
 export function clampView(view: View, duration: number, minSpan = MIN_SPAN): View {
@@ -171,7 +171,7 @@ export class TraceModel {
 
 /** Fraction of buckets at each end left out of the vertical range: a rare artefact
  * (a lick, a jump) must not squash every breath into a strip. */
-export const RANGE_TAIL = 0.002;
+const RANGE_TAIL = 0.002;
 
 /**
  * The vertical range of a trace from its per-bucket `lo` and `hi` (nulls skipped): the
@@ -260,7 +260,7 @@ export function envelopePath(
 }
 
 /** How far either edge of the vertical range may be from the one needed before the plot rescales, as a fraction of the needed height. */
-export const RESCALE_TOLERANCE = 0.15;
+const RESCALE_TOLERANCE = 0.15;
 
 /**
  * The vertical range to show: the current one while both its edges are within

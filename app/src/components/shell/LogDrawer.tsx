@@ -7,7 +7,7 @@ import { isFinished, type LogFilter, logShows, useApp } from "@/store";
 import { Button } from "../ui/button";
 
 /** Height of one log line, px: the list renders only the lines in view. */
-export const LOG_ROW = 18;
+const LOG_ROW = 18;
 /** Lines rendered above and below the view, so a fast scroll does not show a gap. */
 const OVERSCAN = 20;
 
@@ -18,7 +18,7 @@ const FILTERS: { id: LogFilter; label: string }[] = [
 ];
 
 /** "14:02:11", the entry's time on this computer's clock. */
-export function logTime(iso: string): string {
+function logTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   const p = (n: number) => String(n).padStart(2, "0");

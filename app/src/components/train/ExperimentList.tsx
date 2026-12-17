@@ -7,7 +7,7 @@ import type { ExperimentSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** "2 runs, 1 scored · 1 smoke", "nothing run yet", "does not load". */
-export function runsText(e: ExperimentSummary): string {
+function runsText(e: ExperimentSummary): string {
   if (e.error) return "does not load";
   const { real, smoke, scored } = e.runs;
   const parts: string[] = [];

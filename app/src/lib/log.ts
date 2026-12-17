@@ -8,7 +8,7 @@ import type { LogEntry } from "./types";
 
 /** Milliseconds stream entries wait to reach the store together (a timer, so a hidden
  * tab still flushes and its buffer stays small). */
-export const LOG_FLUSH_MS = 50;
+const LOG_FLUSH_MS = 50;
 
 let stopStream: (() => void) | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;

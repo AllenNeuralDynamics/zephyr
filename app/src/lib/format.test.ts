@@ -7,7 +7,6 @@ import {
   formatTick,
   formatTime,
   formatValue,
-  isSetName,
   splitTail,
   uniqueSetName,
 } from "./format";
@@ -47,8 +46,7 @@ describe("format", () => {
     expect(uniqueSetName("2024-06", ["2024-06", "2024-06-2"])).toBe("2024-06-3");
     expect(uniqueSetName("day 1 (left)", [])).toBe("day-1-left");
     expect(uniqueSetName("..", [])).toBe("videos");
-    expect(isSetName(uniqueSetName("é".repeat(100), []))).toBe(true);
-    expect(isSetName("../x")).toBe(false);
+    expect(uniqueSetName("é".repeat(100), [])).toMatch(/^[A-Za-z0-9._-]{1,64}$/);
   });
 
   it("separates thousands", () => {

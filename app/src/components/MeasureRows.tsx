@@ -7,7 +7,7 @@ const W = 240;
 type Drawn = { row: QRow; colour: string; line: number; faint?: boolean };
 
 /** The rows a measure draws: good, poor and this video; without a reference, the other videos and this one. */
-export function rowsFor(rows: QRow[], stem: string): Drawn[] {
+function rowsFor(rows: QRow[], stem: string): Drawn[] {
   const good = rows.find((r) => r.kind === "good");
   const poor = rows.find((r) => r.kind === "poor");
   const mine = rows.find((r) => r.kind === "video" && r.stem === stem);

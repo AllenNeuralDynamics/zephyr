@@ -22,7 +22,7 @@ export function rememberedList(project: ProjectInfo | null): string | null {
   return project.lists.at(-1)?.name ?? null;
 }
 
-export type ListsState = {
+type ListsState = {
   /** The open clip list (`ListSummary.name`), remembered per project. */
   listName: string | null;
   /** Videos shows the first-time flow (a new list) instead of the open list's videos. */
@@ -56,7 +56,7 @@ export function openOnSnout(key: string): void {
 }
 
 /** The key of a Train list's draft in the list editor's store (apart from a set's). */
-export const draftKey = (name: string) => `train-list:${name}`;
+const draftKey = (name: string) => `train-list:${name}`;
 
 export function setCheck(name: string, result: CheckResult | null): void {
   useLists.setState((s) => {

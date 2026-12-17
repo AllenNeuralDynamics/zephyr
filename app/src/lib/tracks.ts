@@ -15,7 +15,7 @@ export const TRACKS: { id: TrackId; chip: string; weight: number }[] = [
 ];
 
 /** The shortest a track other than the trace gets (CSS px). */
-export const MIN_TRACK = 44;
+const MIN_TRACK = 44;
 
 export type Slot = { id: TrackId; top: number; height: number };
 

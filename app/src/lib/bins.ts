@@ -8,7 +8,7 @@ import type { Trace } from "./types";
 export type Bin = { start: number; end: number; value: number | null };
 
 /** A bar in canvas pixels, and the index of its bin. */
-export type Rect = { x: number; y: number; w: number; h: number; i: number };
+type Rect = { x: number; y: number; w: number; h: number; i: number };
 
 /** The rate's bins from `Trace.rate`. */
 export function rateBins(rate: Trace["rate"] | undefined): Bin[] {

@@ -1,8 +1,8 @@
 import { Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const SENSOR_TIP = "Has a breathing sensor file: it can teach the network";
-export const NO_SENSOR_TIP = "No breathing sensor file: it cannot teach the network";
+const SENSOR_TIP = "Has a breathing sensor file: it can teach the network";
+const NO_SENSOR_TIP = "No breathing sensor file: it cannot teach the network";
 
 /** A video's breathing sensor file at a glance: a pulse when it has one, a dash when not. */
 export function SensorMark({ sensor, className, label = false }: { sensor: boolean; className?: string; label?: boolean }) {

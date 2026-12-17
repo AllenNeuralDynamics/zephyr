@@ -34,7 +34,7 @@ declare global {
 if (typeof window !== "undefined") window.zephyrMeasure = measureMock;
 
 /** What the mock server would copy of *set* for *checkpoint*, or why it cannot read it. */
-export function copyPlanOf(set: MeasureSet, checkpoint: string): CopyPlan | string {
+function copyPlanOf(set: MeasureSet, checkpoint: string): CopyPlan | string {
   if (!checkpoint.endsWith(".pt")) return `no checkpoint ${checkpoint}`;
   if (checkpoint.includes("broken"))
     return `cannot read ${checkpoint} as a zephyr checkpoint: UnpicklingError: invalid load key, 'x'.`;
@@ -105,7 +105,7 @@ export function versionOf(text: string): string {
 }
 
 /** The list `clips scan --checkpoint` would have written for *set*, with its crops. */
-export function listOf(set: MeasureSet): string {
+function listOf(set: MeasureSet): string {
   const out = [
     "# Clip list written by `zephyr clips scan`.",
     "# Only the videos are listed; timestamps, thermistor and group are derived from each file name (see [derive] in zephyr.config).",
@@ -127,7 +127,7 @@ export function listOf(set: MeasureSet): string {
 type Parsed = { clips: { video: string | null; box: [number, number, number, number] | null }[] } | { error: string };
 
 /** Enough of TOML and of the clip list's checks to show the editor's errors as the server words them. */
-export function parseList(text: string): Parsed {
+function parseList(text: string): Parsed {
   const clips: { video: string | null; box: [number, number, number, number] | null }[] = [];
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
@@ -165,7 +165,7 @@ export function parseList(text: string): Parsed {
  * report, those of videos taken out of the list (`left`, still there), then
  * `predictions.json` once anything is predicted, and the lists.
  */
-export function outputsOf(root: string, set: MeasureSet, left: readonly string[] = []): Outputs {
+function outputsOf(root: string, set: MeasureSet, left: readonly string[] = []): Outputs {
   const now = Date.now();
   const at = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const files: OutputFile[] = [];

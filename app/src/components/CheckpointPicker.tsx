@@ -5,7 +5,7 @@ import { FileBrowser } from "./FileBrowser";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 
-export type CheckpointPickerProps = {
+type CheckpointPickerProps = {
   /** The project's checkpoints (`ProjectInfo.checkpoints`). */
   checkpoints: { path: string; label: string }[];
   value: string | null;

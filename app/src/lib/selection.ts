@@ -2,7 +2,7 @@
 // and how the Videos step shows them. In memory for the session only.
 import { create } from "zustand";
 
-export type VideosView = "grid" | "list";
+type VideosView = "grid" | "list";
 
 type Selection = {
   /** The set the keys belong to; another set's selection is empty. */

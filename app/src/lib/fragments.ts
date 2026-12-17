@@ -7,10 +7,10 @@
 import type { Fragments } from "./types";
 
 /** Fragments fetched at once. */
-export const MAX_LOADS = 2;
+const MAX_LOADS = 2;
 /** Seconds of video kept buffered behind and ahead of the playhead; the rest is let go. */
-export const KEEP_BEHIND = 15;
-export const KEEP_AHEAD = 45;
+const KEEP_BEHIND = 15;
+const KEEP_AHEAD = 45;
 
 type Ranges = { length: number; start(i: number): number; end(i: number): number };
 

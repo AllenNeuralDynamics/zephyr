@@ -34,14 +34,14 @@ const jobLabels = (experiment: string) => [
 ];
 
 /** The newest job of *experiment* still queued or running, if any. */
-export function trainJob(jobs: Job[], experiment: string | null): Job | null {
+function trainJob(jobs: Job[], experiment: string | null): Job | null {
   if (!experiment) return null;
   const labels = jobLabels(experiment);
   return jobs.find((j) => !isFinished(j) && labels.includes(j.label)) ?? null;
 }
 
 /** The run to show: the one pinned, else the one training, else waiting, else the first real one. */
-export function shownRun(runs: RunSummary[], pinned: string | null): RunSummary | null {
+function shownRun(runs: RunSummary[], pinned: string | null): RunSummary | null {
   return (
     runs.find((r) => r.id === pinned) ??
     runs.find((r) => r.running) ??

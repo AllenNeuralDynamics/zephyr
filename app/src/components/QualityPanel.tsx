@@ -25,7 +25,7 @@ export function countTip(measure: Measure): string | null {
 }
 
 /** "2 of 30 windows beyond the good range", for the measure the windows were scored on. */
-export function CountLine({
+function CountLine({
   windows,
   measure,
   className,
@@ -48,7 +48,7 @@ export function CountLine({
 
 const SHOWN = 3;
 /** The split field's step for the arrow keys, as the Qt app's spin box. */
-export const SPLIT_STEP = 0.05;
+const SPLIT_STEP = 0.05;
 
 /** *v* moved *steps* of `SPLIT_STEP`, kept in 0..1, without float dust. */
 export function stepSplit(v: number, steps: number): number {

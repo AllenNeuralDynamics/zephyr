@@ -12,14 +12,6 @@ export type TrainNavState = {
   listName: string | null;
 } & Pick<TrainState, "experiments" | "runs">;
 
-/** The state the Train rail is computed from, out of the three stores. */
-export function trainNavState(): TrainNavState {
-  const { project, screen } = useApp.getState();
-  const { listName } = useLists.getState();
-  const { experiments, runs } = useTrain.getState();
-  return { project, screen, listName, experiments, runs };
-}
-
 /** The open list when it loads and has clips. */
 function usable(state: TrainNavState): ListSummary | null {
   const list = currentList(state.project, state.listName);

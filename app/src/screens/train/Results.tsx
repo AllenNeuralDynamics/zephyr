@@ -30,7 +30,7 @@ import { loadTrain, patchRun, useTrain } from "@/stores/train";
 const BRIEF = ["correlation", "inhale_f1"];
 
 /** "correlation 0.91 · inhale F1 0.88" from a scores summary. */
-export function briefScores(scores: RunScores): string {
+function briefScores(scores: RunScores): string {
   return scores.measures
     .filter((m) => BRIEF.includes(m.name))
     .map((m) => `${m.label} ${formatValue(scores.summary[m.name] ?? null)}`)

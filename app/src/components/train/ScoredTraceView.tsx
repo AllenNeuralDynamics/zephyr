@@ -128,7 +128,7 @@ export function ScoredTraceView({ runId, clip }: { runId: string; clip: string |
 }
 
 /** *values* at times *t* resampled onto *at* (nearest bucket; both are the same grid in practice). */
-export function alignTo(at: number[], t: number[], values: (number | null)[]): (number | null)[] {
+function alignTo(at: number[], t: number[], values: (number | null)[]): (number | null)[] {
   if (t.length === at.length && t.every((v, i) => v === at[i])) return values;
   let j = 0;
   return at.map((x) => {

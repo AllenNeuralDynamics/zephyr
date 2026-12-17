@@ -17,7 +17,7 @@ import { type NamingText, useTrainPreview } from "./useTrainPreview";
 
 const LISTED = ["dir", "video"] as const;
 
-export type AddListVideosProps = {
+type AddListVideosProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   set: BoxSet;

@@ -88,13 +88,6 @@ export function formatPercent(p: number): string {
   return `${Math.round(p * 100)}%`;
 }
 
-const SET_NAME = /^[A-Za-z0-9._-]{1,64}$/;
-
-/** True when the server accepts this as a set name. */
-export function isSetName(name: string): boolean {
-  return SET_NAME.test(name) && name !== "." && name !== "..";
-}
-
 /**
  * A set name from a folder's name: characters the server refuses become "-", and a
  * suffix ("-2", "-3"…) keeps it apart from the names already taken.

@@ -14,7 +14,7 @@ import { Tooltip } from "./ui/tooltip";
 
 const LISTED = ["dir", "video"] as const;
 
-export type AddVideosDialogProps = {
+type AddVideosDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   set: MeasureSet;

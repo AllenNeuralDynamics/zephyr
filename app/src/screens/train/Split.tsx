@@ -44,7 +44,7 @@ const PRECISIONS = [
 ];
 
 /** Open an experiment in the text editor (Split shows it). */
-export function editExperiment(name: string): void {
+function editExperiment(name: string): void {
   useTrain.setState({ editing: name });
   const app = useApp.getState();
   if (app.screen !== "split") app.go("split");

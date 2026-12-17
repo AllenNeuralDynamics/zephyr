@@ -8,7 +8,7 @@ import type { BoxSet, GroupsInfo, JobStarted, ListSaved, ListSummary, ListText, 
 /** How a folder's files are named: `clips scan`'s `[derive]` (the server's defaults when absent). */
 export type Naming = { pattern?: string; timestamps?: string; thermistor?: string };
 
-export type TrainPreviewBody = Naming & { folder: string; glob?: string };
+type TrainPreviewBody = Naming & { folder: string; glob?: string };
 
 export type NewList = Naming & {
   name: string;
@@ -37,7 +37,7 @@ export const createList = (body: NewList) => request<JobStarted>("POST", "/train
 /** The list as text, and the version a save names. */
 export const readTrainList = (name: string) => request<ListText>("GET", `${listPath(name)}/list`);
 
-export type SaveTrainList = { text: string; version: string; overwrite?: boolean };
+type SaveTrainList = { text: string; version: string; overwrite?: boolean };
 /** `400 invalid_list`; `409 list_changed` (then `overwrite`); `outdated` is always `[]`. */
 export const saveTrainList = (name: string, body: SaveTrainList) =>
   request<ListSaved>("PUT", `${listPath(name)}/list`, { body });

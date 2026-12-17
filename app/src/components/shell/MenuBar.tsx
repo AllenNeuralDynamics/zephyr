@@ -18,7 +18,7 @@ import {
 import { useLists } from "@/stores/lists";
 import { currentSet, pathOf, resumeStep, useApp } from "@/store";
 
-export function Logo({ size = 24 }: { size?: number }) {
+function Logo({ size = 24 }: { size?: number }) {
   return (
     <svg width={size} height={(size * 14) / 20} viewBox="0 0 22 16" aria-hidden="true">
       <path
@@ -163,7 +163,7 @@ function NetworkChip() {
   );
 }
 
-export type MenuBarProps = {
+type MenuBarProps = {
   /** File > Open project… */
   onOpenProject: () => void;
 };

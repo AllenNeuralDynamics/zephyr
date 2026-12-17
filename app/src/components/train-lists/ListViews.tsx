@@ -25,12 +25,12 @@ export const CROP = {
   excluded: { dot: "bg-poor", text: "excluded", tip: "Excluded: never used (Snout, X)" },
 } as const;
 
-export function cropOf(v: TrainVideoRow) {
+function cropOf(v: TrainVideoRow) {
   return v.excluded ? CROP.excluded : !v.placed ? CROP.none : v.by === "auto" ? CROP.auto : CROP.user;
 }
 
 /** Check files' word for a recording: files ok, the first refusal, or not checked. */
-export function checkText(c: RowCheck | null): { text: string; tip: string; tone: "good" | "poor" | "faint" } {
+function checkText(c: RowCheck | null): { text: string; tip: string; tone: "good" | "poor" | "faint" } {
   if (!c) return { text: "–", tip: "Not checked", tone: "faint" };
   if (!c.files.length) return { text: "files ok", tip: [c.facts, ...c.problems].filter(Boolean).join("\n") || "Files ok", tone: "good" };
   return { text: c.files[0]!, tip: c.files.join("\n"), tone: "poor" };
