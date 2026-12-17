@@ -1,4 +1,4 @@
-import { LayoutGrid, List as ListIcon, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSize } from "@/lib/useSize";
 import { AddVideosDialog } from "@/components/AddVideos";
@@ -9,6 +9,7 @@ import { Bar, BarTitle } from "@/components/shell/Bar";
 import { Button } from "@/components/ui/button";
 import { WhyDisabled } from "@/components/ui/tooltip";
 import { VideoTable } from "@/components/VideoTable";
+import { ViewToggle } from "@/components/ViewToggle";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { errorText, frameUrl, getSet, removeVideo, removeVideos } from "@/lib/api";
 import { formatCount, keepFor } from "@/lib/format";
@@ -17,9 +18,9 @@ import { openListEditor, useListEditor } from "@/lib/listDraft";
 import { openVideo } from "@/lib/measureNav";
 import { refreshProject, summarise } from "@/lib/project";
 import { FOLDER_KEY, store, stored } from "@/lib/stored";
-import { clearSelection, type Mods, select, selectAll, selectedIn, setView, useSelection } from "@/lib/selection";
+import { clearSelection, type Mods, useSelectionKeys, useVideoSelection } from "@/lib/selection";
 import type { Job, MeasureSet, VideoRow } from "@/lib/types";
-import { cn, isTyping } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { type Step, useApp } from "@/store";
 
 /** The grid's cards: at least this wide (CSS px), this far apart, this much text under the frame. */
@@ -133,11 +134,7 @@ export function SetVideos({ setName }: { setName: string }) {
   };
 
   const order = useMemo(() => set?.videos.map((v) => v.key) ?? [], [set]);
-  const selection = useSelection();
-  const chosen = useMemo(() => selectedIn(selection, setName, order), [selection, setName, order]);
-  const picked = useMemo(() => new Set(chosen), [chosen]);
-  const pick = useCallback((key: string, mods: Mods) => select(setName, order, key, mods), [setName, order]);
-  const all = chosen.length > 0 && chosen.length === order.length;
+  const { view, chosen, picked, pick, all } = useVideoSelection(setName, order);
 
   const removeChosen = async () => {
     if (!chosen.length || all) return;
@@ -157,21 +154,7 @@ export function SetVideos({ setName }: { setName: string }) {
     }
   };
 
-  // Keys: Ctrl+A selects every video, Escape clears, Delete removes the selected.
-  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
-  keys.current = (e) => {
-    if (editing || adding || isTyping(e) || !set) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") selectAll(setName, order);
-    else if (e.key === "Escape" && chosen.length) clearSelection();
-    else if ((e.key === "Delete" || e.key === "Backspace") && chosen.length) void removeChosen();
-    else return;
-    e.preventDefault();
-  };
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keys.current(e);
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, []);
+  useSelectionKeys({ off: editing || adding || !set, set: setName, order, chosen: chosen.length, remove: () => void removeChosen() });
 
   const missing = set?.videos.some((v) => !v.placed) ?? false;
   const predicted = set?.videos.some((v) => v.predicted) ?? false;
@@ -208,28 +191,7 @@ export function SetVideos({ setName }: { setName: string }) {
             </Button>
           </WhyDisabled>
         )}
-        <div role="radiogroup" aria-label="Show videos as" data-tour="videos-view" className="flex">
-          {(
-            [
-              ["grid", "Thumbnails", LayoutGrid],
-              ["list", "List", ListIcon],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <Button
-              key={id}
-              size="icon"
-              variant="ghost"
-              role="radio"
-              aria-checked={selection.view === id}
-              aria-label={label}
-              title={label}
-              className={cn(selection.view === id && "text-accent")}
-              onClick={() => setView(id)}
-            >
-              <Icon size={15} />
-            </Button>
-          ))}
-        </div>
+        <ViewToggle tour="videos-view" />
         <span className="flex items-center gap-2.5" data-tour="videos-edit">
           <Button variant="ghost" onClick={openListEditor} title="The set's list of videos as text">
             Edit as text
@@ -250,7 +212,7 @@ export function SetVideos({ setName }: { setName: string }) {
       {failed ? (
         <div className="chrome grid place-items-center text-poor">{failed}</div>
       ) : set ? (
-        selection.view === "list" ? (
+        view === "list" ? (
           <VideoTable set={set} selected={picked} onPick={pick} onOpen={(v) => openVideo(v.key, stepFor(v))} />
         ) : (
           <VideoGrid set={set} onRemove={remove} selected={picked} onPick={pick} />

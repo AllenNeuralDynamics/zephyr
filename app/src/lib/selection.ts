@@ -1,6 +1,8 @@
 // Which videos of a set are selected (the Videos step, and the Snout step's settings),
 // and how the Videos step shows them. In memory for the session only.
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { create } from "zustand";
+import { isTyping } from "./utils";
 
 type VideosView = "grid" | "list";
 
@@ -65,4 +67,38 @@ export function clearSelection(): void {
 
 export function setView(view: VideosView): void {
   useSelection.setState({ view });
+}
+
+/**
+ * A Videos step's selection of *order* (the keys of the set or list *set*): the view, the
+ * selected keys in order and as a set, the click handler, and whether all are selected.
+ */
+export function useVideoSelection(set: string, order: readonly string[]) {
+  const selection = useSelection();
+  const chosen = useMemo(() => selectedIn(selection, set, order), [selection, set, order]);
+  const picked = useMemo(() => new Set(chosen), [chosen]);
+  const pick = useCallback((key: string, mods: Mods) => select(set, order, key, mods), [set, order]);
+  return { view: selection.view, chosen, picked, pick, all: chosen.length > 0 && chosen.length === order.length };
+}
+
+/**
+ * A Videos step's keys: Ctrl+A selects every video, Escape clears, Delete (or Backspace)
+ * removes the selected; none while *off* (an editor or dialog open) or typing.
+ */
+export function useSelectionKeys(now: { off: boolean; set: string; order: readonly string[]; chosen: number; remove: () => void }) {
+  const latest = useRef(now);
+  latest.current = now;
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const h = latest.current;
+      if (h.off || isTyping(e)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") selectAll(h.set, h.order);
+      else if (e.key === "Escape" && h.chosen) clearSelection();
+      else if ((e.key === "Delete" || e.key === "Backspace") && h.chosen) h.remove();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
 }
